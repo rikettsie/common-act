@@ -1,0 +1,64 @@
+# common act
+
+**A web app that helps the co-owners of a building decide together, and see their decisions through.**
+
+*« Décider ensemble, agir en commun »*: decide together, act together.
+
+## Why
+
+In a French condominium, everyday problems such as a broken light, a leak, keys to renew or a rule not being respected are discussed over email or WhatsApp groups. These conversations are scattered and never converge: nobody knows whether an agreement was reached, whether the property manager was told, or whether anything was done. Topics get lost between two general meetings.
+
+common act gives these conversations what they lack: a **clear decision**, followed by an **action tracked to completion**.
+
+## How it works
+
+1. A co-owner **opens a subject**, with photos or documents, and can propose a solution.
+2. The **co-owners' board** validates it. It becomes visible to everyone, or only to invited people if it is private.
+3. Co-owners discuss, then **vote**. Votes are weighted by ownership shares, and a proposal passes with a majority of the shares cast.
+4. The board **certifies the result**.
+5. An adopted decision is **handed to the property manager**, who acknowledges it and reports when it is done, even without logging in.
+6. Every decision is kept in a **register**, useful for follow-up and for preparing the general meeting.
+
+Votes can be cast in one click from an email. No passwords: you sign in with a link sent by email.
+
+## Principles
+
+- **Volunteer-run**, by and for the co-owners.
+- **Light on data**: hosted in France, no tracking, no ads.
+- **Transparent**: results, certifications and deadline changes are visible and logged.
+- **No single person decides**: results are certified by a majority of the co-owners' board.
+
+## French context and terminology
+
+common act is built for French condominiums (*copropriétés*), which follow a specific legal framework (the law of 10 July 1965). The app keeps the French terms in its interface; this glossary maps them to the English used in this repository.
+
+| French | English in this repo | What it is |
+|---|---|---|
+| *copropriété* | condominium | A building divided into lots owned by different people, with shared common areas. |
+| *copropriétaire* | co-owner | The owner of one or more lots. |
+| *lot* | lot | A unit (flat, cellar, parking space…) plus its share of the common areas. |
+| *tantièmes* | ownership shares | Each lot's share of the common areas, set in the building regulations. Votes are weighted by them. |
+| *syndicat des copropriétaires* | association of co-owners | The legal entity formed by all co-owners. |
+| *assemblée générale (AG)* | general meeting | The meeting, at least yearly, where binding decisions are voted. |
+| *conseil syndical (CS)* | co-owners' board | Co-owners elected by the general meeting to assist and oversee the property manager. In common act, its members moderate subjects and certify results. |
+| *syndic* | property manager | The professional (or volunteer) agent who manages the building and carries out decisions. In common act, the property manager receives decisions but does not vote. |
+| *règlement de copropriété* | building regulations | The founding document listing lots, ownership shares and rules. |
+| *procès-verbal (PV) d'AG* | general meeting minutes | The official record of the general meeting's decisions. |
+
+**What common act is not:** it does not replace the general meeting. Decisions that legally require a general meeting vote (works on common areas, for example) are prepared and agreed in common act, then put on the meeting's agenda. Everyday matters within the remit of the board and the property manager can be decided and carried out directly.
+
+## Status
+
+Alpha, preparing a pilot in a building of about thirty households. Not usable yet.
+
+## Stack
+
+- **Rust**: a single binary serving the web app and running background work.
+- **PostgreSQL**: the only datastore. It enforces the business invariants (constraints, a few triggers) and also holds the job queue.
+- **Background jobs**: a tokio worker inside the same binary processes a queue stored in PostgreSQL (`FOR UPDATE SKIP LOCKED`, with retries). Jobs are inserted in the same transaction as the change that causes them, so an email is never sent for a change that was rolled back. A per-minute sweeper handles deadlines, reminders and the daily digest.
+- **Server-rendered HTML** with a little htmx; no frontend build step.
+- **Hosting**: one VPS at OVH in France, with Docker Compose and Caddy.
+
+## License
+
+To be decided.
