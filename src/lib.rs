@@ -1,2 +1,4 @@
 //! common act: a web application that helps the co-owners of a French
 //! condominium decide together and follow their decisions through.
+
+pub mod config;
