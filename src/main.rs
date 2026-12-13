@@ -14,7 +14,10 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("cannot listen on {}", config.bind_addr))?;
     tracing::info!(addr = %config.bind_addr, version = app::APP_VERSION, "server started");
 
-    axum::serve(listener, app::router())
+    let shutdown = common_act::shutdown::on_termination_signal();
+    app::serve(listener, app::router(), shutdown)
         .await
-        .context("server error")
+        .context("server error")?;
+    tracing::info!("server stopped");
+    Ok(())
 }
