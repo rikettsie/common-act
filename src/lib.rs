@@ -2,3 +2,4 @@
 //! condominium decide together and follow their decisions through.
 
 pub mod config;
+pub mod telemetry;
