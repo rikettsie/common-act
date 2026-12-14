@@ -1,7 +1,15 @@
 //! The server stops when shutdown is requested.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is a test failure"
+)]
+
 use std::time::Duration;
 
+use common_act::app::{AppState, router};
+use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
@@ -9,9 +17,12 @@ use tokio_util::sync::CancellationToken;
 async fn server_stops_when_shutdown_is_requested() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let shutdown = CancellationToken::new();
+    let db = PgPoolOptions::new()
+        .connect_lazy("postgres://nobody@127.0.0.1:1/none")
+        .unwrap();
     let server = tokio::spawn(common_act::app::serve(
         listener,
-        common_act::app::router(),
+        router(AppState { db }),
         shutdown.clone(),
     ));
 

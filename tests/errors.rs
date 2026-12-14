@@ -1,5 +1,11 @@
 //! Unexpected errors are shown as a generic French page, without details.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is a test failure"
+)]
+
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};

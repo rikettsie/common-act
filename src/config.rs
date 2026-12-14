@@ -3,6 +3,7 @@
 use std::net::SocketAddr;
 
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
+const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
 
 /// Validated application configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +12,28 @@ pub struct Config {
     pub bind_addr: SocketAddr,
     /// Log output format (`LOG_FORMAT`).
     pub log_format: LogFormat,
+    /// PostgreSQL connection string (`DATABASE_URL`, required).
+    pub database_url: DatabaseUrl,
+    /// Size of the connection pool (`DATABASE_MAX_CONNECTIONS`).
+    pub database_max_connections: u32,
+}
+
+/// A PostgreSQL connection string. It usually contains a password, so its
+/// `Debug` output is redacted.
+#[derive(Clone, PartialEq, Eq)]
+pub struct DatabaseUrl(String);
+
+impl DatabaseUrl {
+    /// The connection string itself. Never log it.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for DatabaseUrl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DatabaseUrl(<redacted>)")
+    }
 }
 
 /// How log lines are written.
@@ -80,9 +103,32 @@ impl Config {
             }
         };
 
+        let database_url = lookup("DATABASE_URL")
+            .filter(|url| !url.trim().is_empty())
+            .map(DatabaseUrl)
+            .ok_or(ConfigError::Missing {
+                name: "DATABASE_URL",
+            })?;
+
+        let database_max_connections = match lookup("DATABASE_MAX_CONNECTIONS") {
+            None => DEFAULT_DATABASE_MAX_CONNECTIONS,
+            Some(value) => {
+                value
+                    .parse()
+                    .ok()
+                    .filter(|&n: &u32| n >= 1)
+                    .ok_or(ConfigError::Invalid {
+                        name: "DATABASE_MAX_CONNECTIONS",
+                        expected: "a positive integer",
+                    })?
+            }
+        };
+
         Ok(Self {
             bind_addr,
             log_format,
+            database_url,
+            database_max_connections,
         })
     }
 }
@@ -92,19 +138,22 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    const TEST_DATABASE_URL: &str = "postgres://user:s3cr3t@localhost/test";
+
+    /// Builds a config from `vars`, with a valid `DATABASE_URL` unless overridden.
     fn config_from(vars: &[(&str, &str)]) -> Result<Config, ConfigError> {
-        let vars: HashMap<String, String> = vars
-            .iter()
-            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-            .collect();
-        Config::from_lookup(|name| vars.get(name).cloned())
+        let mut map: HashMap<String, String> =
+            HashMap::from([("DATABASE_URL".to_owned(), TEST_DATABASE_URL.to_owned())]);
+        map.extend(vars.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
+        Config::from_lookup(|name| map.get(name).cloned())
     }
 
     #[test]
-    fn defaults_apply_when_no_variable_is_set() {
+    fn defaults_apply_when_optional_variables_are_unset() {
         let config = config_from(&[]).unwrap();
         assert_eq!(config.bind_addr, "127.0.0.1:8080".parse().unwrap());
         assert_eq!(config.log_format, LogFormat::Pretty);
+        assert_eq!(config.database_max_connections, 10);
     }
 
     #[test]
@@ -143,5 +192,34 @@ mod tests {
         let secret_like = "s3cr3t-value";
         let error = config_from(&[("BIND_ADDR", secret_like)]).unwrap_err();
         assert!(!error.to_string().contains(secret_like));
+    }
+
+    #[test]
+    fn missing_database_url_is_reported() {
+        let error = Config::from_lookup(|_| None).unwrap_err();
+        assert_eq!(
+            error,
+            ConfigError::Missing {
+                name: "DATABASE_URL"
+            }
+        );
+    }
+
+    #[test]
+    fn zero_max_connections_is_rejected() {
+        let error = config_from(&[("DATABASE_MAX_CONNECTIONS", "0")]).unwrap_err();
+        assert!(matches!(
+            error,
+            ConfigError::Invalid {
+                name: "DATABASE_MAX_CONNECTIONS",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn debug_output_never_shows_the_database_password() {
+        let config = config_from(&[]).unwrap();
+        assert!(!format!("{config:?}").contains("s3cr3t"));
     }
 }
