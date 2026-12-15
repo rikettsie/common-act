@@ -30,3 +30,13 @@ pub(crate) async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
         .await
         .map(|_| ())
 }
+
+/// Applies the migrations embedded in the binary that have not run yet.
+///
+/// # Errors
+///
+/// Returns an error if a migration fails or the applied history does not
+/// match the embedded migrations.
+pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
+    sqlx::migrate!().run(pool).await
+}
