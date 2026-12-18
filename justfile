@@ -66,3 +66,29 @@ image version:
     git archive "$tag" | tar -x -C "$workdir"
     docker build --tag "common-act:$tag" "$workdir"
     echo "built common-act:$tag"
+
+# --- Production (needs DEPLOY_HOST in .env; see ops/provisioning.md) ---
+
+# Deploy release vX.Y.Z (build it first with `just image vX.Y.Z`).
+deploy version:
+    ops/deploy.sh deploy {{version}}
+
+# Start the previous release again.
+rollback:
+    ops/deploy.sh rollback
+
+# Follow the production app logs.
+logs:
+    ssh "$DEPLOY_HOST" /srv/common-act/ops/compose.sh logs --follow --tail 200 app
+
+# Open a psql shell on the production database (read carefully before typing).
+psql-prod:
+    ssh -t "$DEPLOY_HOST" 'cd /srv/common-act && set -a && . ./.env && set +a && ./ops/compose.sh exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+
+# Run a production backup now.
+backup-now:
+    ssh "$DEPLOY_HOST" /srv/common-act/ops/backup.sh
+
+# Restore the latest backup into a throwaway local database and check it.
+restore-test:
+    ops/restore-test.sh
