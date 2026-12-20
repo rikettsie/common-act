@@ -23,10 +23,10 @@
     <tbody>
       {% for lot in lots %}
       <tr>
-        <td>{{ lot.number }}</td>
-        <td>{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
-        <td>{{ lot.tantiemes }}</td>
-        <td>{% if let Some(owner) = lot.owner %}{{ owner }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
+        <td data-label="Lot">{{ lot.number }}</td>
+        <td data-label="Description">{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
+        <td data-label="Tantièmes">{{ lot.tantiemes }}</td>
+        <td data-label="Propriétaire">{% if let Some(owner) = lot.owner %}{{ owner }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

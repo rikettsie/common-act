@@ -9,7 +9,7 @@
     <thead><tr><th>Date</th><th>Par</th><th>Événement</th></tr></thead>
     <tbody>
       {% for entry in entries %}
-      <tr><td>{{ entry.when }}</td><td>{{ entry.actor }}</td><td>{{ entry.sentence }}</td></tr>
+      <tr><td data-label="Date">{{ entry.when }}</td><td data-label="Par">{{ entry.actor }}</td><td>{{ entry.sentence }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

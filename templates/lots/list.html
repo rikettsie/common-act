@@ -15,11 +15,11 @@
     <tbody>
       {% for lot in lots %}
       <tr>
-        <td>{{ lot.number }}</td>
-        <td>{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
-        <td>{% if let Some(tantiemes) = lot.tantiemes %}{{ tantiemes.get() }}{% else %}—{% endif %}</td>
-        <td>{% if let Some(owner) = lot.owner %}{{ owner.name }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
-        <td>
+        <td data-label="Lot">{{ lot.number }}</td>
+        <td data-label="Description">{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
+        <td data-label="Tantièmes">{% if let Some(tantiemes) = lot.tantiemes %}{{ tantiemes.get() }}{% else %}—{% endif %}</td>
+        <td data-label="Propriétaire">{% if let Some(owner) = lot.owner %}{{ owner.name }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
+        <td class="actions">
           {% if lot.tantiemes.is_some() %}<a href="/lots/{{ lot.id }}/tantiemes">Modifier les tantièmes</a> · {% endif %}
           <a href="/lots/{{ lot.id }}/owner">{% if lot.owner.is_some() %}Changer de propriétaire{% else %}Attribuer un propriétaire{% endif %}</a>
         </td>
@@ -45,10 +45,10 @@
       {% for owner in owners %}
       <tr>
         <td>{{ owner.name }}</td>
-        <td>{{ owner.lots.join(", ") }}</td>
-        <td>{{ owner.weight.get() }}</td>
-        <td>{{ owner.status }}</td>
-        <td>{% if owner.can_invite && controller_named %}<form method="post" action="/owners/{{ owner.membership_id }}/invite"><button type="submit">Inviter</button></form>{% endif %}</td>
+        <td data-label="Lots">{{ owner.lots.join(", ") }}</td>
+        <td data-label="Tantièmes">{{ owner.weight.get() }}</td>
+        <td data-label="Statut">{{ owner.status }}</td>
+        <td class="actions">{% if owner.can_invite && controller_named %}<form method="post" action="/owners/{{ owner.membership_id }}/invite"><button type="submit">Inviter</button></form>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -63,7 +63,7 @@
       {% for owner in former_owners %}
       <tr>
         <td>{{ owner.name }}</td>
-        <td>{% if owner.has_cs_mandate %}Membre du conseil syndical : mettez d'abord fin à son mandat.{% else %}<form method="post" action="/owners/{{ owner.membership_id }}/remove"><button type="submit">Retirer</button></form>{% endif %}</td>
+        <td class="actions">{% if owner.has_cs_mandate %}Membre du conseil syndical : mettez d'abord fin à son mandat.{% else %}<form method="post" action="/owners/{{ owner.membership_id }}/remove"><button type="submit">Retirer</button></form>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

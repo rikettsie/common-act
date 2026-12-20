@@ -79,10 +79,13 @@ async fn cs_member_sees_lots_owners_and_total(db: PgPool) {
     );
     assert!(reply.body.contains("sans propriétaire"));
     assert!(
-        reply.body.contains("<td>2, 10</td>"),
+        reply.body.contains("<td data-label=\"Lots\">2, 10</td>"),
         "natural order of lots"
     );
-    assert!(reply.body.contains("<td>435</td>"), "the owner's weight");
+    assert!(
+        reply.body.contains("<td data-label=\"Tantièmes\">435</td>"),
+        "the owner's weight"
+    );
 }
 
 #[sqlx::test]
