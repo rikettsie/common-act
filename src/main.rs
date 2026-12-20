@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
+use common_act::admin::{self, GrantOutcome, PersonName, RevokeOutcome};
 use common_act::app;
 use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
@@ -37,6 +38,29 @@ enum Command {
         /// Recipient address.
         address: String,
     },
+    /// Platform administration (alpha phase).
+    #[command(subcommand)]
+    Admin(AdminCommand),
+}
+
+#[derive(Debug, Subcommand)]
+enum AdminCommand {
+    /// Make someone a platform administrator (creates the account if needed).
+    Grant {
+        /// Their email address.
+        email: String,
+        /// First name, required if the account does not exist yet.
+        #[arg(long, requires = "last_name")]
+        first_name: Option<String>,
+        /// Last name, required if the account does not exist yet.
+        #[arg(long, requires = "first_name")]
+        last_name: Option<String>,
+    },
+    /// Remove someone from the platform administrators.
+    Revoke {
+        /// Their email address.
+        email: String,
+    },
 }
 
 #[tokio::main]
@@ -51,7 +75,46 @@ async fn main() -> anyhow::Result<()> {
             common_act::healthcheck::check(config.bind_addr).context("health check failed")
         }
         Command::SendTestEmail { address } => send_test_email(config, &address).await,
+        Command::Admin(command) => admin(config, command).await,
     }
+}
+
+async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
+    let db = common_act::database::connect(&config)
+        .await
+        .context("cannot connect to the database")?;
+    match command {
+        AdminCommand::Grant {
+            email,
+            first_name,
+            last_name,
+        } => {
+            let name = first_name
+                .zip(last_name)
+                .map(|(first_name, last_name)| PersonName {
+                    first_name,
+                    last_name,
+                });
+            let outcome = admin::grant(&db, &parse_email(&email)?, name.as_ref()).await?;
+            match outcome {
+                GrantOutcome::Granted => println!("{email} is now a platform administrator"),
+                GrantOutcome::AlreadyAdmin => {
+                    println!("{email} already was a platform administrator");
+                }
+            }
+        }
+        AdminCommand::Revoke { email } => match admin::revoke(&db, &parse_email(&email)?).await? {
+            RevokeOutcome::Revoked => println!("{email} is no longer a platform administrator"),
+            RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
+        },
+    }
+    Ok(())
+}
+
+fn parse_email(email: &str) -> anyhow::Result<lettre::Address> {
+    email
+        .parse()
+        .with_context(|| format!("{email:?} is not an email address"))
 }
 
 async fn serve(config: Config) -> anyhow::Result<()> {

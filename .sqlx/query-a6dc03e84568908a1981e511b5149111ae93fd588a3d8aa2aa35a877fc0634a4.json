@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.email::text as \"email!\" from platform_admins a\n           join users u on u.id = a.user_id\n           for update of a",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a6dc03e84568908a1981e511b5149111ae93fd588a3d8aa2aa35a877fc0634a4"
+}
