@@ -52,3 +52,17 @@ prepare: services
 # Audit dependencies: vulnerabilities, licences, sources (needs cargo-deny).
 deny:
     cargo deny check
+
+# Build the release image common-act:vX.Y.Z from the matching git tag.
+image version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="{{version}}"
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "expected a version like v0.1.0, got $tag" >&2; exit 1; }
+    git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "tag $tag does not exist" >&2; exit 1; }
+    workdir="$(mktemp -d)"
+    trap 'rm -rf "$workdir"' EXIT
+    # Build from the tagged tree, not the working copy, so local changes never ship.
+    git archive "$tag" | tar -x -C "$workdir"
+    docker build --tag "common-act:$tag" "$workdir"
+    echo "built common-act:$tag"
