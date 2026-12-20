@@ -71,7 +71,17 @@ fn unknown_command_fails_and_shows_the_usage() {
         &[("DATABASE_URL", "postgres://unused/none")],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("usage: common-act"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Usage: common-act"));
+}
+
+#[test]
+fn help_lists_the_commands() {
+    let output = run(&["--help"], &[]);
+    assert!(output.status.success());
+    let help = String::from_utf8_lossy(&output.stdout);
+    for command in ["serve", "migrate", "healthcheck", "send-test-email"] {
+        assert!(help.contains(command), "{command} missing from:\n{help}");
+    }
 }
 
 #[test]
@@ -156,7 +166,7 @@ fn send_test_email_requires_an_address() {
         &[("DATABASE_URL", "postgres://unused/none")],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("needs a recipient address"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("<ADDRESS>"));
 }
 
 #[test]

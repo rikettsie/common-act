@@ -1,15 +1,10 @@
-//! Entry point of the common act binary.
-//!
-//! Commands:
-//! - `serve` (default): run the web server.
-//! - `migrate`: apply pending database migrations, then exit.
-//! - `healthcheck`: exit with status 0 if the local server is healthy.
-//! - `send-test-email <address>`: send a test email directly (no queue), to
-//!   check the SMTP settings and deliverability.
+//! Entry point of the common act binary. Run `common-act --help` for the
+//! list of commands; without a command, the web server starts.
 
 use std::sync::Arc;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
+use clap::{Parser, Subcommand};
 use common_act::app;
 use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
@@ -21,22 +16,41 @@ use common_act::mail::templates::{Footer, FooterKind, test_email};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "usage: common-act [serve | migrate | healthcheck | send-test-email <address>]";
+/// common act: help co-owners decide together and see their decisions through.
+#[derive(Debug, Parser)]
+#[command(version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Run the web server, job workers and sweeper (the default).
+    Serve,
+    /// Apply pending database migrations, then exit.
+    Migrate,
+    /// Exit with status 0 if the local server is healthy.
+    Healthcheck,
+    /// Send a test email directly (no queue), to check SMTP settings and deliverability.
+    SendTestEmail {
+        /// Recipient address.
+        address: String,
+    },
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let mut args = std::env::args().skip(1);
-    let command = args.next();
+    let cli = Cli::parse();
     let config = Config::from_env().context("invalid configuration")?;
 
-    match command.as_deref() {
-        None | Some("serve") => serve(config).await,
-        Some("migrate") => migrate(config).await,
-        Some("healthcheck") => {
+    match cli.command.unwrap_or(Command::Serve) {
+        Command::Serve => serve(config).await,
+        Command::Migrate => migrate(config).await,
+        Command::Healthcheck => {
             common_act::healthcheck::check(config.bind_addr).context("health check failed")
         }
-        Some("send-test-email") => send_test_email(config, args.next()).await,
-        Some(other) => bail!("unknown command {other:?}\n{USAGE}"),
+        Command::SendTestEmail { address } => send_test_email(config, &address).await,
     }
 }
 
@@ -94,10 +108,7 @@ fn spawn_background_tasks(
     tasks
 }
 
-async fn send_test_email(config: Config, address: Option<String>) -> anyhow::Result<()> {
-    let Some(address) = address else {
-        bail!("send-test-email needs a recipient address\n{USAGE}");
-    };
+async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
     let to = address
         .parse()
         .with_context(|| format!("{address:?} is not an email address"))?;
