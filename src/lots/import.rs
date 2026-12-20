@@ -21,12 +21,13 @@ use crate::domain::ids::{CommunityId, LotId, MembershipId, TantiemeKeyId, UserId
 use crate::domain::tantiemes::TantiemesTotal;
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
+use crate::layout::{Layout, Section};
 use crate::lots::csv_file::{self, FileError, ParsedFile};
 
 #[derive(Template)]
 #[template(path = "lots/import.html")]
 struct ImportPage {
-    community_name: String,
+    layout: Layout,
     already_imported: bool,
     errors: Vec<FileError>,
 }
@@ -42,7 +43,7 @@ struct PreviewLot {
 #[derive(Template)]
 #[template(path = "lots/import_preview.html")]
 struct PreviewPage {
-    community_name: String,
+    layout: Layout,
     lots: Vec<PreviewLot>,
     owner_count: usize,
     total: TantiemesTotal,
@@ -74,7 +75,7 @@ fn import_page(
     };
     render(
         ImportPage {
-            community_name: cs.community.name,
+            layout: Layout::cs(&cs, Section::Lots),
             already_imported,
             errors,
         },
@@ -165,7 +166,7 @@ fn preview_page(cs: CsMember, file: ParsedFile, warnings: Vec<String>, csv: Stri
         })
         .collect();
     PreviewPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::Lots),
         lots,
         owner_count: file.owners.len(),
         total: file.total,

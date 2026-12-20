@@ -13,6 +13,7 @@ use crate::domain::enums::MembershipStatus;
 use crate::domain::ids::{CommunityId, LotId, MembershipId};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::privacy::data_controller;
 
 /// A lot as the CS sees it.
@@ -227,7 +228,7 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
 #[derive(Template)]
 #[template(path = "lots/list.html")]
 struct LotsPage {
-    community_name: String,
+    layout: Layout,
     lots: Vec<LotView>,
     owners: Vec<OwnerSummary>,
     total: TantiemesTotal,
@@ -272,7 +273,7 @@ pub(crate) async fn render_lots_page(
         StatusCode::OK
     };
     let page = LotsPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::Lots),
         owners: owner_summaries(&lots)?,
         total: total_tantiemes(&lots)?,
         lots,

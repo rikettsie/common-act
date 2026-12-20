@@ -1,14 +1,7 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Action refusée — common act</title>
-</head>
-<body>
-  <main>
-    <h1>Action refusée</h1>
-    <p>Cette action doit être faite depuis le site lui-même. Revenez à la page précédente et réessayez.</p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Accès refusé{% endblock %}
+{% block content %}
+  <h1>Accès refusé</h1>
+  <p>Cette page ou cette action ne vous est pas ouverte : certaines sont réservées au conseil syndical.</p>
+  <p>Si vous pensez qu'il s'agit d'une erreur, revenez à la page précédente et réessayez.</p>
+{% endblock %}

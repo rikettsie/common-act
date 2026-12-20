@@ -1,22 +1,14 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tantièmes du lot {{ lot_number }} — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <p><a href="/lots">Lots et tantièmes</a></p>
-    <h1>Tantièmes du lot {{ lot_number }}</h1>
-    <p>Valeur actuelle : {{ current }} tantièmes généraux.</p>
-    {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
-    <form method="post" action="/lots/{{ lot_id }}/tantiemes">
-      <label for="tantiemes">Nouvelle valeur</label>
-      <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ value }}">
-      <button type="submit">Enregistrer</button>
-    </form>
-    <p>La correction est inscrite dans l'historique de la copropriété. Les autres membres du conseil syndical sont prévenus par e-mail, ainsi que le propriétaire du lot s'il est inscrit. Les scrutins déjà ouverts ne changent pas.</p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Tantièmes du lot {{ lot_number }}{% endblock %}
+{% block content %}
+  <p><a href="/lots">Lots et tantièmes</a></p>
+  <h1>Tantièmes du lot {{ lot_number }}</h1>
+  <p>Valeur actuelle : {{ current }} tantièmes généraux.</p>
+  {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/lots/{{ lot_id }}/tantiemes">
+    <label for="tantiemes">Nouvelle valeur</label>
+    <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ value }}">
+    <button type="submit">Enregistrer</button>
+  </form>
+  <p>La correction est inscrite dans l'historique de la copropriété. Les autres membres du conseil syndical sont prévenus par e-mail, ainsi que le propriétaire du lot s'il est inscrit. Les scrutins déjà ouverts ne changent pas.</p>
+{% endblock %}

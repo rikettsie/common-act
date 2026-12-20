@@ -1,56 +1,47 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mon foyer — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <p><a href="/">{{ community_name }}</a></p>
-    <h1>Mon foyer</h1>
-    {% if viewer_is_owner %}
-    <p>Vous votez pour votre foyer avec {{ total.get() }} tantièmes généraux.</p>
-    {% else %}
-    <p>Vous êtes co-membre du foyer de {{ owner_name }}, qui vote avec {{ total.get() }} tantièmes généraux. Vous pouvez lire, commenter et voter au nom du foyer : le dernier vote exprimé, par vous ou par {{ owner_name }}, compte.</p>
-    {% endif %}
-    {% if !lots.is_empty() %}
-    <ul>
-      {% for lot in lots %}<li>Lot {{ lot.number }} : {{ lot.tantiemes.get() }} tantièmes</li>{% endfor %}
-    </ul>
-    {% endif %}
+{% extends "base.html" %}
+{% block title %}Mon foyer{% endblock %}
+{% block content %}
+  <h1>Mon foyer</h1>
+  {% if viewer_is_owner %}
+  <p>Vous votez pour votre foyer avec {{ total.get() }} tantièmes généraux.</p>
+  {% else %}
+  <p>Vous êtes co-membre du foyer de {{ owner_name }}, qui vote avec {{ total.get() }} tantièmes généraux. Vous pouvez lire, commenter et voter au nom du foyer : le dernier vote exprimé, par vous ou par {{ owner_name }}, compte.</p>
+  {% endif %}
+  {% if !lots.is_empty() %}
+  <ul>
+    {% for lot in lots %}<li>Lot {{ lot.number }} : {{ lot.tantiemes.get() }} tantièmes</li>{% endfor %}
+  </ul>
+  {% endif %}
 
-    <h2>Co-membre</h2>
-    {% if !errors.is_empty() %}
-    <ul role="alert">
-      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    {% if let Some(co_member) = co_member %}
-      {% if co_member.active %}
-      <p>{{ co_member.name }} est inscrit comme co-membre.</p>
-      {% else %}
-      <p>{{ co_member.name }} est invité{% if let Some(date) = co_member.invited_on %} depuis le {{ date }}{% endif %} ; l'invitation est valable 14 jours.</p>
-      {% endif %}
-      {% if viewer_is_owner %}
-      <form method="post" action="/household/co-member/remove">
-        <button type="submit">{% if co_member.active %}Retirer ce co-membre{% else %}Annuler l'invitation{% endif %}</button>
-      </form>
-      {% endif %}
+  <h2>Co-membre</h2>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if let Some(co_member) = co_member %}
+    {% if co_member.active %}
+    <p>{{ co_member.name }} est inscrit comme co-membre.</p>
     {% else %}
-      {% if viewer_is_owner %}
-      <p>Vous pouvez ajouter une personne de votre foyer (conjoint, proche) : elle pourra lire, commenter et voter en votre nom. Le foyer garde un seul vote : le dernier exprimé compte.</p>
-      <form method="post" action="/household/co-member">
-        <p><label for="first_name">Prénom</label> <input id="first_name" name="first_name" required maxlength="100" value="{{ form.first_name }}"></p>
-        <p><label for="last_name">Nom</label> <input id="last_name" name="last_name" required maxlength="100" value="{{ form.last_name }}"></p>
-        <p><label for="email">E-mail</label> <input id="email" name="email" type="email" required value="{{ form.email }}"></p>
-        <p>Cette personne recevra un e-mail pour accepter, valable 14 jours.</p>
-        <button type="submit">Inviter</button>
-      </form>
-      {% else %}
-      <p>Aucun co-membre.</p>
-      {% endif %}
+    <p>{{ co_member.name }} est invité{% if let Some(date) = co_member.invited_on %} depuis le {{ date }}{% endif %} ; l'invitation est valable 14 jours.</p>
     {% endif %}
-  </main>
-</body>
-</html>
+    {% if viewer_is_owner %}
+    <form method="post" action="/household/co-member/remove">
+      <button type="submit">{% if co_member.active %}Retirer ce co-membre{% else %}Annuler l'invitation{% endif %}</button>
+    </form>
+    {% endif %}
+  {% else %}
+    {% if viewer_is_owner %}
+    <p>Vous pouvez ajouter une personne de votre foyer (conjoint, proche) : elle pourra lire, commenter et voter en votre nom. Le foyer garde un seul vote : le dernier exprimé compte.</p>
+    <form method="post" action="/household/co-member">
+      <p><label for="first_name">Prénom</label> <input id="first_name" name="first_name" required maxlength="100" value="{{ form.first_name }}"></p>
+      <p><label for="last_name">Nom</label> <input id="last_name" name="last_name" required maxlength="100" value="{{ form.last_name }}"></p>
+      <p><label for="email">E-mail</label> <input id="email" name="email" type="email" required value="{{ form.email }}"></p>
+      <p>Cette personne recevra un e-mail pour accepter, valable 14 jours.</p>
+      <button type="submit">Inviter</button>
+    </form>
+    {% else %}
+    <p>Aucun co-membre.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

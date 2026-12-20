@@ -1,26 +1,18 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Refuser l'invitation — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <h1>{{ community_name }}</h1>
-    {% if is_co_member %}
-    <h2>Ce n'est pas moi</h2>
-    <p>Confirmez que vous ne connaissez pas la personne qui vous a ajouté : votre adresse ne recevra plus aucun e-mail de common act pour cette copropriété, et ne pourra plus y être ajoutée.</p>
-    <form method="post" action="{{ action }}">
-      <button type="submit">Ce n'est pas moi</button>
-    </form>
-    {% else %}
-    <h2>Refuser l'invitation</h2>
-    <p>Si vous refusez, vous ne recevrez plus aucun e-mail de common act pour cette copropriété. Le conseil syndical ne pourra pas vous inviter à nouveau.</p>
-    <form method="post" action="{{ action }}">
-      <button type="submit">Refuser et ne plus être contacté</button>
-    </form>
-    {% endif %}
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Refuser l'invitation{% endblock %}
+{% block content %}
+  <h1>{{ community_name }}</h1>
+  {% if is_co_member %}
+  <h2>Ce n'est pas moi</h2>
+  <p>Confirmez que vous ne connaissez pas la personne qui vous a ajouté : votre adresse ne recevra plus aucun e-mail de common act pour cette copropriété, et ne pourra plus y être ajoutée.</p>
+  <form method="post" action="{{ action }}">
+    <button type="submit">Ce n'est pas moi</button>
+  </form>
+  {% else %}
+  <h2>Refuser l'invitation</h2>
+  <p>Si vous refusez, vous ne recevrez plus aucun e-mail de common act pour cette copropriété. Le conseil syndical ne pourra pas vous inviter à nouveau.</p>
+  <form method="post" action="{{ action }}">
+    <button type="submit">Refuser et ne plus être contacté</button>
+  </form>
+  {% endif %}
+{% endblock %}

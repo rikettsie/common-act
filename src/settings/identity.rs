@@ -16,6 +16,7 @@ use crate::auth::cs_member::CsMember;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
+use crate::layout::{Layout, Section};
 use crate::settings::syndic::{ContactForm, SyndicContact, syndic_contacts};
 
 const MAX_NAME_CHARS: usize = 120;
@@ -35,7 +36,7 @@ pub(crate) struct IdentityForm {
 #[derive(Template)]
 #[template(path = "settings/page.html")]
 struct SettingsPage {
-    community_name: String,
+    layout: Layout,
     form: IdentityForm,
     errors: Vec<String>,
     contacts: Vec<SyndicContact>,
@@ -90,7 +91,7 @@ pub(crate) async fn render_settings(
         StatusCode::UNPROCESSABLE_ENTITY
     };
     let page = SettingsPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::Settings),
         form,
         errors: shown.errors,
         contacts,

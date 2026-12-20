@@ -15,6 +15,7 @@ pub mod history;
 pub mod household;
 pub mod invitations;
 pub mod jobs;
+pub(crate) mod layout;
 pub mod links;
 pub mod lots;
 pub mod mail;

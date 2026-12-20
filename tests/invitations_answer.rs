@@ -157,7 +157,11 @@ async fn joining_activates_the_membership_and_signs_in(db: PgPool) {
     let cookie = reply.set_cookie.unwrap();
     let session = cookie.split(';').next().unwrap();
     let home = get(&invited.app, "demo", "/", Some(session)).await;
-    assert!(home.body.contains("Connecté : Alice"), "{}", home.body);
+    assert!(
+        home.body.contains("Connecté avec le compte de Alice"),
+        "{}",
+        home.body
+    );
 }
 
 #[sqlx::test]

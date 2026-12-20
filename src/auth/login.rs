@@ -21,6 +21,7 @@ use crate::auth::session::{
 use crate::domain::ids::UserId;
 use crate::error::AppError;
 use crate::jobs::job::{Job, LoginLinkEmail, enqueue_job};
+use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::security::token::SecretToken;
 
@@ -42,6 +43,7 @@ pub(crate) fn routes() -> Router<AppState> {
 #[derive(Template)]
 #[template(path = "login/request.html")]
 struct RequestPage<'a> {
+    layout: Layout,
     community_name: &'a str,
     email: &'a str,
     error: Option<&'a str>,
@@ -50,6 +52,7 @@ struct RequestPage<'a> {
 #[derive(Template)]
 #[template(path = "login/sent.html")]
 struct SentPage<'a> {
+    layout: Layout,
     community_name: &'a str,
 }
 
@@ -60,6 +63,8 @@ fn page(template: &impl Template) -> Result<Response, AppError> {
 async fn login_form(community: CurrentCommunity) -> Result<Response, AppError> {
     page(&RequestPage {
         community_name: &community.name,
+
+        layout: Layout::visitor(&community, Section::Login),
         email: "",
         error: None,
     })
@@ -82,6 +87,8 @@ async fn request_link(
     if email.parse::<lettre::Address>().is_err() {
         return page(&RequestPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(&community, Section::Login),
             email,
             error: Some("Cette adresse e-mail n'est pas valide."),
         });
@@ -93,6 +100,8 @@ async fn request_link(
     }
     page(&SentPage {
         community_name: &community.name,
+
+        layout: Layout::visitor(&community, Section::Login),
     })
 }
 
@@ -145,6 +154,7 @@ async fn queue_link_if_member(
 #[derive(Template)]
 #[template(path = "login/confirm.html")]
 struct ConfirmPage<'a> {
+    layout: Layout,
     community_name: &'a str,
     action: &'a str,
 }
@@ -152,6 +162,7 @@ struct ConfirmPage<'a> {
 #[derive(Template)]
 #[template(path = "login/invalid.html")]
 struct InvalidLinkPage<'a> {
+    layout: Layout,
     community_name: &'a str,
 }
 
@@ -164,10 +175,14 @@ async fn confirm_page(
     if SecretToken::parse(&token).is_none() {
         return page(&InvalidLinkPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(&community, Section::Login),
         });
     }
     page(&ConfirmPage {
         community_name: &community.name,
+
+        layout: Layout::visitor(&community, Section::Login),
         action: &format!("{LOGIN_LINK_PATH}{token}"),
     })
 }
@@ -182,6 +197,8 @@ async fn confirm_link(
     let invalid = || {
         page(&InvalidLinkPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(&community, Section::Login),
         })
     };
     let Some(token) = SecretToken::parse(&token) else {

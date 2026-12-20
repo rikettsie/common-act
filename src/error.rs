@@ -4,6 +4,8 @@ use askama::Template;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use crate::layout::Layout;
+
 /// An error raised while handling a request.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -28,15 +30,21 @@ impl AppError {
 
 #[derive(Template)]
 #[template(path = "internal_error.html")]
-struct InternalErrorPage;
+struct InternalErrorPage {
+    layout: Layout,
+}
 
 #[derive(Template)]
 #[template(path = "not_found.html")]
-struct NotFoundPage;
+struct NotFoundPage {
+    layout: Layout,
+}
 
 #[derive(Template)]
 #[template(path = "forbidden.html")]
-struct ForbiddenPage;
+struct ForbiddenPage {
+    layout: Layout,
+}
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
@@ -52,7 +60,11 @@ impl IntoResponse for AppError {
 }
 
 fn internal_error_page() -> Response {
-    let body = InternalErrorPage.render().unwrap_or_else(|error| {
+    let body = InternalErrorPage {
+        layout: Layout::bare(),
+    }
+    .render()
+    .unwrap_or_else(|error| {
         tracing::error!(%error, "cannot render the internal error page");
         "Une erreur est survenue.".to_owned()
     });
@@ -60,7 +72,11 @@ fn internal_error_page() -> Response {
 }
 
 fn not_found_page() -> Response {
-    let body = NotFoundPage.render().unwrap_or_else(|error| {
+    let body = NotFoundPage {
+        layout: Layout::bare(),
+    }
+    .render()
+    .unwrap_or_else(|error| {
         tracing::error!(%error, "cannot render the not-found page");
         "Page introuvable.".to_owned()
     });
@@ -68,7 +84,11 @@ fn not_found_page() -> Response {
 }
 
 fn forbidden_page() -> Response {
-    let body = ForbiddenPage.render().unwrap_or_else(|error| {
+    let body = ForbiddenPage {
+        layout: Layout::bare(),
+    }
+    .render()
+    .unwrap_or_else(|error| {
         tracing::error!(%error, "cannot render the forbidden page");
         "Action refusée.".to_owned()
     });

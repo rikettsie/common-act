@@ -1,32 +1,24 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rejoindre — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <h1>{{ community_name }}</h1>
-    <h2>Bienvenue, {{ first_name }}</h2>
-    {% if let Some(owner) = inviting_owner %}
-    <p>{{ owner }} vous a ajouté comme co-membre de son foyer. Vous pourrez lire les sujets, commenter et voter au nom du foyer. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ owner }}, qui compte.</p>
-    {% else %}
-    <p>Le conseil syndical vous invite à rejoindre l'espace de concertation des copropriétaires : discuter des sujets de l'immeuble, voter et suivre les décisions jusqu'à leur réalisation par le Syndic.</p>
-    {% endif %}
-    {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
-    <form method="post" action="{{ action }}">
-      <p>
-        <input id="privacy_read" name="privacy_read" type="checkbox" value="yes" required>
-        <label for="privacy_read">J'ai lu la <a href="/privacy" target="_blank">note d'information sur mes données</a>.</label>
-      </p>
-      <button type="submit">{% if inviting_owner.is_some() %}Accepter{% else %}Rejoindre{% endif %}</button>
-    </form>
-    {% if inviting_owner.is_some() %}
-    <p>Vous ne connaissez pas cette personne ? <a href="{{ decline_url }}">Ce n'est pas moi</a>.</p>
-    {% else %}
-    <p>Vous ne souhaitez pas participer ? <a href="{{ decline_url }}">Refuser et ne plus être contacté</a>.</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Rejoindre{% endblock %}
+{% block content %}
+  <h1>{{ community_name }}</h1>
+  <h2>Bienvenue, {{ first_name }}</h2>
+  {% if let Some(owner) = inviting_owner %}
+  <p>{{ owner }} vous a ajouté comme co-membre de son foyer. Vous pourrez lire les sujets, commenter et voter au nom du foyer. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ owner }}, qui compte.</p>
+  {% else %}
+  <p>Le conseil syndical vous invite à rejoindre l'espace de concertation des copropriétaires : discuter des sujets de l'immeuble, voter et suivre les décisions jusqu'à leur réalisation par le Syndic.</p>
+  {% endif %}
+  {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <p>
+      <input id="privacy_read" name="privacy_read" type="checkbox" value="yes" required>
+      <label for="privacy_read">J'ai lu la <a href="/privacy" target="_blank">note d'information sur mes données</a>.</label>
+    </p>
+    <button type="submit">{% if inviting_owner.is_some() %}Accepter{% else %}Rejoindre{% endif %}</button>
+  </form>
+  {% if inviting_owner.is_some() %}
+  <p>Vous ne connaissez pas cette personne ? <a href="{{ decline_url }}">Ce n'est pas moi</a>.</p>
+  {% else %}
+  <p>Vous ne souhaitez pas participer ? <a href="{{ decline_url }}">Refuser et ne plus être contacté</a>.</p>
+  {% endif %}
+{% endblock %}
