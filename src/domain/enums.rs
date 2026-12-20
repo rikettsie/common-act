@@ -204,6 +204,21 @@ pub enum ActorKind {
     System,
 }
 
+/// Where a background job stands (0009).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+#[sqlx(type_name = "job_status", rename_all = "snake_case")]
+pub enum JobStatus {
+    /// Waiting to run, from its `run_at` time (also after a retryable failure).
+    Pending,
+    /// Claimed by a worker and running.
+    Running,
+    /// Finished successfully.
+    Done,
+    /// Given up: permanent error or no attempt left.
+    Dead,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,6 +382,14 @@ mod tests {
         assert_eq!(
             rust_labels::<ActorKind>(&db).await,
             database_labels(&db, "actor_kind").await
+        );
+    }
+
+    #[sqlx::test]
+    async fn job_status_matches_the_database(db: PgPool) {
+        assert_eq!(
+            rust_labels::<JobStatus>(&db).await,
+            database_labels(&db, "job_status").await
         );
     }
 }

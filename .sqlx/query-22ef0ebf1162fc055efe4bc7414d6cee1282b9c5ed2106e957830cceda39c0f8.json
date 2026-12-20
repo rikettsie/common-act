@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into jobs (kind, payload, dedup_key) values ($1, $2, $3)\n           on conflict (dedup_key) do nothing\n           returning id as \"id: JobId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: JobId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "22ef0ebf1162fc055efe4bc7414d6cee1282b9c5ed2106e957830cceda39c0f8"
+}
