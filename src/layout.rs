@@ -1,0 +1,218 @@
+//! What every page shares: the header (community name, navigation for the
+//! person signed in) and the footer (version, privacy notice). Each page's
+//! template extends `base.html` and carries a [`Layout`].
+
+use crate::app::{APP_VERSION, AppState};
+use crate::auth::cs_member::{CsMember, has_cs_mandate};
+use crate::auth::session::CurrentUser;
+use crate::domain::enums::MembershipRole;
+use crate::error::AppError;
+use crate::routing::CurrentCommunity;
+
+/// Which navigation entry a page belongs to, to mark it as current.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Section {
+    Home,
+    Household,
+    Cs,
+    Lots,
+    Settings,
+    History,
+    Login,
+    Other,
+}
+
+/// One link of the navigation.
+#[derive(Debug, Clone)]
+pub(crate) struct NavLink {
+    pub(crate) href: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) current: bool,
+}
+
+/// The shared parts of a page.
+#[derive(Debug, Clone)]
+pub(crate) struct Layout {
+    /// The community's name, shown in the header; `None` off a community.
+    pub(crate) community_name: Option<String>,
+    pub(crate) links: Vec<NavLink>,
+    /// The signed-in member's first name.
+    pub(crate) signed_in_as: Option<String>,
+    /// Whether to offer the login link (a visitor on a community).
+    pub(crate) offer_login: bool,
+    pub(crate) stylesheet: String,
+    pub(crate) version: &'static str,
+}
+
+impl Layout {
+    /// A page that belongs to no community: the bare domain, or an error.
+    pub(crate) fn bare() -> Self {
+        Self {
+            community_name: None,
+            links: Vec::new(),
+            signed_in_as: None,
+            offer_login: false,
+            stylesheet: stylesheet_url(),
+            version: APP_VERSION,
+        }
+    }
+
+    /// A community page seen by someone not signed in.
+    pub(crate) fn visitor(community: &CurrentCommunity, section: Section) -> Self {
+        Self {
+            community_name: Some(community.name.clone()),
+            offer_login: section != Section::Login,
+            ..Self::bare()
+        }
+    }
+
+    /// A community page seen by a signed-in member.
+    pub(crate) fn member(
+        community: &CurrentCommunity,
+        user: &CurrentUser,
+        is_cs: bool,
+        section: Section,
+    ) -> Self {
+        let mut entries: Vec<(&'static str, &'static str, Section)> = Vec::new();
+        if user.role != MembershipRole::Syndic {
+            entries.push(("/household", "Mon foyer", Section::Household));
+        }
+        entries.push(("/cs", "Conseil syndical", Section::Cs));
+        if is_cs {
+            entries.push(("/lots", "Lots", Section::Lots));
+            entries.push(("/settings", "Réglages", Section::Settings));
+            entries.push(("/history", "Historique", Section::History));
+        }
+        Self {
+            community_name: Some(community.name.clone()),
+            links: entries
+                .into_iter()
+                .map(|(href, label, entry)| NavLink {
+                    href,
+                    label,
+                    current: entry == section,
+                })
+                .collect(),
+            signed_in_as: Some(user.first_name.clone()),
+            ..Self::bare()
+        }
+    }
+
+    /// A CS page.
+    pub(crate) fn cs(cs: &CsMember, section: Section) -> Self {
+        Self::member(&cs.community, &cs.user, true, section)
+    }
+
+    /// A community page for whoever is there, signed in or not.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database error.
+    pub(crate) async fn for_viewer(
+        state: &AppState,
+        community: &CurrentCommunity,
+        user: Option<&CurrentUser>,
+        section: Section,
+    ) -> Result<Self, AppError> {
+        Ok(match user {
+            Some(user) => {
+                let is_cs = has_cs_mandate(&state.db, community.id, user.membership_id)
+                    .await
+                    .map_err(AppError::internal)?;
+                Self::member(community, user, is_cs, section)
+            }
+            None => Self::visitor(community, section),
+        })
+    }
+
+    /// The title's last part: the community, or the platform.
+    pub(crate) fn site_name(&self) -> &str {
+        self.community_name.as_deref().unwrap_or("common act")
+    }
+}
+
+/// Where this release's stylesheet is served.
+pub(crate) fn stylesheet_url() -> String {
+    format!("/static/{APP_VERSION}/app.css")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::subdomain::Subdomain;
+
+    fn community() -> CurrentCommunity {
+        CurrentCommunity {
+            id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+            subdomain: Subdomain::from_host_label("demo").unwrap(),
+            name: "Résidence Démo".to_owned(),
+        }
+    }
+
+    fn user(role: MembershipRole) -> CurrentUser {
+        CurrentUser {
+            user_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            membership_id: "0193f6a2-7b1c-7d3e-8f40-aaaaaaaaaaaa".parse().unwrap(),
+            role,
+            first_name: "Alice".to_owned(),
+        }
+    }
+
+    fn labels(layout: &Layout) -> Vec<&str> {
+        layout.links.iter().map(|link| link.label).collect()
+    }
+
+    #[test]
+    fn an_owner_sees_their_household_and_the_cs() {
+        let layout = Layout::member(
+            &community(),
+            &user(MembershipRole::Owner),
+            false,
+            Section::Cs,
+        );
+        assert_eq!(labels(&layout), ["Mon foyer", "Conseil syndical"]);
+        assert!(layout.links[1].current);
+    }
+
+    #[test]
+    fn a_cs_member_also_sees_the_cs_pages() {
+        let layout = Layout::member(
+            &community(),
+            &user(MembershipRole::Owner),
+            true,
+            Section::Lots,
+        );
+        assert_eq!(
+            labels(&layout),
+            [
+                "Mon foyer",
+                "Conseil syndical",
+                "Lots",
+                "Réglages",
+                "Historique"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_syndic_has_no_household() {
+        let layout = Layout::member(
+            &community(),
+            &user(MembershipRole::Syndic),
+            false,
+            Section::Home,
+        );
+        assert_eq!(labels(&layout), ["Conseil syndical"]);
+    }
+
+    #[test]
+    fn a_visitor_is_offered_the_login_except_on_the_login_pages() {
+        assert!(Layout::visitor(&community(), Section::Home).offer_login);
+        assert!(!Layout::visitor(&community(), Section::Login).offer_login);
+        assert!(
+            Layout::visitor(&community(), Section::Home)
+                .links
+                .is_empty()
+        );
+    }
+}

@@ -3,6 +3,7 @@
 
 pub mod admin;
 pub mod app;
+pub(crate) mod assets;
 pub mod auth;
 pub mod config;
 pub(crate) mod cs;
@@ -14,6 +15,7 @@ pub mod history;
 pub mod household;
 pub mod invitations;
 pub mod jobs;
+pub(crate) mod layout;
 pub mod links;
 pub mod lots;
 pub mod mail;

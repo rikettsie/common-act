@@ -14,16 +14,16 @@ use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
-use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
 use crate::auth::origin::reject_cross_origin;
 use crate::auth::rate_limit::IpRateLimiter;
 use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
-use crate::domain::enums::MembershipRole;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
+use crate::security::headers::security_headers;
 use crate::settings::identity::paragraphs;
 use crate::telemetry::request_trace_layer;
 
@@ -58,6 +58,7 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(home))
         .route("/health", get(health))
         .route("/privacy", get(crate::privacy::privacy_page))
+        .route("/static/{version}/{*path}", get(crate::assets::static_file))
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
         .merge(crate::invitations::routes())
@@ -68,6 +69,7 @@ pub fn router(state: AppState) -> Router {
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))
+        .layer(from_fn(security_headers))
         .layer(request_trace_layer())
         .with_state(state)
 }
@@ -78,17 +80,15 @@ async fn not_found() -> AppError {
 
 #[derive(Template)]
 #[template(path = "landing.html")]
-struct LandingPage;
+struct LandingPage {
+    layout: Layout,
+}
 
 #[derive(Template)]
 #[template(path = "community_home.html")]
 struct CommunityHomePage {
+    layout: Layout,
     name: String,
-    signed_in_as: Option<String>,
-    /// Owners and co-members have a household page; the Syndic does not.
-    has_household: bool,
-    /// CS members get links to their pages.
-    is_cs: bool,
     /// The welcome text set by the CS, as paragraphs.
     welcome: Vec<String>,
 }
@@ -101,7 +101,10 @@ async fn home(
     user: Option<CurrentUser>,
 ) -> Result<Response, AppError> {
     let page = match target {
-        HostTarget::BareDomain => LandingPage.render(),
+        HostTarget::BareDomain => LandingPage {
+            layout: Layout::bare(),
+        }
+        .render(),
         HostTarget::Community(subdomain) => {
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
             let welcome = sqlx::query_scalar!(
@@ -111,20 +114,12 @@ async fn home(
             .fetch_one(&state.db)
             .await
             .map_err(AppError::internal)?;
-            let is_cs = match &user {
-                Some(user) => has_cs_mandate(&state.db, community.id, user.membership_id)
-                    .await
-                    .map_err(AppError::internal)?,
-                None => false,
-            };
+            let layout =
+                Layout::for_viewer(&state, &community, user.as_ref(), Section::Home).await?;
             CommunityHomePage {
+                layout,
                 name: community.name,
-                is_cs,
                 welcome: welcome.as_deref().map(paragraphs).unwrap_or_default(),
-                has_household: user
-                    .as_ref()
-                    .is_some_and(|user| user.role != MembershipRole::Syndic),
-                signed_in_as: user.map(|user| user.first_name),
             }
             .render()
         }

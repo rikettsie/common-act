@@ -199,7 +199,7 @@ async fn removing_the_owner_removes_their_co_member(db: PgPool) {
     let cs_cookie = sign_in(&db, cs).await;
 
     let lots = get(&household.app, "demo", "/lots", Some(&cs_cookie)).await;
-    assert!(lots.body.contains("inscrit, + co-membre"));
+    assert!(lots.body.contains("avec un co-membre"));
 
     sqlx::query("update lot_ownerships set valid_during = tstzrange(lower(valid_during), now())")
         .execute(&db)

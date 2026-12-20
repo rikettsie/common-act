@@ -11,6 +11,7 @@ use crate::domain::enums::ActorKind;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::history::describe::{Names, describe, referenced_memberships};
+use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 
 const PAGE_SIZE: i64 = 100;
@@ -30,7 +31,7 @@ struct Entry {
 #[derive(Template)]
 #[template(path = "history/page.html")]
 struct HistoryPage {
-    community_name: String,
+    layout: Layout,
     entries: Vec<Entry>,
     older: Option<i64>,
 }
@@ -101,7 +102,7 @@ pub(crate) async fn history_page(
         })
         .collect();
     let page = HistoryPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::History),
         entries,
         older,
     };

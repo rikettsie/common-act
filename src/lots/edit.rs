@@ -17,6 +17,7 @@ use crate::domain::ids::{CommunityId, LotId, MembershipId, UserId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, CommunityEventId, record_member_event};
 use crate::jobs::job::{Job, TantiemesAudience, TantiemesChangedEmail, enqueue_job};
+use crate::layout::{Layout, Section};
 use crate::lots::fields;
 use crate::lots::import::{general_key, insert_lot};
 use crate::lots::notify::TantiemesChangedData;
@@ -36,7 +37,7 @@ pub(crate) struct NewLotForm {
 #[derive(Template)]
 #[template(path = "lots/new.html")]
 struct NewLotPage {
-    community_name: String,
+    layout: Layout,
     form: NewLotForm,
     errors: Vec<String>,
 }
@@ -45,7 +46,7 @@ struct NewLotPage {
 pub(crate) async fn new_lot_form(cs: CsMember) -> Result<Response, AppError> {
     render(
         NewLotPage {
-            community_name: cs.community.name,
+            layout: Layout::cs(&cs, Section::Lots),
             form: NewLotForm::default(),
             errors: Vec::new(),
         },
@@ -114,7 +115,7 @@ fn new_lot_error(
 ) -> Result<Response, AppError> {
     render(
         NewLotPage {
-            community_name: cs.community.name,
+            layout: Layout::cs(&cs, Section::Lots),
             form,
             errors,
         },
@@ -146,7 +147,7 @@ pub(crate) struct TantiemesForm {
 #[derive(Template)]
 #[template(path = "lots/tantiemes.html")]
 struct TantiemesPage {
-    community_name: String,
+    layout: Layout,
     lot_id: LotId,
     lot_number: String,
     current: i32,
@@ -193,7 +194,7 @@ pub(crate) async fn tantiemes_form(
     let lot = lot_tantiemes(&mut conn, cs.community.id, lot_id).await?;
     render(
         TantiemesPage {
-            community_name: cs.community.name,
+            layout: Layout::cs(&cs, Section::Lots),
             lot_id,
             lot_number: lot.number,
             current: lot.amount,
@@ -218,7 +219,7 @@ pub(crate) async fn change_tantiemes(
         Err(error) => {
             return render(
                 TantiemesPage {
-                    community_name: cs.community.name,
+                    layout: Layout::cs(&cs, Section::Lots),
                     lot_id,
                     lot_number: lot.number,
                     current: lot.amount,

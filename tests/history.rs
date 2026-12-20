@@ -87,7 +87,10 @@ async fn changes_appear_as_sentences_with_their_author(db: PgPool) {
     );
     assert!(body.contains("Tantièmes du lot 12 : 420 → 410"));
     assert!(body.contains("Lot 12 attribué à Claire Syndicale à compter du 15/06/2025"));
-    assert!(body.contains("<td>Claire Syndicale</td>"), "the author");
+    assert!(
+        body.contains("<td data-label=\"Par\">Claire Syndicale</td>"),
+        "the author"
+    );
     let newest = body.find("attribué à").unwrap();
     let oldest = body.find("Nom de la copropriété").unwrap();
     assert!(newest < oldest, "newest first");
@@ -142,7 +145,10 @@ async fn history_is_paginated_by_a_hundred(db: PgPool) {
     .await
     .unwrap();
     let first = get(&building.app, "demo", "/history", Some(&building.cookie)).await;
-    assert_eq!(first.body.matches("<tr><td>").count(), 100);
+    assert_eq!(
+        first.body.matches("<tr><td data-label=\"Date\">").count(),
+        100
+    );
     assert!(first.body.contains("« 105 »"));
     let start = first.body.find("/history?before=").unwrap();
     let link: String = first.body[start..]
@@ -150,7 +156,10 @@ async fn history_is_paginated_by_a_hundred(db: PgPool) {
         .take_while(|c| *c != '"')
         .collect();
     let second = get(&building.app, "demo", &link, Some(&building.cookie)).await;
-    assert_eq!(second.body.matches("<tr><td>").count(), 5);
+    assert_eq!(
+        second.body.matches("<tr><td data-label=\"Date\">").count(),
+        5
+    );
     assert!(second.body.contains("« 1 »"));
     assert!(!second.body.contains("before="));
 }

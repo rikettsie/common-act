@@ -20,6 +20,7 @@ use crate::domain::enums::MembershipRole;
 use crate::domain::ids::{CommunityId, LotId, LotOwnershipId, MembershipId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
+use crate::layout::{Layout, Section};
 use crate::lots::fields;
 use crate::lots::import::owner_membership;
 use crate::lots::list::display_name;
@@ -44,7 +45,7 @@ struct OwnerChoice {
 #[derive(Template)]
 #[template(path = "lots/owner.html")]
 struct OwnerPage {
-    community_name: String,
+    layout: Layout,
     lot_id: LotId,
     lot_number: String,
     current_owner: Option<String>,
@@ -394,7 +395,7 @@ async fn page(
         StatusCode::UNPROCESSABLE_ENTITY
     };
     let page = OwnerPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::Lots),
         lot_id,
         lot_number: lot.number,
         current_owner: lot.current.map(|current| {

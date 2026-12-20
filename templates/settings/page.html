@@ -1,68 +1,59 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Réglages — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <p><a href="/">{{ community_name }}</a></p>
-    <h1>Réglages</h1>
-    <p>Tous les membres du conseil syndical peuvent modifier ces réglages ; chaque changement est inscrit dans l'<a href="/history">historique</a>.</p>
-    {% if !errors.is_empty() %}
-    <ul role="alert">
-      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <form method="post" action="/settings/identity">
-      <h2>Copropriété</h2>
-      <p><label for="name">Nom</label> <input id="name" name="name" required maxlength="120" value="{{ form.name }}"></p>
-      <p><label for="address">Adresse</label> <input id="address" name="address" maxlength="300" value="{{ form.address }}"></p>
-      <p>
-        <label for="welcome_text">Texte d'accueil</label><br>
-        <textarea id="welcome_text" name="welcome_text" rows="6" cols="60" maxlength="2000">{{ form.welcome_text }}</textarea><br>
-        <small>Texte simple, affiché sur la page d'accueil ; une ligne vide sépare deux paragraphes.</small>
-      </p>
-      <h2>Syndic</h2>
-      <p><label for="syndic_name">Nom du cabinet</label> <input id="syndic_name" name="syndic_name" maxlength="120" value="{{ form.syndic_name }}"></p>
-      <button type="submit">Enregistrer</button>
-    </form>
+{% extends "base.html" %}
+{% block title %}Réglages{% endblock %}
+{% block content %}
+  <h1>Réglages</h1>
+  <p>Tous les membres du conseil syndical peuvent modifier ces réglages ; chaque changement est inscrit dans l'<a href="/history">historique</a>.</p>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/settings/identity">
+    <h2>Copropriété</h2>
+    <p><label for="name">Nom</label> <input id="name" name="name" required maxlength="120" value="{{ form.name }}"></p>
+    <p><label for="address">Adresse</label> <input id="address" name="address" maxlength="300" value="{{ form.address }}"></p>
+    <p>
+      <label for="welcome_text">Texte d'accueil</label>
+      <textarea id="welcome_text" name="welcome_text" rows="6" cols="60" maxlength="2000">{{ form.welcome_text }}</textarea>
+      <small>Texte simple, affiché sur la page d'accueil ; une ligne vide sépare deux paragraphes.</small>
+    </p>
+    <h2>Syndic</h2>
+    <p><label for="syndic_name">Nom du cabinet</label> <input id="syndic_name" name="syndic_name" maxlength="120" value="{{ form.syndic_name }}"></p>
+    <button type="submit">Enregistrer</button>
+  </form>
 
-    <h2>Contacts du Syndic</h2>
-    <p>Ces adresses recevront les décisions transmises au Syndic. Rien ne leur est envoyé pour l'instant.</p>
-    {% if !contacts.is_empty() %}
-    <ul>
-      {% for contact in contacts %}
-      <li>
-        {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
-        {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
-        <form method="post" action="/settings/syndic-contacts/{{ contact.id }}">
-          <label for="job_title-{{ contact.id }}">Fonction</label>
-          <input id="job_title-{{ contact.id }}" name="job_title" maxlength="100" value="{% if let Some(job_title) = contact.job_title %}{{ job_title }}{% endif %}">
-          <label for="description-{{ contact.id }}">Description</label>
-          <input id="description-{{ contact.id }}" name="description" maxlength="500" value="{% if let Some(description) = contact.description %}{{ description }}{% endif %}">
-          <button type="submit">Enregistrer</button>
-        </form>
-        <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit">Retirer</button></form>
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% if !contact_errors.is_empty() %}
-    <ul role="alert">
-      {% for error in contact_errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <form method="post" action="/settings/syndic-contacts">
-      <p><label for="contact_first_name">Prénom</label> <input id="contact_first_name" name="first_name" required maxlength="100" value="{{ contact_form.first_name }}"></p>
-      <p><label for="contact_last_name">Nom</label> <input id="contact_last_name" name="last_name" required maxlength="100" value="{{ contact_form.last_name }}"></p>
-      <p><label for="contact_email">E-mail</label> <input id="contact_email" name="email" type="email" required value="{{ contact_form.email }}"></p>
-      <p><label for="contact_job_title">Fonction (facultative)</label> <input id="contact_job_title" name="job_title" maxlength="100" value="{{ contact_form.job_title }}"></p>
-      <p><label for="contact_description">Description (facultative)</label> <input id="contact_description" name="description" maxlength="500" value="{{ contact_form.description }}"></p>
-      <p><small>Pour une adresse générique, indiquez par exemple « Service » et « Copropriété ».</small></p>
-      <button type="submit">Ajouter le contact</button>
-    </form>
-  </main>
-</body>
-</html>
+  <h2>Contacts du Syndic</h2>
+  <p>Ces adresses recevront les décisions transmises au Syndic. Rien ne leur est envoyé pour l'instant.</p>
+  {% if !contacts.is_empty() %}
+  <ul>
+    {% for contact in contacts %}
+    <li>
+      {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
+      {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
+      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}">
+        <label for="job_title-{{ contact.id }}">Fonction</label>
+        <input id="job_title-{{ contact.id }}" name="job_title" maxlength="100" value="{% if let Some(job_title) = contact.job_title %}{{ job_title }}{% endif %}">
+        <label for="description-{{ contact.id }}">Description</label>
+        <input id="description-{{ contact.id }}" name="description" maxlength="500" value="{% if let Some(description) = contact.description %}{{ description }}{% endif %}">
+        <button type="submit">Enregistrer</button>
+      </form>
+      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit">Retirer</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if !contact_errors.is_empty() %}
+  <ul role="alert">
+    {% for error in contact_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/settings/syndic-contacts">
+    <p><label for="contact_first_name">Prénom</label> <input id="contact_first_name" name="first_name" required maxlength="100" value="{{ contact_form.first_name }}"></p>
+    <p><label for="contact_last_name">Nom</label> <input id="contact_last_name" name="last_name" required maxlength="100" value="{{ contact_form.last_name }}"></p>
+    <p><label for="contact_email">E-mail</label> <input id="contact_email" name="email" type="email" required value="{{ contact_form.email }}"></p>
+    <p><label for="contact_job_title">Fonction (facultative)</label> <input id="contact_job_title" name="job_title" maxlength="100" value="{{ contact_form.job_title }}"></p>
+    <p><label for="contact_description">Description (facultative)</label> <input id="contact_description" name="description" maxlength="500" value="{{ contact_form.description }}"></p>
+    <p><small>Pour une adresse générique, indiquez par exemple « Service » et « Copropriété ».</small></p>
+    <button type="submit">Ajouter le contact</button>
+  </form>
+{% endblock %}

@@ -1,35 +1,27 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ajouter un lot — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <p><a href="/lots">Lots et tantièmes</a></p>
-    <h1>Ajouter un lot</h1>
-    {% if !errors.is_empty() %}
-    <ul role="alert">
-      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <form method="post" action="/lots/new">
-      <p>
-        <label for="number">Numéro du lot</label>
-        <input id="number" name="number" required maxlength="20" value="{{ form.number }}">
-      </p>
-      <p>
-        <label for="description">Description (facultative)</label>
-        <input id="description" name="description" maxlength="200" value="{{ form.description }}">
-      </p>
-      <p>
-        <label for="tantiemes">Tantièmes généraux</label>
-        <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ form.tantiemes }}">
-      </p>
-      <p>Le propriétaire s'attribue ensuite depuis la liste des lots.</p>
-      <button type="submit">Ajouter le lot</button>
-    </form>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Ajouter un lot{% endblock %}
+{% block content %}
+  <p><a href="/lots">Lots et tantièmes</a></p>
+  <h1>Ajouter un lot</h1>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/lots/new">
+    <p>
+      <label for="number">Numéro du lot</label>
+      <input id="number" name="number" required maxlength="20" value="{{ form.number }}">
+    </p>
+    <p>
+      <label for="description">Description (facultative)</label>
+      <input id="description" name="description" maxlength="200" value="{{ form.description }}">
+    </p>
+    <p>
+      <label for="tantiemes">Tantièmes généraux</label>
+      <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ form.tantiemes }}">
+    </p>
+    <p>Le propriétaire s'attribue ensuite depuis la liste des lots.</p>
+    <button type="submit">Ajouter le lot</button>
+  </form>
+{% endblock %}

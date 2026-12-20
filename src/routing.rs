@@ -18,6 +18,9 @@ use crate::error::AppError;
 
 /// Paths answered whatever the host (container and uptime checks).
 const HOST_INDEPENDENT_PATHS: [&str; 1] = ["/health"];
+/// Paths under this prefix are served whatever the host: stylesheets and
+/// fonts are also needed by the error pages of unknown hosts.
+const HOST_INDEPENDENT_PREFIX: &str = "/static/";
 
 /// What a request's host points to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +83,8 @@ pub(crate) async fn route_by_host(
     mut request: Request,
     next: Next,
 ) -> Response {
-    if HOST_INDEPENDENT_PATHS.contains(&request.uri().path()) {
+    let path = request.uri().path();
+    if HOST_INDEPENDENT_PATHS.contains(&path) || path.starts_with(HOST_INDEPENDENT_PREFIX) {
         return next.run(request).await;
     }
     let target = request_host(&request).map_or(HostTarget::Unknown, |host| {

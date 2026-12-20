@@ -18,12 +18,14 @@ use crate::domain::ids::{CommunityId, MembershipId, UserId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
 use crate::invitations::email::INVITATION_PATH;
+use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::security::token::{SecretToken, TokenHash};
 
 #[derive(Template)]
 #[template(path = "invitations/join.html")]
 struct JoinPage<'a> {
+    layout: Layout,
     community_name: &'a str,
     first_name: &'a str,
     inviting_owner: Option<&'a str>,
@@ -35,6 +37,7 @@ struct JoinPage<'a> {
 #[derive(Template)]
 #[template(path = "invitations/decline.html")]
 struct DeclinePage<'a> {
+    layout: Layout,
     community_name: &'a str,
     action: &'a str,
     is_co_member: bool,
@@ -43,12 +46,14 @@ struct DeclinePage<'a> {
 #[derive(Template)]
 #[template(path = "invitations/declined.html")]
 struct DeclinedPage<'a> {
+    layout: Layout,
     community_name: &'a str,
 }
 
 #[derive(Template)]
 #[template(path = "invitations/invalid.html")]
 struct InvalidPage<'a> {
+    layout: Layout,
     community_name: &'a str,
 }
 
@@ -60,6 +65,8 @@ fn invalid(community: &CurrentCommunity) -> Result<Response, AppError> {
     render(
         &InvalidPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(community, Section::Login),
         },
         StatusCode::NOT_FOUND,
     )
@@ -188,6 +195,8 @@ fn join_form(
     render(
         &JoinPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(community, Section::Login),
             first_name: &invitation.first_name,
             inviting_owner: invitation.inviting_owner.as_deref(),
             decline_url: &format!("{action}/decline"),
@@ -268,6 +277,8 @@ pub(crate) async fn decline_page(
     render(
         &DeclinePage {
             community_name: &community.name,
+
+            layout: Layout::visitor(&community, Section::Login),
             action: &format!("{INVITATION_PATH}{token}/decline"),
             is_co_member: invitation.inviting_owner.is_some(),
         },
@@ -312,6 +323,8 @@ pub(crate) async fn decline(
     render(
         &DeclinedPage {
             community_name: &community.name,
+
+            layout: Layout::visitor(&community, Section::Login),
         },
         StatusCode::OK,
     )

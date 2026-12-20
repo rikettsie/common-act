@@ -12,6 +12,7 @@ use crate::domain::enums::{MembershipRole, MembershipStatus};
 use crate::domain::ids::MembershipId;
 use crate::domain::tantiemes::TantiemesTotal;
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::lots::weight::{OwnedLot, current_lots_of};
 use crate::routing::CurrentCommunity;
@@ -97,7 +98,7 @@ pub(crate) async fn co_member_of(
 #[derive(Template)]
 #[template(path = "household/page.html")]
 struct HouseholdPage {
-    community_name: String,
+    layout: Layout,
     owner_name: String,
     viewer_is_owner: bool,
     lots: Vec<OwnedLot>,
@@ -162,8 +163,9 @@ pub(crate) async fn render_household(
     } else {
         StatusCode::UNPROCESSABLE_ENTITY
     };
+    let layout = Layout::for_viewer(state, &community, Some(user), Section::Household).await?;
     let page = HouseholdPage {
-        community_name: community.name,
+        layout,
         owner_name,
         viewer_is_owner: household.viewer_is_owner,
         lots,

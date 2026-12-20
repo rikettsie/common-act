@@ -1,64 +1,55 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Note d'information sur vos données — {{ community_name }}</title>
-</head>
-<body>
-  <main>
-    <p><a href="/">{{ community_name }}</a></p>
-    <h1>Note d'information sur vos données</h1>
-    <p>common act est l'outil de concertation des copropriétaires de {{ community_name }}. Il est géré bénévolement par le conseil syndical, pour tous les copropriétaires. Cette note explique quelles données personnelles il traite, pourquoi, et comment exercer vos droits.</p>
+{% extends "base.html" %}
+{% block title %}Note d'information sur vos données{% endblock %}
+{% block content %}
+  <h1>Note d'information sur vos données</h1>
+  <p>common act est l'outil de concertation des copropriétaires de {{ community_name }}. Il est géré bénévolement par le conseil syndical, pour tous les copropriétaires. Cette note explique quelles données personnelles il traite, pourquoi, et comment exercer vos droits.</p>
 
-    <h2>Responsable du traitement</h2>
-    {% if let Some(controller) = controller %}
-    <p>{{ controller.name }}. Contact : <a href="mailto:{{ controller.email }}">{{ controller.email }}</a>.</p>
-    {% else %}
-    <p>Le responsable du traitement n'a pas encore été désigné. Aucune invitation n'est envoyée tant qu'il ne l'est pas.</p>
-    {% endif %}
-    <p>Le conseil syndical n'a pas de personnalité juridique : le responsable est la personne nommée ci-dessus.</p>
+  <h2>Responsable du traitement</h2>
+  {% if let Some(controller) = controller %}
+  <p>{{ controller.name }}. Contact : <a href="mailto:{{ controller.email }}">{{ controller.email }}</a>.</p>
+  {% else %}
+  <p>Le responsable du traitement n'a pas encore été désigné. Aucune invitation n'est envoyée tant qu'il ne l'est pas.</p>
+  {% endif %}
+  <p>Le conseil syndical n'a pas de personnalité juridique : le responsable est la personne nommée ci-dessus.</p>
 
-    <h2>Données traitées</h2>
-    <ul>
-      <li><strong>Identité :</strong> nom, prénom, adresse e-mail, issus des fichiers de la copropriété tenus par le Syndic.</li>
-      <li><strong>Copropriété :</strong> numéros de lots et tantièmes, issus du règlement de copropriété ou du Syndic.</li>
-      <li><strong>Co-membre :</strong> nom et adresse e-mail, saisis par le propriétaire qui l'ajoute.</li>
-      <li><strong>Syndic :</strong> nom du cabinet et adresses de contact.</li>
-      <li><strong>Participation :</strong> sujets, commentaires, pièces jointes et votes.</li>
-      <li><strong>Données techniques :</strong> sessions, liens de connexion et de vote, journaux techniques (adresse IP, date).</li>
-    </ul>
-    <p>Aucune donnée sensible n'est attendue. Restez factuels dans les sujets qui concernent des personnes identifiables, et préférez alors les sujets privés.</p>
+  <h2>Données traitées</h2>
+  <ul>
+    <li><strong>Identité :</strong> nom, prénom, adresse e-mail, issus des fichiers de la copropriété tenus par le Syndic.</li>
+    <li><strong>Copropriété :</strong> numéros de lots et tantièmes, issus du règlement de copropriété ou du Syndic.</li>
+    <li><strong>Co-membre :</strong> nom et adresse e-mail, saisis par le propriétaire qui l'ajoute.</li>
+    <li><strong>Syndic :</strong> nom du cabinet et adresses de contact.</li>
+    <li><strong>Participation :</strong> sujets, commentaires, pièces jointes et votes.</li>
+    <li><strong>Données techniques :</strong> sessions, liens de connexion et de vote, journaux techniques (adresse IP, date).</li>
+  </ul>
+  <p>Aucune donnée sensible n'est attendue. Restez factuels dans les sujets qui concernent des personnes identifiables, et préférez alors les sujets privés.</p>
 
-    <h2>Finalité et base légale</h2>
-    <p>L'outil sert à faciliter la concertation et la prise de décision entre copropriétaires, à tenir le registre des décisions et à transmettre les décisions au Syndic. La base légale est l'<strong>intérêt légitime</strong> des copropriétaires à s'organiser (article 6.1.f du RGPD). Votre adresse provient des fichiers de la copropriété ; vous pouvez refuser l'invitation et ne plus être contacté.</p>
+  <h2>Finalité et base légale</h2>
+  <p>L'outil sert à faciliter la concertation et la prise de décision entre copropriétaires, à tenir le registre des décisions et à transmettre les décisions au Syndic. La base légale est l'<strong>intérêt légitime</strong> des copropriétaires à s'organiser (article 6.1.f du RGPD). Votre adresse provient des fichiers de la copropriété ; vous pouvez refuser l'invitation, et nous ne vous contacterons plus.</p>
 
-    <h2>Destinataires</h2>
-    <ul>
-      <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
-      <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
-      <li>L'hébergeur et le prestataire d'envoi d'e-mails, situés dans l'Union européenne, qui agissent pour le compte du responsable.</li>
-    </ul>
-    <p>Aucun outil de mesure d'audience, aucun pixel de suivi dans les e-mails, aucun cookie tiers. Le seul cookie est celui de la session, strictement nécessaire à la connexion.</p>
+  <h2>Destinataires</h2>
+  <ul>
+    <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
+    <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
+    <li>L'hébergeur et le prestataire d'envoi d'e-mails, situés dans l'Union européenne, qui agissent pour le compte du responsable.</li>
+  </ul>
+  <p>Aucun outil de mesure d'audience, aucun pixel de suivi dans les e-mails, aucun cookie tiers. Le seul cookie est celui de la session, strictement nécessaire à la connexion.</p>
 
-    <h2>Durées de conservation</h2>
-    <ul>
-      <li>Compte d'un propriétaire : tant qu'il est propriétaire ; supprimé dans les trois mois qui suivent la vente de son dernier lot. Ses commentaires restent, attribués à « ancien copropriétaire ».</li>
-      <li>Compte d'un co-membre : jusqu'à son retrait par le propriétaire, ou la suppression du compte du propriétaire.</li>
-      <li>Votes : conservés avec le registre des décisions, nécessaires à son intégrité ; le lien avec la personne est pseudonymisé après la vente.</li>
-      <li>Registre des décisions : tant que la copropriété utilise l'outil.</li>
-      <li>Sujets abandonnés : deux ans après l'abandon.</li>
-      <li>Invitation sans réponse : une seule relance ; sans réponse après 90 jours, plus aucun contact.</li>
-      <li>Lien de connexion : 15 minutes, usage unique. Liens de vote : jusqu'à la clôture du scrutin.</li>
-      <li>Journaux techniques : six mois.</li>
-    </ul>
+  <h2>Durées de conservation</h2>
+  <ul>
+    <li>Compte d'un propriétaire : tant qu'il est propriétaire ; supprimé dans les trois mois qui suivent la vente de son dernier lot. Ses commentaires restent, attribués à « ancien copropriétaire ».</li>
+    <li>Compte d'un co-membre : jusqu'à son retrait par le propriétaire, ou la suppression du compte du propriétaire.</li>
+    <li>Votes : conservés avec le registre des décisions, nécessaires à son intégrité ; le lien avec la personne est pseudonymisé après la vente.</li>
+    <li>Registre des décisions : tant que la copropriété utilise l'outil.</li>
+    <li>Sujets abandonnés : deux ans après l'abandon.</li>
+    <li>Invitation sans réponse : une seule relance ; sans réponse après 90 jours, plus aucun contact.</li>
+    <li>Lien de connexion : 15 minutes, usage unique. Liens de vote : jusqu'à la clôture du scrutin.</li>
+    <li>Journaux techniques : six mois.</li>
+  </ul>
 
-    <h2>Vos droits</h2>
-    <p>Vous pouvez demander l'accès à vos données et leur copie, leur rectification (les lots et tantièmes sont corrigés par le conseil syndical), leur effacement, ou vous opposer au traitement en refusant l'invitation ou en supprimant votre compte. Les décisions certifiées et les votes restent dans le registre, pseudonymisés, pour garder une trace fiable des décisions.</p>
-    <p>Écrivez au responsable du traitement{% if let Some(controller) = controller %} (<a href="mailto:{{ controller.email }}">{{ controller.email }}</a>){% endif %} : une réponse vous est apportée sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">www.cnil.fr</a>).</p>
+  <h2>Vos droits</h2>
+  <p>Vous pouvez demander l'accès à vos données et leur copie, leur rectification (les lots et tantièmes sont corrigés par le conseil syndical), leur effacement, ou vous opposer au traitement en refusant l'invitation ou en supprimant votre compte. Les décisions certifiées et les votes restent dans le registre, pseudonymisés, pour garder une trace fiable des décisions.</p>
+  <p>Écrivez au responsable du traitement{% if let Some(controller) = controller %} (<a href="mailto:{{ controller.email }}">{{ controller.email }}</a>){% endif %} : une réponse vous est apportée sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">www.cnil.fr</a>).</p>
 
-    <h2>Sécurité</h2>
-    <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action ; sauvegardes chiffrées dans l'Union européenne.</p>
-  </main>
-</body>
-</html>
+  <h2>Sécurité</h2>
+  <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action ; sauvegardes chiffrées dans l'Union européenne.</p>
+{% endblock %}

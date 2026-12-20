@@ -1,0 +1,48 @@
+{%- macro navigation() -%}
+<ul>
+  {%- for link in layout.links %}
+  <li><a href="{{ link.href }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.label }}</a></li>
+  {%- endfor %}
+  {%- if layout.signed_in_as.is_some() %}
+  <li><form method="post" action="/logout"><button type="submit" class="link">Se déconnecter</button></form></li>
+  {%- else if layout.offer_login %}
+  <li><a href="/login">Se connecter</a></li>
+  {%- endif %}
+</ul>
+{%- endmacro -%}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}{% endblock %} — {{ layout.site_name() }}</title>
+  <link rel="stylesheet" href="{{ layout.stylesheet }}">
+</head>
+<body>
+  <a class="skip" href="#content">Aller au contenu</a>
+  <header class="site">
+    <div class="bar">
+      <a class="brand" href="/">{{ layout.site_name() }}</a>
+      {%- if layout.community_name.is_some() %}
+      <nav class="nav-wide" aria-label="Navigation principale">{% call navigation() %}{% endcall %}</nav>
+      <details class="nav-menu">
+        <summary>Menu</summary>
+        <nav aria-label="Navigation principale">{% call navigation() %}{% endcall %}</nav>
+      </details>
+      {%- endif %}
+    </div>
+  </header>
+  <main id="content" tabindex="-1">
+{% block content %}{% endblock %}
+  </main>
+  <footer class="site">
+    <div class="bar">
+      <p>common act · Décider ensemble, agir en commun · v{{ layout.version }}</p>
+      {%- if layout.community_name.is_some() %}
+      <p><a href="/privacy">Note d'information sur vos données</a>{% if let Some(first_name) = layout.signed_in_as %} · Compte de {{ first_name }}{% endif %}</p>
+      {%- endif %}
+    </div>
+  </footer>
+</body>
+</html>

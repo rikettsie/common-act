@@ -6,8 +6,10 @@ use axum::extract::State;
 use axum::response::Html;
 
 use crate::app::AppState;
+use crate::auth::session::CurrentUser;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 
 /// Who answers for the community's personal data.
@@ -19,6 +21,7 @@ pub(crate) struct DataController {
 #[derive(Template)]
 #[template(path = "privacy.html")]
 struct PrivacyPage {
+    layout: Layout,
     community_name: String,
     controller: Option<DataController>,
 }
@@ -49,11 +52,14 @@ pub(crate) async fn data_controller<'c>(
 pub(crate) async fn privacy_page(
     State(state): State<AppState>,
     community: CurrentCommunity,
+    user: Option<CurrentUser>,
 ) -> Result<Html<String>, AppError> {
     let controller = data_controller(&state.db, community.id)
         .await
         .map_err(AppError::internal)?;
+    let layout = Layout::for_viewer(&state, &community, user.as_ref(), Section::Other).await?;
     let page = PrivacyPage {
+        layout,
         community_name: community.name,
         controller,
     };

@@ -142,7 +142,7 @@ async fn inviting_a_co_member_sends_email_02_without_lots(db: PgPool) {
         Some(&household.cookie),
     )
     .await;
-    assert!(page.body.contains("Bob Martin est invité"));
+    assert!(page.body.contains("Invitation envoyée à Bob Martin"));
     assert!(!page.body.contains("action=\"/household/co-member\""));
 }
 

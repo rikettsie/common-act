@@ -13,6 +13,7 @@ use crate::domain::enums::MembershipStatus;
 use crate::domain::ids::{CommunityId, LotId, MembershipId};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::privacy::data_controller;
 
 /// A lot as the CS sees it.
@@ -162,24 +163,26 @@ pub(crate) fn display_name(first_name: Option<&str>, last_name: Option<&str>) ->
 
 fn status_label(owner: &OwnerView) -> String {
     match owner.status {
-        MembershipStatus::Listed => "pas encore invité".to_owned(),
+        MembershipStatus::Listed => "invitation pas encore envoyée".to_owned(),
         MembershipStatus::Invited => {
             let mut label = match &owner.invited_on {
-                Some(date) => format!("invité le {date}"),
-                None => "invité".to_owned(),
+                Some(date) => format!("invitation envoyée le {date}"),
+                None => "invitation envoyée".to_owned(),
             };
             if let Some(date) = &owner.reminded_on {
-                label.push_str(&format!(", relancé le {date}"));
+                label.push_str(&format!(", relance le {date}"));
             }
             if owner.unanswered {
                 label.push_str(" : sans réponse");
             }
             label
         }
-        MembershipStatus::Active if owner.has_co_member => "inscrit, + co-membre".to_owned(),
-        MembershipStatus::Active => "inscrit".to_owned(),
+        MembershipStatus::Active if owner.has_co_member => {
+            "membre de l'espace, avec un co-membre".to_owned()
+        }
+        MembershipStatus::Active => "membre de l'espace".to_owned(),
         MembershipStatus::Declined => "a refusé l'invitation".to_owned(),
-        MembershipStatus::Removed => "retiré".to_owned(),
+        MembershipStatus::Removed => "retrait enregistré".to_owned(),
     }
 }
 
@@ -227,7 +230,7 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
 #[derive(Template)]
 #[template(path = "lots/list.html")]
 struct LotsPage {
-    community_name: String,
+    layout: Layout,
     lots: Vec<LotView>,
     owners: Vec<OwnerSummary>,
     total: TantiemesTotal,
@@ -272,7 +275,7 @@ pub(crate) async fn render_lots_page(
         StatusCode::OK
     };
     let page = LotsPage {
-        community_name: cs.community.name,
+        layout: Layout::cs(&cs, Section::Lots),
         owners: owner_summaries(&lots)?,
         total: total_tantiemes(&lots)?,
         lots,

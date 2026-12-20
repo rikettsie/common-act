@@ -13,6 +13,7 @@ use crate::auth::session::CurrentUser;
 use crate::domain::enums::MembershipRole;
 use crate::domain::ids::{CommunityId, MembershipId};
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 
@@ -37,7 +38,7 @@ struct PastMandate {
 #[derive(Template)]
 #[template(path = "cs/page.html")]
 struct CsPage {
-    community_name: String,
+    layout: Layout,
     members: Vec<CurrentMandate>,
     viewer_is_cs: bool,
     history: Vec<PastMandate>,
@@ -118,7 +119,7 @@ pub(crate) async fn cs_page(
         .await
         .map_err(AppError::internal)?;
     drop(conn);
-    render(&state, community, viewer_is_cs, None, Vec::new()).await
+    render(&state, community, &user, viewer_is_cs, None, Vec::new()).await
 }
 
 /// The page for a CS member, with the AG form as typed and why it was
@@ -129,12 +130,14 @@ pub(crate) async fn render_cs_page(
     form: Option<AssemblyForm>,
     errors: Vec<String>,
 ) -> Result<Response, AppError> {
-    render(state, cs.community, true, form, errors).await
+    let CsMember { user, community } = cs;
+    render(state, community, &user, true, form, errors).await
 }
 
 async fn render(
     state: &AppState,
     community: CurrentCommunity,
+    user: &CurrentUser,
     viewer_is_cs: bool,
     form: Option<AssemblyForm>,
     errors: Vec<String>,
@@ -168,7 +171,7 @@ async fn render(
         StatusCode::UNPROCESSABLE_ENTITY
     };
     let page = CsPage {
-        community_name: community.name,
+        layout: Layout::member(&community, user, viewer_is_cs, Section::Cs),
         members,
         viewer_is_cs,
         history,
