@@ -29,10 +29,20 @@ fn database_url_for(db: &PgPool) -> String {
     format!("{server}/{name}")
 }
 
+/// A command for the binary with an empty environment, except the variable
+/// coverage tools use to collect profiles from child processes.
+fn binary() -> Command {
+    let mut command = Command::new(BINARY);
+    command.env_clear();
+    if let Ok(profile) = std::env::var("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    command
+}
+
 fn run(args: &[&str], envs: &[(&str, &str)]) -> Output {
-    Command::new(BINARY)
+    binary()
         .args(args)
-        .env_clear()
         .envs(envs.iter().copied())
         .output()
         .expect("run the binary")
@@ -110,9 +120,10 @@ async fn server_stops_cleanly_on_sigterm(db: PgPool) {
     let url = database_url_for(&db);
     let addr = free_local_address();
     let status = tokio::task::spawn_blocking(move || {
-        let mut server = Command::new(BINARY)
+        // Production log format, so the JSON logging path runs too.
+        let mut server = binary()
             .arg("serve")
-            .env_clear()
+            .env("LOG_FORMAT", "json")
             .env("DATABASE_URL", &url)
             .env("BIND_ADDR", addr.to_string())
             .spawn()
