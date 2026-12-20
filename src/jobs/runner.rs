@@ -1,38 +1,35 @@
-//! The application's job runner: maps each job kind to its handler.
+//! The application's job runner: dispatches each job to its handler.
 
+use std::sync::Arc;
+
+use sqlx::PgPool;
+
+use crate::auth::login_link::send_login_link;
+use crate::jobs::job::Job;
 use crate::jobs::{ClaimedJob, JobError, JobRunner};
+use crate::links::Links;
+use crate::mail::Mailer;
 
-/// Runs the application's jobs. No job kind exists yet: the first one
-/// (sending an email) arrives with ticket 0010, which replaces this string
-/// dispatch with an exhaustive `match` on a `Job` enum.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct AppJobRunner;
+/// Runs the application's jobs, with what their handlers need.
+pub struct AppJobRunner<M: Mailer> {
+    db: PgPool,
+    mailer: Arc<M>,
+    links: Links,
+}
 
-impl JobRunner for AppJobRunner {
-    async fn run(&self, job: ClaimedJob) -> Result<(), JobError> {
-        Err(JobError::Permanent(format!(
-            "unknown job kind {:?}",
-            job.kind
-        )))
+impl<M: Mailer> AppJobRunner<M> {
+    /// A runner sending email through `mailer`.
+    pub fn new(db: PgPool, mailer: Arc<M>, links: Links) -> Self {
+        Self { db, mailer, links }
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::jobs::JobId;
-
-    #[tokio::test]
-    async fn unknown_job_kind_is_a_permanent_failure() {
-        let job = ClaimedJob {
-            id: JobId(1),
-            kind: "nothing.known".to_owned(),
-            payload: serde_json::json!({}),
-            attempt: 1,
-        };
-        assert!(matches!(
-            AppJobRunner.run(job).await,
-            Err(JobError::Permanent(_))
-        ));
+impl<M: Mailer> JobRunner for AppJobRunner<M> {
+    async fn run(&self, job: ClaimedJob) -> Result<(), JobError> {
+        match Job::from_claimed(&job)? {
+            Job::LoginLinkEmail(payload) => {
+                send_login_link(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+        }
     }
 }

@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.email::text as \"email!\", c.name, c.subdomain\n           from users u\n           join memberships m on m.user_id = u.id and m.status = 'active'\n           join communities c on c.id = m.community_id\n           where u.id = $1 and c.id = $2 and u.email is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "32ae0451b5eefefad9cdff3ec8060cd52ed101272420cc4d5da7e9ee489d93dd"
+}

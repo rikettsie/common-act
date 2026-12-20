@@ -46,6 +46,8 @@ services:
       RUST_LOG: ${RUST_LOG:-info}
       SMTP_URL: smtp://mailpit:1025
       MAIL_FROM_ADDRESS: notifications@localhost
+      # Links in emails point at Caddy: https://<community>.localhost:8443
+      PUBLIC_PORT: ${HTTPS_HOST_PORT:-8443}
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:

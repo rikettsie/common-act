@@ -57,6 +57,58 @@ pub fn test_email(to: Mailbox, footer: &Footer) -> Result<OutgoingEmail, askama:
     })
 }
 
+#[derive(Template)]
+#[template(path = "email/login_link.html")]
+struct LoginLinkHtml<'a> {
+    community_name: &'a str,
+    login_url: &'a str,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/login_link.txt")]
+struct LoginLinkText<'a> {
+    community_name: &'a str,
+    login_url: &'a str,
+    footer: &'a Footer,
+}
+
+/// Email 03 (`trmails/03-lien-connexion.md`): the login link.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn login_link_email(
+    to: Mailbox,
+    community_name: &str,
+    login_url: &str,
+    privacy_url: &str,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::PersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: "Votre lien de connexion à common act".to_owned(),
+        text: LoginLinkText {
+            community_name,
+            login_url,
+            footer: &footer,
+        }
+        .render()?,
+        html: LoginLinkHtml {
+            community_name,
+            login_url,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,5 +180,22 @@ mod tests {
         let email = test_email("alice@example.org".parse().unwrap(), &footer).unwrap();
         assert!(!email.html.contains("<Tilleuls>"));
         assert!(email.text.contains("Les <Tilleuls> & Co"));
+    }
+
+    #[test]
+    fn login_link_email_carries_the_link_and_the_personal_links_warning() {
+        let email = login_link_email(
+            "alice@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/connexion/lien/abc",
+            "https://demo.commonact.fr/donnees-personnelles",
+        )
+        .unwrap();
+        assert_eq!(email.from_name, "Conseil syndical – Résidence Démo");
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("https://demo.commonact.fr/connexion/lien/abc"));
+            assert!(body.contains("15 minutes"));
+            assert!(body.contains(DO_NOT_FORWARD));
+        }
     }
 }
