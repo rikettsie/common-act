@@ -3,6 +3,7 @@
 
 pub mod admin;
 pub mod app;
+pub(crate) mod assets;
 pub mod auth;
 pub mod config;
 pub(crate) mod cs;

@@ -1,0 +1,52 @@
+/* common act — the one stylesheet. Direction « chaleureuse », palette
+   indigo et ambre (decisions.md, « Visual direction »). Plain modern CSS,
+   no framework. Fonts: SIL OFL 1.1, see fonts/README.md. */
+
+@layer base, components, utilities;
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("fonts/atkinson-hyperlegible-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("fonts/atkinson-hyperlegible-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("fonts/lexend-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Colours: one set for light, one for dark, following the device. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f2f2f7, #15151f);
+  --card: light-dark(#ffffff, #1e1f2c);
+  --ink: light-dark(#22233a, #e7e7f2);
+  --soft: light-dark(#5a5c70, #a8a9be);
+  --line: light-dark(#d9d9e6, #34364a);
+  --accent: light-dark(#3a3fa0, #a3a8f5);
+  --on-accent: light-dark(#ffffff, #14163a);
+  --focus: #e0a100;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-display: "Lexend", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.5 var(--font-body);
+  }
+}

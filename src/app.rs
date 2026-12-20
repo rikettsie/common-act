@@ -58,6 +58,7 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(home))
         .route("/health", get(health))
         .route("/privacy", get(crate::privacy::privacy_page))
+        .route("/static/{version}/{*path}", get(crate::assets::static_file))
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
         .merge(crate::invitations::routes())
