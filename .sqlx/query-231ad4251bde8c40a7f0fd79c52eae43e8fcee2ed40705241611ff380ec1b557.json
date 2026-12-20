@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n               select 1 from memberships m\n               join cs_mandates c on c.membership_id = m.id and c.ended_on is null\n               where m.owner_membership_id = $1 and m.role = 'co_member'\n                 and m.status in ('invited', 'active')\n           ) as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "231ad4251bde8c40a7f0fd79c52eae43e8fcee2ed40705241611ff380ec1b557"
+}

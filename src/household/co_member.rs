@@ -202,6 +202,18 @@ pub(crate) async fn remove_household_co_member(
         return Err(AppError::Forbidden);
     }
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    if co_member_has_cs_mandate(&mut tx, user.membership_id).await? {
+        drop(tx);
+        let refusal = "Votre co-membre est membre du conseil syndical : le conseil syndical doit d'abord mettre fin à son mandat.";
+        return render_household(
+            &state,
+            community,
+            &user,
+            CoMemberForm::default(),
+            vec![refusal.to_owned()],
+        )
+        .await;
+    }
     if remove_co_member(&mut tx, community.id, user.membership_id, user.user_id)
         .await?
         .is_none()
@@ -211,6 +223,30 @@ pub(crate) async fn remove_household_co_member(
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("co-member removed");
     Ok(Redirect::to("/household").into_response())
+}
+
+/// Whether `owner`'s co-member holds a current CS mandate: they cannot be
+/// removed until it ends, or the CS would count a member who left.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn co_member_has_cs_mandate(
+    conn: &mut PgConnection,
+    owner: MembershipId,
+) -> Result<bool, AppError> {
+    sqlx::query_scalar!(
+        r#"select exists (
+               select 1 from memberships m
+               join cs_mandates c on c.membership_id = m.id and c.ended_on is null
+               where m.owner_membership_id = $1 and m.role = 'co_member'
+                 and m.status in ('invited', 'active')
+           ) as "exists!""#,
+        owner as MembershipId
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)
 }
 
 /// Removes `owner`'s co-member, invited or active, if any: their access
