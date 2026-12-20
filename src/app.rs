@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::config::BaseDomain;
 use crate::error::AppError;
-use crate::routing::{HostTarget, route_by_host};
+use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
 use crate::telemetry::request_trace_layer;
 
 /// Version of the running application, as shown by `/health` and in page footers.
@@ -48,16 +48,30 @@ async fn not_found() -> AppError {
 #[template(path = "landing.html")]
 struct LandingPage;
 
+#[derive(Template)]
+#[template(path = "community_home.html")]
+struct CommunityHomePage {
+    name: String,
+}
+
 /// `/`: the platform's page on the bare domain, a community's home page on
 /// its subdomain.
-async fn home(Extension(target): Extension<HostTarget>) -> Result<Response, AppError> {
-    match target {
-        HostTarget::BareDomain => {
-            let page = LandingPage.render().map_err(AppError::internal)?;
-            Ok(Html(page).into_response())
+async fn home(
+    State(state): State<AppState>,
+    Extension(target): Extension<HostTarget>,
+) -> Result<Response, AppError> {
+    let page = match target {
+        HostTarget::BareDomain => LandingPage.render(),
+        HostTarget::Community(subdomain) => {
+            let community = CurrentCommunity::resolve(&state, &subdomain).await?;
+            CommunityHomePage {
+                name: community.name,
+            }
+            .render()
         }
-        HostTarget::Www | HostTarget::Community(_) | HostTarget::Unknown => Err(AppError::NotFound),
-    }
+        HostTarget::Www | HostTarget::Unknown => return Err(AppError::NotFound),
+    };
+    Ok(Html(page.map_err(AppError::internal)?).into_response())
 }
 
 async fn health(State(state): State<AppState>) -> (StatusCode, String) {

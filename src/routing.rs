@@ -132,6 +132,17 @@ impl FromRequestParts<AppState> for CurrentCommunity {
         let Some(HostTarget::Community(subdomain)) = parts.extensions.get::<HostTarget>() else {
             return Err(AppError::NotFound);
         };
+        Self::resolve(state, subdomain).await
+    }
+}
+
+impl CurrentCommunity {
+    /// Looks up the community served at `subdomain`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AppError::NotFound`] if no community has this subdomain.
+    pub(crate) async fn resolve(state: &AppState, subdomain: &Subdomain) -> Result<Self, AppError> {
         let row = sqlx::query!(
             r#"select id as "id: CommunityId", name from communities where subdomain = $1"#,
             subdomain.as_str()
