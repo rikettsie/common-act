@@ -5,6 +5,7 @@ use std::net::SocketAddr;
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
 const DEFAULT_BASE_DOMAIN: &str = "localhost";
+const DEFAULT_JOB_WORKERS: usize = 2;
 
 /// Validated application configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub struct Config {
     pub database_max_connections: u32,
     /// Domain under which communities are served (`BASE_DOMAIN`).
     pub base_domain: BaseDomain,
+    /// Number of background job workers (`JOB_WORKERS`).
+    pub job_workers: usize,
 }
 
 /// The domain under which every community has its subdomain, such as
@@ -170,12 +173,27 @@ impl Config {
                 .unwrap_or(DEFAULT_BASE_DOMAIN),
         )?;
 
+        let job_workers = match lookup("JOB_WORKERS") {
+            None => DEFAULT_JOB_WORKERS,
+            Some(value) => {
+                value
+                    .parse()
+                    .ok()
+                    .filter(|&n: &usize| n >= 1)
+                    .ok_or(ConfigError::Invalid {
+                        name: "JOB_WORKERS",
+                        expected: "a positive integer",
+                    })?
+            }
+        };
+
         Ok(Self {
             bind_addr,
             log_format,
             database_url,
             database_max_connections,
             base_domain,
+            job_workers,
         })
     }
 }
@@ -202,6 +220,7 @@ mod tests {
         assert_eq!(config.log_format, LogFormat::Pretty);
         assert_eq!(config.database_max_connections, 10);
         assert_eq!(config.base_domain.as_str(), "localhost");
+        assert_eq!(config.job_workers, 2);
     }
 
     #[test]
@@ -298,5 +317,17 @@ mod tests {
                 "{domain:?} should be rejected"
             );
         }
+    }
+
+    #[test]
+    fn zero_job_workers_is_rejected() {
+        let error = config_from(&[("JOB_WORKERS", "0")]).unwrap_err();
+        assert!(matches!(
+            error,
+            ConfigError::Invalid {
+                name: "JOB_WORKERS",
+                ..
+            }
+        ));
     }
 }
