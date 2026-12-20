@@ -7,6 +7,7 @@
 
 pub mod fake;
 pub mod smtp;
+pub mod templates;
 
 use std::future::Future;
 

@@ -1,0 +1,11 @@
+{%- match footer.kind -%}
+{%- when FooterKind::PersonalLinks -%}
+Outil géré bénévolement par le conseil syndical, pour tous les copropriétaires de {{ footer.community_name }}.
+Ne transférez pas cet e-mail : les liens qu'il contient sont personnels.
+Note d'information sur vos données : {{ footer.privacy_url }}
+{%- when FooterKind::NoPersonalLinks -%}
+Outil géré bénévolement par le conseil syndical, pour tous les copropriétaires de {{ footer.community_name }}.
+Note d'information sur vos données : {{ footer.privacy_url }}
+{%- when FooterKind::Syndic -%}
+Envoyé via common act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.
+{%- endmatch %}
