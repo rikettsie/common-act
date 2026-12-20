@@ -24,6 +24,7 @@ use crate::domain::enums::MembershipRole;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
+use crate::security::headers::security_headers;
 use crate::settings::identity::paragraphs;
 use crate::telemetry::request_trace_layer;
 
@@ -69,6 +70,7 @@ pub fn router(state: AppState) -> Router {
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))
+        .layer(from_fn(security_headers))
         .layer(request_trace_layer())
         .with_state(state)
 }
