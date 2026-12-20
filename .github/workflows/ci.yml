@@ -79,6 +79,10 @@ jobs:
   secrets:
     name: Secret scanning
     runs-on: ubuntu-24.04
+    # On pull requests, gitleaks lists the PR's commits through the API.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,3 +90,5 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A failing job is enough; commenting would need write access.
+          GITLEAKS_ENABLE_COMMENTS: "false"
