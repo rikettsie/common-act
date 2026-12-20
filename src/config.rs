@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
+const DEFAULT_BASE_DOMAIN: &str = "localhost";
 
 /// Validated application configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +17,45 @@ pub struct Config {
     pub database_url: DatabaseUrl,
     /// Size of the connection pool (`DATABASE_MAX_CONNECTIONS`).
     pub database_max_connections: u32,
+    /// Domain under which communities are served (`BASE_DOMAIN`).
+    pub base_domain: BaseDomain,
+}
+
+/// The domain under which every community has its subdomain, such as
+/// `commonact.fr` (`tilleuls.commonact.fr`) or `localhost` in development.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BaseDomain(String);
+
+impl BaseDomain {
+    /// Validates a domain name: lowercase ASCII labels of letters, digits and
+    /// inner hyphens, separated by dots.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::Invalid`] if the domain is malformed.
+    pub fn parse(domain: &str) -> Result<Self, ConfigError> {
+        let valid_label = |label: &str| {
+            (1..=63).contains(&label.len())
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+        };
+        if domain.len() <= 253 && domain.split('.').all(valid_label) {
+            Ok(Self(domain.to_owned()))
+        } else {
+            Err(ConfigError::Invalid {
+                name: "BASE_DOMAIN",
+                expected: "a lowercase domain name, such as commonact.fr or localhost",
+            })
+        }
+    }
+
+    /// The domain as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// A PostgreSQL connection string. It usually contains a password, so its
@@ -124,11 +164,18 @@ impl Config {
             }
         };
 
+        let base_domain = BaseDomain::parse(
+            lookup("BASE_DOMAIN")
+                .as_deref()
+                .unwrap_or(DEFAULT_BASE_DOMAIN),
+        )?;
+
         Ok(Self {
             bind_addr,
             log_format,
             database_url,
             database_max_connections,
+            base_domain,
         })
     }
 }
@@ -154,6 +201,7 @@ mod tests {
         assert_eq!(config.bind_addr, "127.0.0.1:8080".parse().unwrap());
         assert_eq!(config.log_format, LogFormat::Pretty);
         assert_eq!(config.database_max_connections, 10);
+        assert_eq!(config.base_domain.as_str(), "localhost");
     }
 
     #[test]
@@ -221,5 +269,34 @@ mod tests {
     fn debug_output_never_shows_the_database_password() {
         let config = config_from(&[]).unwrap();
         assert!(!format!("{config:?}").contains("s3cr3t"));
+    }
+
+    #[test]
+    fn base_domain_can_be_configured() {
+        let config = config_from(&[("BASE_DOMAIN", "commonact.fr")]).unwrap();
+        assert_eq!(config.base_domain.as_str(), "commonact.fr");
+    }
+
+    #[test]
+    fn malformed_base_domains_are_rejected() {
+        for domain in [
+            "CommonAct.fr",
+            ".commonact.fr",
+            "commonact..fr",
+            "-x.fr",
+            "common act.fr",
+            "",
+        ] {
+            assert!(
+                matches!(
+                    config_from(&[("BASE_DOMAIN", domain)]),
+                    Err(ConfigError::Invalid {
+                        name: "BASE_DOMAIN",
+                        ..
+                    })
+                ),
+                "{domain:?} should be rejected"
+            );
+        }
     }
 }
