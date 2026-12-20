@@ -16,3 +16,6 @@
 .DS_Store
 
 CLAUDE.md
+
+# Coverage profiles (cargo llvm-cov)
+*.profraw
