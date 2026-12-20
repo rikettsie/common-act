@@ -6,7 +6,7 @@
   <ul>
     {% for member in members %}
     <li>
-      {{ member.name }}{% if member.is_co_member %} (co-membre){% endif %}, désigné par l'AG du {{ member.designated_on }}
+      {{ member.name }}{% if member.is_co_member %} (co-membre){% endif %} : mandat issu de l'AG du {{ member.designated_on }}
       {% if viewer_is_cs && members.len() > 1 %}
       <form method="post" action="/cs/mandates/{{ member.membership_id }}/end">
         <label for="end-{{ member.membership_id }}">Fin du mandat le</label>

@@ -194,7 +194,7 @@ async fn invitation_is_not_sent_if_the_owner_answered_meanwhile(db: PgPool) {
 async fn lots_page_shows_the_invitation_status(db: PgPool) {
     let building = building(&db, true).await;
     let before = get(&building.app, "demo", "/lots", Some(&building.cookie)).await;
-    assert!(before.body.contains("pas encore invité"));
+    assert!(before.body.contains("invitation pas encore envoyée"));
     assert!(
         before
             .body
@@ -202,7 +202,11 @@ async fn lots_page_shows_the_invitation_status(db: PgPool) {
     );
     post_empty(&building.app, "demo", "/owners/invite", &building.cookie).await;
     let after = get(&building.app, "demo", "/lots", Some(&building.cookie)).await;
-    assert!(after.body.contains("invité le "), "{}", after.body);
+    assert!(
+        after.body.contains("invitation envoyée le "),
+        "{}",
+        after.body
+    );
 }
 
 #[sqlx::test]

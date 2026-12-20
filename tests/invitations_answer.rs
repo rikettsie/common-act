@@ -157,11 +157,7 @@ async fn joining_activates_the_membership_and_signs_in(db: PgPool) {
     let cookie = reply.set_cookie.unwrap();
     let session = cookie.split(';').next().unwrap();
     let home = get(&invited.app, "demo", "/", Some(session)).await;
-    assert!(
-        home.body.contains("Connecté avec le compte de Alice"),
-        "{}",
-        home.body
-    );
+    assert!(home.body.contains("Compte de Alice"), "{}", home.body);
 }
 
 #[sqlx::test]
@@ -178,7 +174,7 @@ async fn declining_means_never_contacted_again(db: PgPool) {
     let invited = invited(&db).await;
     let reply = invited.decline().await;
     assert_eq!(reply.status, StatusCode::OK);
-    assert!(reply.body.contains("vous ne serez plus contacté"));
+    assert!(reply.body.contains("nous ne vous contacterons plus"));
     assert_eq!(
         membership(&db, invited.alice).await,
         ("declined".to_owned(), false, true)

@@ -4,7 +4,7 @@
   <h1>{{ community_name }}</h1>
   <h2>Bienvenue, {{ first_name }}</h2>
   {% if let Some(owner) = inviting_owner %}
-  <p>{{ owner }} vous a ajouté comme co-membre de son foyer. Vous pourrez lire les sujets, commenter et voter au nom du foyer. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ owner }}, qui compte.</p>
+  <p>{{ owner }} vous propose de devenir co-membre de son foyer. Vous pourrez lire les sujets, commenter et voter au nom du foyer. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ owner }}, qui compte.</p>
   {% else %}
   <p>Le conseil syndical vous invite à rejoindre l'espace de concertation des copropriétaires : discuter des sujets de l'immeuble, voter et suivre les décisions jusqu'à leur réalisation par le Syndic.</p>
   {% endif %}
@@ -19,6 +19,6 @@
   {% if inviting_owner.is_some() %}
   <p>Vous ne connaissez pas cette personne ? <a href="{{ decline_url }}">Ce n'est pas moi</a>.</p>
   {% else %}
-  <p>Vous ne souhaitez pas participer ? <a href="{{ decline_url }}">Refuser et ne plus être contacté</a>.</p>
+  <p>Vous ne souhaitez pas participer ? <a href="{{ decline_url }}">Refuser et ne plus recevoir de message</a>.</p>
   {% endif %}
 {% endblock %}

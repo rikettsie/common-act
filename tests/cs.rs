@@ -103,7 +103,7 @@ async fn every_member_sees_the_composition_but_only_the_cs_sees_the_form(db: PgP
     assert_eq!(page.status, StatusCode::OK);
     assert!(
         page.body
-            .contains("Paul Président, désigné par l'AG du 01/06/2025"),
+            .contains("Paul Président : mandat issu de l'AG du 01/06/2025"),
         "{}",
         page.body
     );

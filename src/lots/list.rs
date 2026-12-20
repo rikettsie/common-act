@@ -163,24 +163,26 @@ pub(crate) fn display_name(first_name: Option<&str>, last_name: Option<&str>) ->
 
 fn status_label(owner: &OwnerView) -> String {
     match owner.status {
-        MembershipStatus::Listed => "pas encore invité".to_owned(),
+        MembershipStatus::Listed => "invitation pas encore envoyée".to_owned(),
         MembershipStatus::Invited => {
             let mut label = match &owner.invited_on {
-                Some(date) => format!("invité le {date}"),
-                None => "invité".to_owned(),
+                Some(date) => format!("invitation envoyée le {date}"),
+                None => "invitation envoyée".to_owned(),
             };
             if let Some(date) = &owner.reminded_on {
-                label.push_str(&format!(", relancé le {date}"));
+                label.push_str(&format!(", relance le {date}"));
             }
             if owner.unanswered {
                 label.push_str(" : sans réponse");
             }
             label
         }
-        MembershipStatus::Active if owner.has_co_member => "inscrit, + co-membre".to_owned(),
-        MembershipStatus::Active => "inscrit".to_owned(),
+        MembershipStatus::Active if owner.has_co_member => {
+            "membre de l'espace, avec un co-membre".to_owned()
+        }
+        MembershipStatus::Active => "membre de l'espace".to_owned(),
         MembershipStatus::Declined => "a refusé l'invitation".to_owned(),
-        MembershipStatus::Removed => "retiré".to_owned(),
+        MembershipStatus::Removed => "retrait enregistré".to_owned(),
     }
 }
 

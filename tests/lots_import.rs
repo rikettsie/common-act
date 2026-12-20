@@ -138,7 +138,7 @@ async fn confirming_stores_lots_owners_and_history(db: PgPool) {
 
     let page = get(&cs.app, "demo", "/lots", Some(&cs.cookie)).await;
     assert!(page.body.contains("Total : 835 tantièmes"));
-    assert!(page.body.contains("pas encore invité"));
+    assert!(page.body.contains("invitation pas encore envoyée"));
 }
 
 #[sqlx::test]

@@ -160,7 +160,7 @@ impl App {
     }
 }
 
-const SIGNED_IN: &str = "Connecté avec le compte de Test";
+const SIGNED_IN: &str = "Compte de Test";
 const NEUTRAL_MESSAGE: &str = "Si cette adresse est inscrite";
 const INVALID_LINK: &str = "Ce lien ne fonctionne plus";
 

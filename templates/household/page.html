@@ -21,9 +21,9 @@
   {% endif %}
   {% if let Some(co_member) = co_member %}
     {% if co_member.active %}
-    <p>{{ co_member.name }} est inscrit comme co-membre.</p>
+    <p>{{ co_member.name }} a rejoint votre foyer comme co-membre.</p>
     {% else %}
-    <p>{{ co_member.name }} est invité{% if let Some(date) = co_member.invited_on %} depuis le {{ date }}{% endif %} ; l'invitation est valable 14 jours.</p>
+    <p>Invitation envoyée à {{ co_member.name }}{% if let Some(date) = co_member.invited_on %} le {{ date }}{% endif %} ; elle est valable 14 jours.</p>
     {% endif %}
     {% if viewer_is_owner %}
     <form method="post" action="/household/co-member/remove">

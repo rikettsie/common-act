@@ -88,7 +88,7 @@ async fn pages_speak_to_a_co_member(db: PgPool) {
     .await;
     assert!(
         join.body
-            .contains("Alice Martin vous a ajouté comme co-membre de son foyer")
+            .contains("Alice Martin vous propose de devenir co-membre de son foyer")
     );
     assert!(join.body.contains("Accepter"));
     assert!(join.body.contains("Ce n'est pas moi"));
@@ -129,7 +129,7 @@ async fn accepting_makes_them_a_co_member_of_the_household(db: PgPool) {
     assert!(
         owner_view
             .body
-            .contains("Bob Martin est inscrit comme co-membre")
+            .contains("Bob Martin a rejoint votre foyer comme co-membre")
     );
 }
 
