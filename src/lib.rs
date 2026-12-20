@@ -9,6 +9,7 @@ pub mod database;
 pub mod domain;
 pub mod error;
 pub mod healthcheck;
+pub(crate) mod history;
 pub mod jobs;
 pub mod links;
 pub mod lots;

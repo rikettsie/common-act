@@ -55,6 +55,7 @@
             "name": "membership_status",
             "kind": {
               "Enum": [
+                "listed",
                 "invited",
                 "active",
                 "declined",

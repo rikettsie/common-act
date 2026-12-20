@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: TantiemeKeyId\" from tantieme_keys\n           where community_id = $1 and code = 'general'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TantiemeKeyId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tantieme_keys",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "83192341d0307469e38517e41025f9e9a4d7611a472835160f3faf9681ea0f91"
+}

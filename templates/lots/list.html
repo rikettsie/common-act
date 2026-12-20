@@ -10,7 +10,7 @@
     <p><a href="/">{{ community_name }}</a></p>
     <h1>Lots et tantièmes</h1>
     {% if lots.is_empty() %}
-    <p>Aucun lot n'est encore enregistré.</p>
+    <p>Aucun lot n'est encore enregistré. <a href="/lots/import">Importer les lots depuis un fichier CSV</a>.</p>
     {% else %}
     <p><strong>Total : {{ total.get() }} tantièmes généraux.</strong> Vérifiez qu'il correspond au règlement de copropriété.</p>
     <table>

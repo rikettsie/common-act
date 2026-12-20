@@ -1,0 +1,72 @@
+//! The community's history (`community_events`): append-only, one row per
+//! change, holding identifiers and values, never email addresses or names.
+
+use serde_json::Value;
+use sqlx::PgConnection;
+
+use crate::domain::ids::{CommunityId, UserId};
+
+/// A change recorded in a community's history. The database checks the
+/// stored names against its own list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+pub(crate) enum CommunityEvent {
+    /// A lot was created, with its tantièmes and owner.
+    LotAdded,
+}
+
+impl CommunityEvent {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::LotAdded => "lot_added",
+        }
+    }
+}
+
+/// Records `event`, done by the member whose account is `actor`.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn record_member_event(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    actor: UserId,
+    event: CommunityEvent,
+    data: Value,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "insert into community_events (community_id, actor_kind, actor_user_id, kind, data)
+         values ($1, 'member', $2, $3, $4)",
+        community as CommunityId,
+        actor as UserId,
+        event.kind(),
+        data
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::PgPool;
+    use strum::IntoEnumIterator;
+
+    #[sqlx::test]
+    async fn every_event_kind_is_accepted_by_the_database(db: PgPool) {
+        let definition: String = sqlx::query_scalar(
+            "select pg_get_constraintdef(oid) from pg_constraint where conname = 'community_events_kind'",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        for event in CommunityEvent::iter() {
+            assert!(
+                definition.contains(&format!("'{}'", event.kind())),
+                "{event:?} is missing from community_events_kind"
+            );
+        }
+    }
+}

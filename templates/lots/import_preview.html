@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vérifier l'import — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/lots/import">Choisir un autre fichier</a></p>
+    <h1>Vérifier l'import</h1>
+    <p>{{ lots.len() }} lots, {{ owner_count }} propriétaires, <strong>{{ total.get() }} tantièmes généraux au total</strong>. Vérifiez que ce total correspond au règlement de copropriété. Rien n'est encore enregistré.</p>
+    {% if !warnings.is_empty() %}
+    <ul>
+      {% for warning in warnings %}
+      <li>{{ warning }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/lots/import/confirm">
+      <textarea name="csv" hidden>
+{{ csv }}</textarea>
+      <button type="submit">Enregistrer ces lots</button>
+    </form>
+    <table>
+      <thead>
+        <tr><th>Lot</th><th>Description</th><th>Tantièmes</th><th>Propriétaire</th></tr>
+      </thead>
+      <tbody>
+        {% for lot in lots %}
+        <tr>
+          <td>{{ lot.number }}</td>
+          <td>{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
+          <td>{{ lot.tantiemes }}</td>
+          <td>{% if let Some(owner) = lot.owner %}{{ owner }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

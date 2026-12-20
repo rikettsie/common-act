@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.email::text as \"email!\", u.first_name as \"first_name!\", u.last_name as \"last_name!\",\n                  m.role as \"role?: MembershipRole\"\n           from users u\n           left join memberships m on m.user_id = u.id and m.community_id = $2\n           where u.email = any($1::text[]::citext[])",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "role?: MembershipRole",
+        "type_info": {
+          "Custom": {
+            "name": "membership_role",
+            "kind": {
+              "Enum": [
+                "owner",
+                "co_member",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e8b2e4c5114a7c8a3b5eeade4bfdb3c41863b42aa1bd290d9f12a0386b38a55c"
+}

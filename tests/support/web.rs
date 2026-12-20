@@ -134,3 +134,30 @@ fn encode(text: &str) -> String {
         })
         .collect()
 }
+
+/// `POST` of a form holding one file field named `file`.
+pub async fn post_file(
+    app: &Router,
+    subdomain: &str,
+    path: &str,
+    cookie: &str,
+    content: &[u8],
+) -> Reply {
+    let boundary = "test-boundary-7d1f";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"lots.csv\"\r\n\
+         Content-Type: text/csv\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(content);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    send(
+        app,
+        "POST",
+        subdomain,
+        path,
+        Some(cookie),
+        Some((&format!("multipart/form-data; boundary={boundary}"), body)),
+    )
+    .await
+}
