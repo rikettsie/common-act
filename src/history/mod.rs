@@ -1,10 +1,21 @@
 //! The community's history (`community_events`): append-only, one row per
 //! change, holding identifiers and values, never email addresses or names.
 
+use axum::Router;
+use axum::routing::get;
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use crate::app::AppState;
 use crate::domain::ids::{CommunityId, UserId};
+
+pub(crate) mod describe;
+pub(crate) mod page;
+
+/// The history page.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route("/history", get(page::history_page))
+}
 
 /// Identifies a row of `community_events`.
 #[derive(

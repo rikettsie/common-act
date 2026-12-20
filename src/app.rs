@@ -64,6 +64,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::household::routes())
         .merge(crate::cs::routes())
         .merge(crate::settings::routes())
+        .merge(crate::history::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))

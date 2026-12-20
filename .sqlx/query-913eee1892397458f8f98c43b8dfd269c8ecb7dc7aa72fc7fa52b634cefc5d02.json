@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id::text as \"id!\", u.first_name, u.last_name\n           from memberships m join users u on u.id = m.user_id\n           where m.community_id = $1 and m.id::text = any($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "913eee1892397458f8f98c43b8dfd269c8ecb7dc7aa72fc7fa52b634cefc5d02"
+}
