@@ -4,6 +4,8 @@
 //! - `serve` (default): run the web server.
 //! - `migrate`: apply pending database migrations, then exit.
 //! - `healthcheck`: exit with status 0 if the local server is healthy.
+//! - `send-test-email <address>`: send a test email directly (no queue), to
+//!   check the SMTP settings and deliverability.
 
 use std::sync::Arc;
 
@@ -13,14 +15,18 @@ use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
 use common_act::jobs::sweeper::run_sweeper;
 use common_act::jobs::worker::{WorkerSettings, run_worker};
+use common_act::mail::Mailer;
+use common_act::mail::smtp::SmtpMailer;
+use common_act::mail::templates::{Footer, FooterKind, test_email};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "usage: common-act [serve | migrate | healthcheck]";
+const USAGE: &str = "usage: common-act [serve | migrate | healthcheck | send-test-email <address>]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let command = std::env::args().nth(1);
+    let mut args = std::env::args().skip(1);
+    let command = args.next();
     let config = Config::from_env().context("invalid configuration")?;
 
     match command.as_deref() {
@@ -29,6 +35,7 @@ async fn main() -> anyhow::Result<()> {
         Some("healthcheck") => {
             common_act::healthcheck::check(config.bind_addr).context("health check failed")
         }
+        Some("send-test-email") => send_test_email(config, args.next()).await,
         Some(other) => bail!("unknown command {other:?}\n{USAGE}"),
     }
 }
@@ -85,6 +92,32 @@ fn spawn_background_tasks(
         .collect();
     tasks.push(tokio::spawn(run_sweeper(db.clone(), shutdown.clone())));
     tasks
+}
+
+async fn send_test_email(config: Config, address: Option<String>) -> anyhow::Result<()> {
+    let Some(address) = address else {
+        bail!("send-test-email needs a recipient address\n{USAGE}");
+    };
+    let to = address
+        .parse()
+        .with_context(|| format!("{address:?} is not an email address"))?;
+    let footer = Footer {
+        kind: FooterKind::NoPersonalLinks,
+        community_name: "la copropriété".to_owned(),
+        privacy_url: format!(
+            "https://{}/donnees-personnelles",
+            config.base_domain.as_str()
+        ),
+    };
+    let email = test_email(to, &footer).context("cannot render the test email")?;
+    let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
+        .context("invalid SMTP settings")?;
+    mailer
+        .send(&email)
+        .await
+        .context("the test email was not sent")?;
+    println!("test email sent");
+    Ok(())
 }
 
 async fn migrate(config: Config) -> anyhow::Result<()> {

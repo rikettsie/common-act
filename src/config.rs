@@ -6,6 +6,8 @@ const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
 const DEFAULT_BASE_DOMAIN: &str = "localhost";
 const DEFAULT_JOB_WORKERS: usize = 2;
+const DEFAULT_SMTP_URL: &str = "smtp://localhost:1025";
+const DEFAULT_MAIL_FROM_ADDRESS: &str = "notifications@localhost";
 
 /// Validated application configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +24,28 @@ pub struct Config {
     pub base_domain: BaseDomain,
     /// Number of background job workers (`JOB_WORKERS`).
     pub job_workers: usize,
+    /// SMTP server used to send email (`SMTP_URL`; Mailpit by default).
+    pub smtp_url: SmtpUrl,
+    /// Sender address of every email (`MAIL_FROM_ADDRESS`).
+    pub mail_from_address: lettre::Address,
+}
+
+/// An SMTP connection string such as `smtps://user:password@host:465`. It
+/// usually contains a password, so its `Debug` output is redacted.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SmtpUrl(String);
+
+impl SmtpUrl {
+    /// The connection string itself. Never log it.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for SmtpUrl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SmtpUrl(<redacted>)")
+    }
 }
 
 /// The domain under which every community has its subdomain, such as
@@ -187,6 +211,23 @@ impl Config {
             }
         };
 
+        let smtp_url = SmtpUrl(lookup("SMTP_URL").unwrap_or_else(|| DEFAULT_SMTP_URL.to_owned()));
+        if !(smtp_url.0.starts_with("smtp://") || smtp_url.0.starts_with("smtps://")) {
+            return Err(ConfigError::Invalid {
+                name: "SMTP_URL",
+                expected: "an smtp:// or smtps:// URL",
+            });
+        }
+
+        let mail_from_address = lookup("MAIL_FROM_ADDRESS")
+            .as_deref()
+            .unwrap_or(DEFAULT_MAIL_FROM_ADDRESS)
+            .parse()
+            .map_err(|_| ConfigError::Invalid {
+                name: "MAIL_FROM_ADDRESS",
+                expected: "an email address, such as notifications@commonact.fr",
+            })?;
+
         Ok(Self {
             bind_addr,
             log_format,
@@ -194,6 +235,8 @@ impl Config {
             database_max_connections,
             base_domain,
             job_workers,
+            smtp_url,
+            mail_from_address,
         })
     }
 }
@@ -221,6 +264,11 @@ mod tests {
         assert_eq!(config.database_max_connections, 10);
         assert_eq!(config.base_domain.as_str(), "localhost");
         assert_eq!(config.job_workers, 2);
+        assert_eq!(config.smtp_url.expose(), "smtp://localhost:1025");
+        assert_eq!(
+            config.mail_from_address.to_string(),
+            "notifications@localhost"
+        );
     }
 
     #[test]
@@ -329,5 +377,36 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn smtp_url_must_use_an_smtp_scheme() {
+        let error = config_from(&[("SMTP_URL", "http://mail.example.org")]).unwrap_err();
+        assert!(matches!(
+            error,
+            ConfigError::Invalid {
+                name: "SMTP_URL",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn malformed_sender_address_is_rejected() {
+        let error = config_from(&[("MAIL_FROM_ADDRESS", "not an address")]).unwrap_err();
+        assert!(matches!(
+            error,
+            ConfigError::Invalid {
+                name: "MAIL_FROM_ADDRESS",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn debug_output_never_shows_the_smtp_password() {
+        let config =
+            config_from(&[("SMTP_URL", "smtps://user:s3cr3t@smtp.example.org:465")]).unwrap();
+        assert!(!format!("{config:?}").contains("s3cr3t"));
     }
 }

@@ -148,3 +148,23 @@ async fn server_stops_cleanly_on_sigterm(db: PgPool) {
     let status = status.expect("server did not stop within 10 seconds");
     assert!(status.success(), "exit status: {status}");
 }
+
+#[test]
+fn send_test_email_requires_an_address() {
+    let output = run(
+        &["send-test-email"],
+        &[("DATABASE_URL", "postgres://unused/none")],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("needs a recipient address"));
+}
+
+#[test]
+fn send_test_email_rejects_a_malformed_address() {
+    let output = run(
+        &["send-test-email", "not-an-address"],
+        &[("DATABASE_URL", "postgres://unused/none")],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("is not an email address"));
+}

@@ -44,6 +44,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       LOG_FORMAT: pretty
       RUST_LOG: ${RUST_LOG:-info}
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM_ADDRESS: notifications@localhost
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:

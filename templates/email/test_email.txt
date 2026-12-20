@@ -1,0 +1,6 @@
+{% extends "email/layout.txt" %}
+{% block content %}Test d'envoi
+
+Cet e-mail confirme que common act peut envoyer des messages depuis ce serveur.
+
+Aucune action n'est nécessaire.{% endblock %}
