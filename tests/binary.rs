@@ -71,7 +71,17 @@ fn unknown_command_fails_and_shows_the_usage() {
         &[("DATABASE_URL", "postgres://unused/none")],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("usage: common-act"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Usage: common-act"));
+}
+
+#[test]
+fn help_lists_the_commands() {
+    let output = run(&["--help"], &[]);
+    assert!(output.status.success());
+    let help = String::from_utf8_lossy(&output.stdout);
+    for command in ["serve", "migrate", "healthcheck", "send-test-email"] {
+        assert!(help.contains(command), "{command} missing from:\n{help}");
+    }
 }
 
 #[test]
@@ -156,7 +166,7 @@ fn send_test_email_requires_an_address() {
         &[("DATABASE_URL", "postgres://unused/none")],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("needs a recipient address"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("<ADDRESS>"));
 }
 
 #[test]
@@ -167,4 +177,106 @@ fn send_test_email_rejects_a_malformed_address() {
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("is not an email address"));
+}
+
+#[sqlx::test]
+async fn admin_commands_open_a_community_end_to_end(db: PgPool) {
+    let url = database_url_for(&db);
+    let outputs = tokio::task::spawn_blocking(move || {
+        let env = [
+            ("DATABASE_URL", url.as_str()),
+            ("BASE_DOMAIN", "commonact.test"),
+        ];
+        let grant = run(
+            &[
+                "admin",
+                "grant",
+                "root@example.org",
+                "--first-name",
+                "Root",
+                "--last-name",
+                "Admin",
+            ],
+            &env,
+        );
+        let community = [
+            "admin",
+            "create-community",
+            "--name",
+            "Résidence Les Tilleuls",
+            "--address",
+            "12 rue des Tilleuls",
+            "--city",
+            "Paris",
+            "--postcode",
+            "75018",
+            "--cs-email",
+            "president@example.org",
+            "--cs-first-name",
+            "Paul",
+            "--cs-last-name",
+            "Président",
+            "--cs-ag-date",
+            "2026-06-12",
+            "--as",
+            "root@example.org",
+        ];
+        let preview = run(&community, &env);
+        let created = run(&[&community[..], &["--yes"]].concat(), &env);
+        (grant, preview, created)
+    })
+    .await
+    .unwrap();
+    let (grant, preview, created) = outputs;
+
+    assert!(
+        grant.status.success(),
+        "{}",
+        String::from_utf8_lossy(&grant.stderr)
+    );
+    assert!(preview.status.success());
+    assert!(String::from_utf8_lossy(&preview.stdout).contains("Preview only"));
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    assert!(String::from_utf8_lossy(&created.stdout).contains("https://tilleuls.commonact.test"));
+
+    let communities: i64 = sqlx::query_scalar("select count(*) from communities")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(communities, 1, "the preview must not have created anything");
+}
+
+#[test]
+fn malformed_general_assembly_date_is_rejected_by_the_command_line() {
+    let output = run(
+        &[
+            "admin",
+            "create-community",
+            "--name",
+            "X",
+            "--address",
+            "Y",
+            "--city",
+            "Z",
+            "--postcode",
+            "00000",
+            "--cs-email",
+            "a@example.org",
+            "--cs-first-name",
+            "A",
+            "--cs-last-name",
+            "B",
+            "--cs-ag-date",
+            "12/06/2026",
+            "--as",
+            "root@example.org",
+        ],
+        &[("DATABASE_URL", "postgres://unused/none")],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("YYYY-MM-DD"));
 }

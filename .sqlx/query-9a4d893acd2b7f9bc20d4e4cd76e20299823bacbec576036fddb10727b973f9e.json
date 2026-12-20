@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from platform_admins\n         where user_id = (select id from users where email = $1::text::citext)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a4d893acd2b7f9bc20d4e4cd76e20299823bacbec576036fddb10727b973f9e"
+}

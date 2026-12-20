@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into platform_admins (user_id) values ($1) on conflict (user_id) do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43610465e58e1b41315a060d444751fd4bd259312f274f59f6dbd85188c0bf10"
+}

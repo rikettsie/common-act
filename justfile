@@ -67,6 +67,11 @@ image version:
     docker build --tag "common-act:$tag" "$workdir"
     echo "built common-act:$tag"
 
+# Run a platform admin command locally, e.g. just admin grant you@example.org --first-name … --last-name …
+[positional-arguments]
+admin *args:
+    cargo run -q -- admin "$@"
+
 # --- Production (needs DEPLOY_HOST in .env; see ops/provisioning.md) ---
 
 # Deploy release vX.Y.Z (build it first with `just image vX.Y.Z`).
@@ -98,3 +103,10 @@ lint-ops:
     docker run --rm -v "$PWD:/repo:ro" -w /repo koalaman/shellcheck:stable ops/*.sh
     docker compose -f compose.yaml --env-file .env.example config --quiet
     APP_VERSION=v0.0.0 docker compose -f compose.prod.yaml --env-file ops/server.env.example config --quiet
+
+# Run a platform admin command on the production server (arguments are escaped for SSH).
+[positional-arguments]
+admin-prod *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ssh "$DEPLOY_HOST" "/srv/common-act/ops/compose.sh exec -T app common-act admin $(printf '%q ' "$@")"

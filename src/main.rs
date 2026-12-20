@@ -1,15 +1,13 @@
-//! Entry point of the common act binary.
-//!
-//! Commands:
-//! - `serve` (default): run the web server.
-//! - `migrate`: apply pending database migrations, then exit.
-//! - `healthcheck`: exit with status 0 if the local server is healthy.
-//! - `send-test-email <address>`: send a test email directly (no queue), to
-//!   check the SMTP settings and deliverability.
+//! Entry point of the common act binary. Run `common-act --help` for the
+//! list of commands; without a command, the web server starts.
 
 use std::sync::Arc;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
+use clap::{Parser, Subcommand};
+use common_act::admin::community::{CreationOutcome, FirstCsMember, NewCommunity};
+use common_act::admin::subdomain::Location;
+use common_act::admin::{self, GrantOutcome, PersonName, RevokeOutcome};
 use common_act::app;
 use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
@@ -21,23 +19,203 @@ use common_act::mail::templates::{Footer, FooterKind, test_email};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "usage: common-act [serve | migrate | healthcheck | send-test-email <address>]";
+/// common act: help co-owners decide together and see their decisions through.
+#[derive(Debug, Parser)]
+#[command(version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Run the web server, job workers and sweeper (the default).
+    Serve,
+    /// Apply pending database migrations, then exit.
+    Migrate,
+    /// Exit with status 0 if the local server is healthy.
+    Healthcheck,
+    /// Send a test email directly (no queue), to check SMTP settings and deliverability.
+    SendTestEmail {
+        /// Recipient address.
+        address: String,
+    },
+    /// Platform administration (alpha phase).
+    #[command(subcommand)]
+    Admin(AdminCommand),
+}
+
+#[derive(Debug, Subcommand)]
+enum AdminCommand {
+    /// Make someone a platform administrator (creates the account if needed).
+    Grant {
+        /// Their email address.
+        email: String,
+        /// First name, required if the account does not exist yet.
+        #[arg(long, requires = "last_name")]
+        first_name: Option<String>,
+        /// Last name, required if the account does not exist yet.
+        #[arg(long, requires = "first_name")]
+        last_name: Option<String>,
+    },
+    /// Remove someone from the platform administrators.
+    Revoke {
+        /// Their email address.
+        email: String,
+    },
+    /// Open a community with its first CS member. Shows a preview unless --yes is given.
+    CreateCommunity(Box<CreateCommunityArgs>),
+}
+
+#[derive(Debug, clap::Args)]
+struct CreateCommunityArgs {
+    /// Display name, e.g. "Résidence Les Tilleuls".
+    #[arg(long)]
+    name: String,
+    /// Street address, e.g. "12 rue des Tilleuls".
+    #[arg(long)]
+    address: String,
+    /// City.
+    #[arg(long)]
+    city: String,
+    /// Postcode.
+    #[arg(long)]
+    postcode: String,
+    /// Subdomain to use instead of the suggested one.
+    #[arg(long)]
+    subdomain: Option<String>,
+    /// Email address of the first CS member.
+    #[arg(long)]
+    cs_email: String,
+    /// First name of the first CS member.
+    #[arg(long)]
+    cs_first_name: String,
+    /// Last name of the first CS member.
+    #[arg(long)]
+    cs_last_name: String,
+    /// Date (YYYY-MM-DD) of the general assembly that designated them.
+    #[arg(long, value_parser = parse_date)]
+    cs_ag_date: time::Date,
+    /// Email address of the platform administrator doing it.
+    #[arg(long = "as")]
+    acting_admin: String,
+    /// Create it (without this flag, only a preview is shown).
+    #[arg(long)]
+    yes: bool,
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let mut args = std::env::args().skip(1);
-    let command = args.next();
+    let cli = Cli::parse();
     let config = Config::from_env().context("invalid configuration")?;
 
-    match command.as_deref() {
-        None | Some("serve") => serve(config).await,
-        Some("migrate") => migrate(config).await,
-        Some("healthcheck") => {
+    match cli.command.unwrap_or(Command::Serve) {
+        Command::Serve => serve(config).await,
+        Command::Migrate => migrate(config).await,
+        Command::Healthcheck => {
             common_act::healthcheck::check(config.bind_addr).context("health check failed")
         }
-        Some("send-test-email") => send_test_email(config, args.next()).await,
-        Some(other) => bail!("unknown command {other:?}\n{USAGE}"),
+        Command::SendTestEmail { address } => send_test_email(config, &address).await,
+        Command::Admin(command) => admin(config, command).await,
     }
+}
+
+async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
+    let db = common_act::database::connect(&config)
+        .await
+        .context("cannot connect to the database")?;
+    match command {
+        AdminCommand::Grant {
+            email,
+            first_name,
+            last_name,
+        } => {
+            let name = first_name
+                .zip(last_name)
+                .map(|(first_name, last_name)| PersonName {
+                    first_name,
+                    last_name,
+                });
+            let outcome = admin::grant(&db, &parse_email(&email)?, name.as_ref()).await?;
+            match outcome {
+                GrantOutcome::Granted => println!("{email} is now a platform administrator"),
+                GrantOutcome::AlreadyAdmin => {
+                    println!("{email} already was a platform administrator");
+                }
+            }
+        }
+        AdminCommand::Revoke { email } => match admin::revoke(&db, &parse_email(&email)?).await? {
+            RevokeOutcome::Revoked => println!("{email} is no longer a platform administrator"),
+            RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
+        },
+        AdminCommand::CreateCommunity(args) => create_community(&db, &config, *args).await?,
+    }
+    Ok(())
+}
+
+async fn create_community(
+    db: &sqlx::PgPool,
+    config: &Config,
+    args: CreateCommunityArgs,
+) -> anyhow::Result<()> {
+    let input = NewCommunity {
+        name: args.name.clone(),
+        street: args.address,
+        location: Location {
+            city: args.city,
+            postcode: args.postcode,
+        },
+        subdomain: args.subdomain,
+        first_cs_member: FirstCsMember {
+            email: parse_email(&args.cs_email)?,
+            name: PersonName {
+                first_name: args.cs_first_name.clone(),
+                last_name: args.cs_last_name.clone(),
+            },
+            ag_date: args.cs_ag_date,
+        },
+        acting_admin: parse_email(&args.acting_admin)?,
+    };
+    let today = time::OffsetDateTime::now_utc().date();
+    let outcome = admin::community::create_community(db, &input, today, args.yes).await?;
+    let plan = match &outcome {
+        CreationOutcome::Preview(plan) => plan,
+        CreationOutcome::Created(created) => &created.plan,
+    };
+    let url = format!("https://{}.{}", plan.subdomain, config.base_domain.as_str());
+    println!("community:       {}", args.name);
+    println!("address:         {}", plan.address);
+    println!("subdomain:       {} ({url})", plan.subdomain);
+    println!(
+        "first CS member: {} {} <{}>, designated by the general assembly of {}",
+        args.cs_first_name, args.cs_last_name, args.cs_email, args.cs_ag_date
+    );
+    match outcome {
+        CreationOutcome::Preview(_) => {
+            println!("\nPreview only: nothing was written. Run again with --yes to create it.");
+        }
+        CreationOutcome::Created(created) => {
+            println!(
+                "\nCreated. Community id: {}, CS membership id: {}",
+                created.community, created.cs_membership
+            );
+        }
+    }
+    Ok(())
+}
+
+fn parse_date(date: &str) -> Result<time::Date, String> {
+    time::Date::parse(
+        date,
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .map_err(|_| format!("{date:?} is not a date in the YYYY-MM-DD format"))
+}
+
+fn parse_email(email: &str) -> anyhow::Result<lettre::Address> {
+    email
+        .parse()
+        .with_context(|| format!("{email:?} is not an email address"))
 }
 
 async fn serve(config: Config) -> anyhow::Result<()> {
@@ -94,10 +272,7 @@ fn spawn_background_tasks(
     tasks
 }
 
-async fn send_test_email(config: Config, address: Option<String>) -> anyhow::Result<()> {
-    let Some(address) = address else {
-        bail!("send-test-email needs a recipient address\n{USAGE}");
-    };
+async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
     let to = address
         .parse()
         .with_context(|| format!("{address:?} is not an email address"))?;
