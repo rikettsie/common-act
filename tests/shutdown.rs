@@ -9,6 +9,7 @@
 use std::time::Duration;
 
 use common_act::app::{AppState, router};
+use common_act::config::BaseDomain;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
@@ -22,7 +23,10 @@ async fn server_stops_when_shutdown_is_requested() {
         .unwrap();
     let server = tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState { db }),
+        router(AppState {
+            db,
+            base_domain: localhost(),
+        }),
         shutdown.clone(),
     ));
 
@@ -33,4 +37,8 @@ async fn server_stops_when_shutdown_is_requested() {
         .expect("server did not stop within 5 seconds")
         .unwrap();
     assert!(result.is_ok());
+}
+
+fn localhost() -> BaseDomain {
+    BaseDomain::parse("localhost").unwrap()
 }

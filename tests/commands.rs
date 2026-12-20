@@ -7,6 +7,7 @@
 )]
 
 use common_act::app::{AppState, router};
+use common_act::config::BaseDomain;
 use common_act::healthcheck::HealthcheckError;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -38,7 +39,10 @@ async fn healthcheck_passes_against_a_healthy_server(db: PgPool) {
     let shutdown = CancellationToken::new();
     let server = tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState { db }),
+        router(AppState {
+            db,
+            base_domain: localhost(),
+        }),
         shutdown.clone(),
     ));
 
@@ -66,7 +70,10 @@ async fn start_server(db: PgPool) -> (std::net::SocketAddr, CancellationToken) {
     let shutdown = CancellationToken::new();
     tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState { db }),
+        router(AppState {
+            db,
+            base_domain: localhost(),
+        }),
         shutdown.clone(),
     ));
     (addr, shutdown)
@@ -102,4 +109,8 @@ async fn healthcheck_reaches_a_wildcard_bind_address_through_loopback(db: PgPool
     shutdown.cancel();
 
     assert!(result.is_ok(), "{result:?}");
+}
+
+fn localhost() -> BaseDomain {
+    BaseDomain::parse("localhost").unwrap()
 }

@@ -7,6 +7,10 @@ use axum::response::{Html, IntoResponse, Response};
 /// An error raised while handling a request.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
+    /// Nothing exists at this address. The same page is shown whatever the
+    /// reason, so it never reveals whether a community exists.
+    #[error("not found")]
+    NotFound,
     /// An unexpected failure. Users see a generic page; details are logged.
     #[error("internal error: {0}")]
     Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
@@ -23,9 +27,14 @@ impl AppError {
 #[template(path = "internal_error.html")]
 struct InternalErrorPage;
 
+#[derive(Template)]
+#[template(path = "not_found.html")]
+struct NotFoundPage;
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
+            Self::NotFound => not_found_page(),
             Self::Internal(source) => {
                 tracing::error!(error = %source, "internal error");
                 internal_error_page()
@@ -40,4 +49,12 @@ fn internal_error_page() -> Response {
         "Une erreur est survenue.".to_owned()
     });
     (StatusCode::INTERNAL_SERVER_ERROR, Html(body)).into_response()
+}
+
+fn not_found_page() -> Response {
+    let body = NotFoundPage.render().unwrap_or_else(|error| {
+        tracing::error!(%error, "cannot render the not-found page");
+        "Page introuvable.".to_owned()
+    });
+    (StatusCode::NOT_FOUND, Html(body)).into_response()
 }
