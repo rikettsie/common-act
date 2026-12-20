@@ -2,7 +2,7 @@
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN};
+use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE};
 use axum::http::{Request, StatusCode};
 use common_act::app::{AppState, router};
 use common_act::config::BaseDomain;
@@ -16,6 +16,7 @@ use uuid::Uuid;
 pub struct Reply {
     pub status: StatusCode,
     pub location: Option<String>,
+    pub set_cookie: Option<String>,
     pub body: String,
 }
 
@@ -77,10 +78,14 @@ pub async fn send(
         .await
         .expect("infallible router");
     let status = response.status();
-    let location = response
-        .headers()
-        .get(LOCATION)
-        .map(|value| value.to_str().expect("ascii location").to_owned());
+    let header = |name| {
+        response
+            .headers()
+            .get(name)
+            .map(|value: &axum::http::HeaderValue| value.to_str().expect("ascii header").to_owned())
+    };
+    let location = header(LOCATION);
+    let set_cookie = header(SET_COOKIE);
     let bytes = response
         .into_body()
         .collect()
@@ -90,6 +95,7 @@ pub async fn send(
     Reply {
         status,
         location,
+        set_cookie,
         body: String::from_utf8(bytes.to_vec()).expect("utf-8 body"),
     }
 }

@@ -34,6 +34,10 @@ pub(crate) enum CommunityEvent {
     OwnershipChanged,
     /// An owner was invited.
     MemberInvited,
+    /// An owner accepted their invitation.
+    MemberJoined,
+    /// An owner declined their invitation.
+    MemberDeclined,
 }
 
 impl CommunityEvent {
@@ -43,6 +47,8 @@ impl CommunityEvent {
             Self::TantiemesChanged => "tantiemes_changed",
             Self::OwnershipChanged => "ownership_changed",
             Self::MemberInvited => "member_invited",
+            Self::MemberJoined => "member_joined",
+            Self::MemberDeclined => "member_declined",
         }
     }
 }
