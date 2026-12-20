@@ -415,6 +415,7 @@ dependencies = [
  "http-body-util",
  "lettre",
  "proptest",
+ "ring",
  "serde_json",
  "sqlx",
  "strum",

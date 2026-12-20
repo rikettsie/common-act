@@ -11,5 +11,6 @@ pub mod healthcheck;
 pub mod jobs;
 pub mod mail;
 pub mod routing;
+pub mod security;
 pub mod shutdown;
 pub mod telemetry;
