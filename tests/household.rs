@@ -222,11 +222,14 @@ async fn invitations_are_limited_to_three_a_day(db: PgPool) {
         household
             .invite("Bob", "Martin", &format!("bob{n}@example.test"))
             .await;
-        // As the owner cancelling the pending invitation (commit 4 adds the button).
-        sqlx::query("update memberships set status = 'removed', removed_at = now() where role = 'co_member' and status = 'invited'")
-            .execute(&db)
-            .await
-            .unwrap();
+        let cancel = support::web::post_empty(
+            &household.app,
+            "demo",
+            "/household/co-member/remove",
+            &household.cookie,
+        )
+        .await;
+        assert_eq!(cancel.status, StatusCode::SEE_OTHER);
     }
     let reply = household.invite("Bob", "Martin", "bob3@example.test").await;
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);

@@ -32,6 +32,11 @@
       {% else %}
       <p>{{ co_member.name }} est invité{% if let Some(date) = co_member.invited_on %} depuis le {{ date }}{% endif %} ; l'invitation est valable 14 jours.</p>
       {% endif %}
+      {% if viewer_is_owner %}
+      <form method="post" action="/household/co-member/remove">
+        <button type="submit">{% if co_member.active %}Retirer ce co-membre{% else %}Annuler l'invitation{% endif %}</button>
+      </form>
+      {% endif %}
     {% else %}
       {% if viewer_is_owner %}
       <p>Vous pouvez ajouter une personne de votre foyer (conjoint, proche) : elle pourra lire, commenter et voter en votre nom. Le foyer garde un seul vote : le dernier exprimé compte.</p>

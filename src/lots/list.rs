@@ -37,6 +37,8 @@ pub(crate) struct OwnerView {
     pub(crate) reminded_on: Option<String>,
     /// Invited more than 90 days ago without answering: never contacted again.
     pub(crate) unanswered: bool,
+    /// Whether their household has an active co-member.
+    pub(crate) has_co_member: bool,
 }
 
 /// One owner's line in the summary.
@@ -111,7 +113,10 @@ pub(crate) async fn current_lots<'c>(
                   to_char(m.invited_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as invited_on,
                   to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as reminded_on,
-                  coalesce(m.invited_at < now() - interval '90 days', false) as "unanswered!"
+                  coalesce(m.invited_at < now() - interval '90 days', false) as "unanswered!",
+                  exists (select 1 from memberships cm
+                          where cm.owner_membership_id = m.id and cm.status = 'active')
+                      as "has_co_member!"
            from lots l
            left join tantieme_keys k on k.community_id = l.community_id and k.code = 'general'
            left join lot_tantiemes lt on lt.lot_id = l.id and lt.key_id = k.id
@@ -141,6 +146,7 @@ pub(crate) async fn current_lots<'c>(
                     invited_on: row.invited_on,
                     reminded_on: row.reminded_on,
                     unanswered: row.unanswered,
+                    has_co_member: row.has_co_member,
                 }),
         })
         .collect())
@@ -170,6 +176,7 @@ fn status_label(owner: &OwnerView) -> String {
             }
             label
         }
+        MembershipStatus::Active if owner.has_co_member => "inscrit, + co-membre".to_owned(),
         MembershipStatus::Active => "inscrit".to_owned(),
         MembershipStatus::Declined => "a refusé l'invitation".to_owned(),
         MembershipStatus::Removed => "retiré".to_owned(),

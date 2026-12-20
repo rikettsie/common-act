@@ -16,4 +16,8 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/household", get(page::household_page))
         .route("/household/co-member", post(co_member::add_co_member))
+        .route(
+            "/household/co-member/remove",
+            post(co_member::remove_household_co_member),
+        )
 }

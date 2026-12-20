@@ -12,7 +12,7 @@ use sqlx::PgConnection;
 
 use crate::admin::{PersonName, find_or_create_user};
 use crate::app::AppState;
-use crate::auth::session::CurrentUser;
+use crate::auth::session::{CurrentUser, revoke_member_access};
 use crate::domain::enums::{MembershipRole, MembershipStatus};
 use crate::domain::ids::{CommunityId, MembershipId, UserId};
 use crate::error::AppError;
@@ -189,4 +189,65 @@ async fn invited_co_member(
     .fetch_one(conn)
     .await
     .map_err(AppError::internal)
+}
+
+/// `POST /household/co-member/remove`: cancels a pending invitation, or
+/// removes the active co-member.
+pub(crate) async fn remove_household_co_member(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+) -> Result<Response, AppError> {
+    if user.role != MembershipRole::Owner {
+        return Err(AppError::Forbidden);
+    }
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    if remove_co_member(&mut tx, community.id, user.membership_id, user.user_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::NotFound);
+    }
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("co-member removed");
+    Ok(Redirect::to("/household").into_response())
+}
+
+/// Removes `owner`'s co-member, invited or active, if any: their access
+/// ends at once. Returns the removed membership.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn remove_co_member(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    owner: MembershipId,
+    actor: UserId,
+) -> Result<Option<MembershipId>, AppError> {
+    let removed = sqlx::query!(
+        r#"update memberships set status = 'removed', removed_at = now()
+           where community_id = $1 and owner_membership_id = $2 and role = 'co_member'
+             and status in ('invited', 'active')
+           returning id as "id: MembershipId", user_id as "user_id: UserId""#,
+        community as CommunityId,
+        owner as MembershipId
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(AppError::internal)?;
+    let Some(removed) = removed else {
+        return Ok(None);
+    };
+    revoke_member_access(conn, removed.user_id, community).await?;
+    record_member_event(
+        conn,
+        community,
+        actor,
+        CommunityEvent::CoMemberRemoved,
+        json!({ "membership_id": removed.id, "owner_membership_id": owner }),
+    )
+    .await
+    .map_err(AppError::internal)?;
+    Ok(Some(removed.id))
 }

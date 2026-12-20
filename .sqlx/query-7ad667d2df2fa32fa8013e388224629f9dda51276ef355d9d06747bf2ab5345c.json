@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select l.id as \"id: LotId\", l.number, l.description,\n                  lt.amount as \"tantiemes?: Tantiemes\",\n                  m.id as \"owner_id?: MembershipId\",\n                  m.status as \"owner_status?: MembershipStatus\",\n                  u.first_name as \"first_name?\", u.last_name as \"last_name?\",\n                  to_char(m.invited_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as invited_on,\n                  to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as reminded_on,\n                  coalesce(m.invited_at < now() - interval '90 days', false) as \"unanswered!\"\n           from lots l\n           left join tantieme_keys k on k.community_id = l.community_id and k.code = 'general'\n           left join lot_tantiemes lt on lt.lot_id = l.id and lt.key_id = k.id\n           left join lot_ownerships o on o.lot_id = l.id and o.valid_during @> now()\n           left join memberships m on m.id = o.owner_membership_id\n           left join users u on u.id = m.user_id\n           where l.community_id = $1\n           order by substring(l.number from '^[0-9]+')::bigint nulls last, l.number",
+  "query": "select l.id as \"id: LotId\", l.number, l.description,\n                  lt.amount as \"tantiemes?: Tantiemes\",\n                  m.id as \"owner_id?: MembershipId\",\n                  m.status as \"owner_status?: MembershipStatus\",\n                  u.first_name as \"first_name?\", u.last_name as \"last_name?\",\n                  to_char(m.invited_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as invited_on,\n                  to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as reminded_on,\n                  coalesce(m.invited_at < now() - interval '90 days', false) as \"unanswered!\",\n                  exists (select 1 from memberships cm\n                          where cm.owner_membership_id = m.id and cm.status = 'active')\n                      as \"has_co_member!\"\n           from lots l\n           left join tantieme_keys k on k.community_id = l.community_id and k.code = 'general'\n           left join lot_tantiemes lt on lt.lot_id = l.id and lt.key_id = k.id\n           left join lot_ownerships o on o.lot_id = l.id and o.valid_during @> now()\n           left join memberships m on m.id = o.owner_membership_id\n           left join users u on u.id = m.user_id\n           where l.community_id = $1\n           order by substring(l.number from '^[0-9]+')::bigint nulls last, l.number",
   "describe": {
     "columns": [
       {
@@ -121,6 +121,12 @@
         "name": "unanswered!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "has_co_member!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -139,8 +145,9 @@
       true,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "ad64fb1bdbea2b3e7fc35982f909896a24ada52165158e3d0debd6bdaa487606"
+  "hash": "7ad667d2df2fa32fa8013e388224629f9dda51276ef355d9d06747bf2ab5345c"
 }

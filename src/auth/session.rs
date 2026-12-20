@@ -122,6 +122,38 @@ pub(crate) async fn close_session(
     Ok(())
 }
 
+/// Ends `user`'s access to `community`: their sessions and unused links
+/// are revoked. Used when a member is removed.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn revoke_member_access(
+    conn: &mut PgConnection,
+    user: UserId,
+    community: CommunityId,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "update sessions set revoked_at = now()
+         where user_id = $1 and community_id = $2 and revoked_at is null",
+        user as UserId,
+        community as CommunityId
+    )
+    .execute(&mut *conn)
+    .await
+    .map_err(AppError::internal)?;
+    sqlx::query!(
+        "update tokens set revoked_at = now()
+         where user_id = $1 and community_id = $2 and used_at is null and revoked_at is null",
+        user as UserId,
+        community as CommunityId
+    )
+    .execute(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(())
+}
+
 /// The member behind a valid session in `community`, or `None`. A session
 /// from another community is ignored, even if its token is valid.
 pub(crate) async fn find_user(
