@@ -18,6 +18,8 @@ pub enum Job {
     TantiemesChangedEmail(TantiemesChangedEmail),
     /// Send email 01: an owner's invitation, or its single reminder.
     InvitationEmail(InvitationEmail),
+    /// Send email 02: an owner invites a co-member.
+    CoMemberInvitationEmail(CoMemberInvitationEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -63,7 +65,21 @@ pub struct InvitationEmail {
     pub reminder: bool,
 }
 
+/// Payload of [`Job::CoMemberInvitationEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoMemberInvitationEmail {
+    /// The community.
+    pub community_id: CommunityId,
+    /// The co-member's membership, `invited`.
+    pub membership_id: MembershipId,
+    /// The owner who invites them.
+    pub owner_membership_id: MembershipId,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+/// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
+/// an owner's recent invitations.
+pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
 const INVITATION_EMAIL: &str = "email.invitation";
 const TANTIEMES_CHANGED_EMAIL: &str = "email.tantiemes_changed";
 
@@ -74,6 +90,7 @@ impl Job {
             Self::LoginLinkEmail(_) => LOGIN_LINK_EMAIL,
             Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
             Self::InvitationEmail(_) => INVITATION_EMAIL,
+            Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
         }
     }
 
@@ -82,6 +99,7 @@ impl Job {
             Self::LoginLinkEmail(payload) => serde_json::to_value(payload),
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
+            Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
         }
     }
 
@@ -102,6 +120,9 @@ impl Job {
                 .map_err(malformed),
             INVITATION_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::InvitationEmail)
+                .map_err(malformed),
+            CO_MEMBER_INVITATION_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::CoMemberInvitationEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }
@@ -166,6 +187,22 @@ mod tests {
             community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
             membership_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
             reminder: true,
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
+    }
+
+    #[test]
+    fn co_member_invitation_job_round_trips_through_its_stored_form() {
+        let job = Job::CoMemberInvitationEmail(CoMemberInvitationEmail {
+            community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+            membership_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            owner_membership_id: "0193f6a2-7b1c-7d3e-8f40-aaaaaaaaaaaa".parse().unwrap(),
         });
         let claimed = ClaimedJob {
             id: JobId(1),

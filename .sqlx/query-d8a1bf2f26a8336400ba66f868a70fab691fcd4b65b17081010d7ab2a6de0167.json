@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.role as \"role: MembershipRole\", m.status as \"status: MembershipStatus\",\n                  m.owner_membership_id as \"owner: MembershipId\"\n           from memberships m join users u on u.id = m.user_id\n           where m.community_id = $1 and u.email = $2::text::citext",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role: MembershipRole",
+        "type_info": {
+          "Custom": {
+            "name": "membership_role",
+            "kind": {
+              "Enum": [
+                "owner",
+                "co_member",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "owner_membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "d8a1bf2f26a8336400ba66f868a70fab691fcd4b65b17081010d7ab2a6de0167"
+}

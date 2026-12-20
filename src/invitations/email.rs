@@ -5,12 +5,13 @@
 use sqlx::PgPool;
 
 use crate::domain::enums::MembershipStatus;
-use crate::domain::ids::{CommunityId, MembershipId};
+use crate::domain::ids::{CommunityId, MembershipId, UserId};
 use crate::domain::subdomain::Subdomain;
-use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
+use crate::domain::tantiemes::TantiemesTotal;
 use crate::jobs::JobError;
 use crate::jobs::job::InvitationEmail;
 use crate::links::Links;
+use crate::lots::weight::current_lots_of;
 use crate::mail::Mailer;
 use crate::mail::templates::{Invitation, invitation_email};
 use crate::security::token::SecretToken;
@@ -20,6 +21,44 @@ pub const INVITATION_PATH: &str = "/invitation/";
 
 /// How long an invitation link works.
 pub(crate) const INVITATION_LIFETIME_DAYS: i32 = 14;
+
+/// A new invitation link for `membership`, valid 14 days; the previous
+/// unused ones are revoked. Only the token's hash is stored.
+///
+/// # Errors
+///
+/// Returns the database error, or one if no random token can be drawn.
+pub(crate) async fn new_invitation_token(
+    db: &PgPool,
+    community: CommunityId,
+    membership: MembershipId,
+    user: UserId,
+) -> Result<SecretToken, Box<dyn std::error::Error + Send + Sync>> {
+    let token = SecretToken::generate()?;
+    let token_hash = token.hash();
+    let mut tx = db.begin().await?;
+    sqlx::query!(
+        "update tokens set revoked_at = now()
+         where purpose = 'invitation' and membership_id = $1
+           and used_at is null and revoked_at is null",
+        membership as MembershipId
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, expires_at)
+         values ($1, 'invitation', $2, $3, $4, now() + make_interval(days => $5))",
+        token_hash.as_bytes(),
+        user as UserId,
+        community as CommunityId,
+        membership as MembershipId,
+        INVITATION_LIFETIME_DAYS
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(token)
+}
 
 fn retryable(error: impl std::fmt::Display) -> JobError {
     JobError::Retryable(format!("invitation email: {error}"))
@@ -39,7 +78,7 @@ pub async fn send_invitation<M: Mailer>(
     job: InvitationEmail,
 ) -> Result<(), JobError> {
     let owner = sqlx::query!(
-        r#"select u.id as user_id, u.email::text as "email?", u.first_name, u.last_name,
+        r#"select u.id as "user_id: UserId", u.email::text as "email?", u.first_name, u.last_name,
                   m.status as "status: MembershipStatus",
                   c.name as community_name, c.subdomain, c.data_controller_name
            from memberships m
@@ -67,52 +106,20 @@ pub async fn send_invitation<M: Mailer>(
         .data_controller_name
         .ok_or_else(|| JobError::Permanent("invitation email: no data controller".to_owned()))?;
 
-    let lots = sqlx::query!(
-        r#"select l.number, lt.amount as "amount: Tantiemes"
-           from lot_ownerships o
-           join lots l on l.id = o.lot_id
-           join lot_tantiemes lt on lt.lot_id = l.id
-           join tantieme_keys k on k.id = lt.key_id and k.code = 'general'
-           where o.owner_membership_id = $1 and o.valid_during @> now()
-           order by substring(l.number from '^[0-9]+')::bigint nulls last, l.number"#,
-        job.membership_id as MembershipId
-    )
-    .fetch_all(db)
-    .await
-    .map_err(retryable)?;
+    let lots = current_lots_of(db, job.membership_id)
+        .await
+        .map_err(retryable)?;
     if lots.is_empty() {
         tracing::info!("invitation not sent: the owner has no lot any more");
         return Ok(());
     }
-    let tantiemes = TantiemesTotal::sum(lots.iter().map(|lot| lot.amount))
+    let tantiemes = TantiemesTotal::sum(lots.iter().map(|lot| lot.tantiemes))
         .map_err(|error| JobError::Permanent(format!("invitation email: {error}")))?;
     let numbers: Vec<String> = lots.into_iter().map(|lot| lot.number).collect();
 
-    let token = SecretToken::generate().map_err(retryable)?;
-    let token_hash = token.hash();
-    let mut tx = db.begin().await.map_err(retryable)?;
-    sqlx::query!(
-        "update tokens set revoked_at = now()
-         where purpose = 'invitation' and membership_id = $1
-           and used_at is null and revoked_at is null",
-        job.membership_id as MembershipId
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(retryable)?;
-    sqlx::query!(
-        "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, expires_at)
-         values ($1, 'invitation', $2, $3, $4, now() + make_interval(days => $5))",
-        token_hash.as_bytes(),
-        owner.user_id,
-        job.community_id as CommunityId,
-        job.membership_id as MembershipId,
-        INVITATION_LIFETIME_DAYS
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(retryable)?;
-    tx.commit().await.map_err(retryable)?;
+    let token = new_invitation_token(db, job.community_id, job.membership_id, owner.user_id)
+        .await
+        .map_err(retryable)?;
 
     let subdomain = Subdomain::from_host_label(&owner.subdomain).map_err(retryable)?;
     let join_url = links.community_url(&subdomain, &format!("{INVITATION_PATH}{}", token.expose()));

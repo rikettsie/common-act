@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into memberships\n               (community_id, user_id, role, owner_membership_id, status, invited_at, invited_by)\n           values ($1, $2, 'co_member', $3, 'invited', now(), $4)\n           on conflict (community_id, user_id) do update\n               set status = 'invited', invited_at = now(), invited_by = excluded.invited_by,\n                   removed_at = null, joined_at = null\n               where memberships.role = 'co_member' and memberships.owner_membership_id = $3\n                 and memberships.status = 'removed'\n           returning id as \"id: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "feb0555733ab68532f640b76faf74c9fe62a24adb955343d5cd2e3b1dba908f3"
+}

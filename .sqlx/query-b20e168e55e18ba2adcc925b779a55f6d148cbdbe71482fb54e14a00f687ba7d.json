@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select u.id as user_id, u.email::text as \"email?\", u.first_name, u.last_name,\n                  m.status as \"status: MembershipStatus\",\n                  c.name as community_name, c.subdomain, c.data_controller_name\n           from memberships m\n           join users u on u.id = m.user_id\n           join communities c on c.id = m.community_id\n           where m.id = $1 and m.community_id = $2",
+  "query": "select invitee.id as \"user_id: UserId\", invitee.email::text as \"email?\",\n                  m.status as \"status: MembershipStatus\",\n                  owner.first_name as owner_first_name, owner.last_name as owner_last_name,\n                  c.name as community_name, c.subdomain\n           from memberships m\n           join users invitee on invitee.id = m.user_id\n           join memberships om on om.id = m.owner_membership_id\n           join users owner on owner.id = om.user_id\n           join communities c on c.id = m.community_id\n           where m.id = $1 and m.community_id = $2 and m.owner_membership_id = $3",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "user_id",
+        "name": "user_id: UserId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -22,28 +22,6 @@
       },
       {
         "ordinal": 2,
-        "name": "first_name",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "first_name"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
-        "name": "last_name",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "last_name"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
         "name": "status: MembershipStatus",
         "type_info": {
           "Custom": {
@@ -63,6 +41,28 @@
           "Table": {
             "table": "memberships",
             "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
           }
         }
       },
@@ -87,21 +87,11 @@
             "name": "subdomain"
           }
         }
-      },
-      {
-        "ordinal": 7,
-        "name": "data_controller_name",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "communities",
-            "name": "data_controller_name"
-          }
-        }
       }
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid",
         "Uuid"
       ]
@@ -109,13 +99,12 @@
     "nullable": [
       false,
       null,
+      false,
       true,
       true,
       false,
-      false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "393d7af9e599b17a1c308bebdc27d3ea91ff8044c38b8b035d63a604157606fa"
+  "hash": "b20e168e55e18ba2adcc925b779a55f6d148cbdbe71482fb54e14a00f687ba7d"
 }

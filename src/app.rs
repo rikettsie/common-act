@@ -19,6 +19,7 @@ use crate::auth::origin::reject_cross_origin;
 use crate::auth::rate_limit::IpRateLimiter;
 use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
+use crate::domain::enums::MembershipRole;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
 use crate::telemetry::request_trace_layer;
@@ -57,6 +58,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
         .merge(crate::invitations::routes())
+        .merge(crate::household::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))
@@ -77,6 +79,8 @@ struct LandingPage;
 struct CommunityHomePage {
     name: String,
     signed_in_as: Option<String>,
+    /// Owners and co-members have a household page; the Syndic does not.
+    has_household: bool,
 }
 
 /// `/`: the platform's page on the bare domain, a community's home page on
@@ -92,6 +96,9 @@ async fn home(
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
             CommunityHomePage {
                 name: community.name,
+                has_household: user
+                    .as_ref()
+                    .is_some_and(|user| user.role != MembershipRole::Syndic),
                 signed_in_as: user.map(|user| user.first_name),
             }
             .render()

@@ -1,5 +1,5 @@
 //! Removing an owner who no longer owns any lot (after a sale). Their
-//! access ends at once; their contributions stay. The account itself is
+//! access ends at once, and their co-member's too; their contributions stay. The account itself is
 //! deleted later, under the retention rules (0038).
 
 use axum::extract::{Path, State};
@@ -8,9 +8,11 @@ use serde_json::json;
 
 use crate::app::AppState;
 use crate::auth::cs_member::CsMember;
+use crate::auth::session::revoke_member_access;
 use crate::domain::ids::{CommunityId, MembershipId, UserId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
+use crate::household::co_member::remove_co_member;
 use crate::lots::list::render_lots_page;
 
 /// `POST /owners/{membership_id}/remove`.
@@ -57,24 +59,8 @@ pub(crate) async fn remove_owner(
     .execute(&mut *tx)
     .await
     .map_err(AppError::internal)?;
-    sqlx::query!(
-        "update sessions set revoked_at = now()
-         where user_id = $1 and community_id = $2 and revoked_at is null",
-        owner.user_id as UserId,
-        cs.community.id as CommunityId
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(AppError::internal)?;
-    sqlx::query!(
-        "update tokens set revoked_at = now()
-         where user_id = $1 and community_id = $2 and used_at is null and revoked_at is null",
-        owner.user_id as UserId,
-        cs.community.id as CommunityId
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(AppError::internal)?;
+    revoke_member_access(&mut tx, owner.user_id, cs.community.id).await?;
+    remove_co_member(&mut tx, cs.community.id, membership, cs.user.user_id).await?;
     record_member_event(
         &mut tx,
         cs.community.id,

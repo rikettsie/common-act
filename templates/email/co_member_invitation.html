@@ -1,0 +1,9 @@
+{% extends "email/layout.html" %}
+{% block title %}{{ invitation.owner_first_name }} {{ invitation.owner_last_name }} vous invite sur common act{% endblock %}
+{% block content %}
+    <p>Bonjour,</p>
+    <p>{{ invitation.owner_first_name }} {{ invitation.owner_last_name }} vous a ajouté(e) comme co-membre de son compte sur <strong>common act</strong>, l'outil de concertation des copropriétaires de {{ footer.community_name }}.</p>
+    <p>En tant que co-membre, vous pouvez lire les sujets, commenter et voter <strong>au nom du foyer</strong>. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ invitation.owner_first_name }}, qui compte.</p>
+    <p><a href="{{ invitation.accept_url }}" style="display:inline-block; padding:12px 20px; background:#1f6feb; color:#ffffff; text-decoration:none; border-radius:6px;">Accepter l'invitation</a></p>
+    <p>Lien valable 14 jours. Si vous ne connaissez pas cette personne : <a href="{{ invitation.decline_url }}">ce n'est pas moi</a>.</p>
+{% endblock %}
