@@ -4,8 +4,9 @@
 //! the [`CurrentCommunity`] extractor and only ever see a [`CommunityId`].
 
 use axum::extract::{FromRequestParts, Request, State};
-use axum::http::header::HOST;
+use axum::http::header::{HOST, LOCATION};
 use axum::http::request::Parts;
+use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -87,10 +88,29 @@ pub(crate) async fn route_by_host(
     });
     match target {
         HostTarget::Unknown => AppError::NotFound.into_response(),
-        HostTarget::BareDomain | HostTarget::Www | HostTarget::Community(_) => {
+        HostTarget::Www => redirect_to_bare_domain(&request),
+        // The bare domain only serves its home page for now.
+        HostTarget::BareDomain if request.uri().path() != "/" => AppError::NotFound.into_response(),
+        HostTarget::BareDomain | HostTarget::Community(_) => {
             request.extensions_mut().insert(target);
             next.run(request).await
         }
+    }
+}
+
+/// Permanent redirect from `www.<domain>` to the same address on the bare
+/// domain, keeping port, path and query. The target is scheme-relative so
+/// it stays on HTTPS.
+fn redirect_to_bare_domain(request: &Request) -> Response {
+    let host = request_host(request).unwrap_or_default();
+    let bare_host = host.get(4..).unwrap_or_default(); // drop "www."
+    let path_and_query = request
+        .uri()
+        .path_and_query()
+        .map_or("/", |path_and_query| path_and_query.as_str());
+    match HeaderValue::try_from(format!("//{bare_host}{path_and_query}")) {
+        Ok(location) => (StatusCode::MOVED_PERMANENTLY, [(LOCATION, location)]).into_response(),
+        Err(_) => AppError::NotFound.into_response(),
     }
 }
 
