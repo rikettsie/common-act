@@ -17,6 +17,7 @@ tokio-util = "0.7.20"
 tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+uuid = "1.29.3"
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -29,4 +30,3 @@ expect_used = "deny"
 [dev-dependencies]
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }
-uuid = "1.29.3"
