@@ -286,3 +286,239 @@ async fn email_vote_link_is_used_only_once_per_person(db: PgPool) {
         Some("tokens_one_email_vote_per_person")
     );
 }
+
+// Multi-column CHECKs whose logic depends on NULL: the easiest to get subtly wrong.
+
+#[sqlx::test]
+async fn decided_subject_requires_an_outcome(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    open_subject(&db, subject, owner).await;
+    let result =
+        sqlx::query("update subjects set status = 'decided', closed_at = now() where id = $1")
+            .bind(subject)
+            .execute(&db)
+            .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("subjects_outcome_when_decided")
+    );
+}
+
+#[sqlx::test]
+async fn rejected_decision_cannot_be_handed_to_the_syndic(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    open_subject(&db, subject, owner).await;
+    sqlx::query(
+        "update subjects set status = 'decided', decision_outcome = 'rejected', closed_at = now()
+         where id = $1",
+    )
+    .bind(subject)
+    .execute(&db)
+    .await
+    .unwrap();
+    let result = sqlx::query(
+        "update subjects set status = 'handed_to_syndic', syndic_visible_at = now() where id = $1",
+    )
+    .bind(subject)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("subjects_only_adopted_handed")
+    );
+}
+
+#[sqlx::test]
+async fn withdrawn_subject_requires_a_closing_date(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    let result = sqlx::query("update subjects set status = 'withdrawn' where id = $1")
+        .bind(subject)
+        .execute(&db)
+        .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("subjects_closed_at_consistency")
+    );
+}
+
+#[sqlx::test]
+async fn abandonment_motion_without_a_reason_is_rejected(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    let result = sqlx::query(
+        "insert into cs_motions
+             (community_id, subject_id, kind, cs_size, majority_required, created_by, deadline)
+         values ($1, $2, 'subject_abandonment', 5, 3, $3, now() + interval '7 days')",
+    )
+    .bind(community.id)
+    .bind(subject)
+    .bind(owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("cs_motions_kind_target")
+    );
+}
+
+#[sqlx::test]
+async fn vote_token_requires_its_poll(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let result = sqlx::query(
+        "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, expires_at)
+         select sha256('x'), 'vote', user_id, $1, $2, now() + interval '7 days'
+         from memberships where id = $2",
+    )
+    .bind(community.id)
+    .bind(owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("tokens_purpose_references")
+    );
+}
+
+#[sqlx::test]
+async fn active_account_requires_an_email(db: PgPool) {
+    let result = sqlx::query(
+        "insert into users (email, first_name, last_name) values (null, 'Sans', 'Email')",
+    )
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("users_anonymized_consistency")
+    );
+}
+
+#[sqlx::test]
+async fn closed_poll_requires_its_results(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    open_subject(&db, subject, owner).await;
+    let result = sqlx::query(
+        "insert into polls (community_id, subject_id, question, deadline, created_by, status,
+                            closed_at)
+         values ($1, $2, 'Question ?', now() + interval '1 day', $3, 'closed', now())",
+    )
+    .bind(community.id)
+    .bind(subject)
+    .bind(owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("polls_closed_has_results")
+    );
+}
+
+async fn attachment(db: &PgPool, content_type: &str, size_bytes: i64) -> Result<(), sqlx::Error> {
+    let community = community(db, "demo").await;
+    let owner = owner(db, community.id, "owner@demo.test").await;
+    let subject = subject(db, community.id, owner, "public").await;
+    sqlx::query(
+        "insert into stored_files
+             (community_id, purpose, subject_id, uploaded_by_membership_id, storage_key,
+              original_name, content_type, size_bytes, sha256)
+         values ($1, 'attachment', $2, $3, 'key', 'file', $4, $5, sha256('x'))",
+    )
+    .bind(community.id)
+    .bind(subject)
+    .bind(owner)
+    .bind(content_type)
+    .bind(size_bytes)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+#[sqlx::test]
+async fn executable_attachment_is_rejected(db: PgPool) {
+    let result = attachment(&db, "application/x-msdownload", 1024).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("stored_files_content_type")
+    );
+}
+
+#[sqlx::test]
+async fn attachment_over_20_mb_is_rejected(db: PgPool) {
+    let result = attachment(&db, "application/pdf", 20 * 1024 * 1024 + 1).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("stored_files_size")
+    );
+}
+
+#[sqlx::test]
+async fn owner_has_at_most_one_co_member(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    co_member(&db, community.id, owner, "first@demo.test").await;
+    let second = user(&db, "second@demo.test").await;
+    let result = sqlx::query(
+        "insert into memberships (community_id, user_id, role, owner_membership_id)
+         values ($1, $2, 'co_member', $3)",
+    )
+    .bind(community.id)
+    .bind(second)
+    .bind(owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("memberships_one_co_member_per_owner")
+    );
+}
+
+#[sqlx::test]
+async fn member_has_at_most_one_active_cs_mandate(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    cs_mandate(&db, &community, owner).await.unwrap();
+    let result = cs_mandate(&db, &community, owner).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("cs_mandates_one_active")
+    );
+}
+
+#[sqlx::test]
+async fn handoff_cannot_be_acknowledged_before_it_was_handed(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    open_subject(&db, subject, owner).await;
+    sqlx::query(
+        "update subjects set status = 'decided', decision_outcome = 'adopted', closed_at = now()
+         where id = $1",
+    )
+    .bind(subject)
+    .execute(&db)
+    .await
+    .unwrap();
+    let result = sqlx::query(
+        "insert into syndic_handoffs (community_id, subject_id, request_text,
+                                      handed_by_membership_id, handed_at, acknowledged_at)
+         values ($1, $2, 'Faire intervenir un plombier.', $3, now(), now() - interval '1 day')",
+    )
+    .bind(community.id)
+    .bind(subject)
+    .bind(owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("syndic_handoffs_dates_ordered")
+    );
+}
