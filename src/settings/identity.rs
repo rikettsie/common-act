@@ -1,0 +1,219 @@
+//! `/settings`: the community's name, address and welcome text, and the
+//! Syndic's firm name. Each changed value is recorded with its old and new
+//! value (none of them is personal data); an unchanged one records nothing.
+
+use askama::Template;
+use axum::Form;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect, Response};
+use serde::Deserialize;
+use serde_json::json;
+use sqlx::PgConnection;
+
+use crate::app::AppState;
+use crate::auth::cs_member::CsMember;
+use crate::domain::ids::CommunityId;
+use crate::error::AppError;
+use crate::history::{CommunityEvent, record_member_event};
+
+const MAX_NAME_CHARS: usize = 120;
+const MAX_ADDRESS_CHARS: usize = 300;
+const MAX_WELCOME_CHARS: usize = 2000;
+const MAX_FIRM_CHARS: usize = 120;
+
+/// The identity settings, as stored or as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub(crate) struct IdentityForm {
+    name: String,
+    address: String,
+    welcome_text: String,
+    syndic_name: String,
+}
+
+#[derive(Template)]
+#[template(path = "settings/page.html")]
+struct SettingsPage {
+    community_name: String,
+    form: IdentityForm,
+    errors: Vec<String>,
+}
+
+async fn stored_identity(
+    conn: &mut PgConnection,
+    community: CommunityId,
+) -> Result<IdentityForm, AppError> {
+    let row = sqlx::query!(
+        "select name, address, welcome_text, syndic_name from communities where id = $1",
+        community as CommunityId
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(IdentityForm {
+        name: row.name,
+        address: row.address.unwrap_or_default(),
+        welcome_text: row.welcome_text.unwrap_or_default(),
+        syndic_name: row.syndic_name.unwrap_or_default(),
+    })
+}
+
+fn render(
+    community_name: String,
+    form: IdentityForm,
+    errors: Vec<String>,
+) -> Result<Response, AppError> {
+    let status = if errors.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::UNPROCESSABLE_ENTITY
+    };
+    let page = SettingsPage {
+        community_name,
+        form,
+        errors,
+    };
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// `GET /settings`.
+pub(crate) async fn settings_page(
+    State(state): State<AppState>,
+    cs: CsMember,
+) -> Result<Response, AppError> {
+    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    let form = stored_identity(&mut conn, cs.community.id).await?;
+    render(cs.community.name, form, Vec::new())
+}
+
+/// The form, trimmed, with browsers' `\r\n` made `\n`, and every problem.
+fn normalize(form: IdentityForm) -> (IdentityForm, Vec<String>) {
+    let normalized = IdentityForm {
+        name: form.name.trim().to_owned(),
+        address: form.address.trim().to_owned(),
+        welcome_text: form.welcome_text.replace("\r\n", "\n").trim().to_owned(),
+        syndic_name: form.syndic_name.trim().to_owned(),
+    };
+    let too_long = |value: &str, max: usize, label: &str| {
+        (value.chars().count() > max).then(|| format!("{label} : {max} caractères au plus."))
+    };
+    let errors = [
+        normalized
+            .name
+            .is_empty()
+            .then(|| "Le nom de la copropriété est obligatoire.".to_owned()),
+        too_long(&normalized.name, MAX_NAME_CHARS, "Nom de la copropriété"),
+        too_long(&normalized.address, MAX_ADDRESS_CHARS, "Adresse"),
+        too_long(
+            &normalized.welcome_text,
+            MAX_WELCOME_CHARS,
+            "Texte d'accueil",
+        ),
+        too_long(&normalized.syndic_name, MAX_FIRM_CHARS, "Nom du cabinet"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (normalized, errors)
+}
+
+/// An optional setting: empty means none.
+fn optional(value: &str) -> Option<&str> {
+    (!value.is_empty()).then_some(value)
+}
+
+/// `POST /settings/identity`.
+pub(crate) async fn save_identity(
+    State(state): State<AppState>,
+    cs: CsMember,
+    Form(form): Form<IdentityForm>,
+) -> Result<Response, AppError> {
+    let (new, errors) = normalize(form);
+    if !errors.is_empty() {
+        return render(cs.community.name, new, errors);
+    }
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    sqlx::query!(
+        "select id from communities where id = $1 for update",
+        cs.community.id as CommunityId
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    let old = stored_identity(&mut tx, cs.community.id).await?;
+    if old == new {
+        return Ok(Redirect::to("/settings").into_response());
+    }
+    sqlx::query!(
+        "update communities set name = $2, address = $3, welcome_text = $4, syndic_name = $5
+         where id = $1",
+        cs.community.id as CommunityId,
+        new.name,
+        optional(&new.address),
+        optional(&new.welcome_text),
+        optional(&new.syndic_name)
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    let changes = [
+        ("name", &old.name, &new.name),
+        ("address", &old.address, &new.address),
+        ("welcome_text", &old.welcome_text, &new.welcome_text),
+        ("syndic_name", &old.syndic_name, &new.syndic_name),
+    ];
+    for (field, before, after) in changes
+        .into_iter()
+        .filter(|(_, before, after)| before != after)
+    {
+        record_member_event(
+            &mut tx,
+            cs.community.id,
+            cs.user.user_id,
+            CommunityEvent::SettingChanged,
+            json!({ "field": field, "old": before, "new": after }),
+        )
+        .await
+        .map_err(AppError::internal)?;
+    }
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("community settings saved");
+    Ok(Redirect::to("/settings").into_response())
+}
+
+/// The welcome text as paragraphs: blank lines separate them.
+pub(crate) fn paragraphs(text: &str) -> Vec<String> {
+    text.replace("\r\n", "\n")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|paragraph| !paragraph.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_lines_separate_paragraphs() {
+        assert_eq!(
+            paragraphs("Bienvenue.\r\n\r\nRéunion le 3.\n\n\n  Fin. "),
+            ["Bienvenue.", "Réunion le 3.", "Fin."]
+        );
+        assert!(paragraphs("  ").is_empty());
+    }
+
+    #[test]
+    fn form_is_trimmed_and_checked() {
+        let (form, errors) = normalize(IdentityForm {
+            name: "  ".to_owned(),
+            address: "a".repeat(301),
+            welcome_text: "Ligne 1\r\nLigne 2 ".to_owned(),
+            syndic_name: " Cabinet ".to_owned(),
+        });
+        assert_eq!(form.welcome_text, "Ligne 1\nLigne 2");
+        assert_eq!(form.syndic_name, "Cabinet");
+        assert_eq!(errors.len(), 2);
+    }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Réglages — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/">{{ community_name }}</a></p>
+    <h1>Réglages</h1>
+    <p>Tous les membres du conseil syndical peuvent modifier ces réglages ; chaque changement est inscrit dans l'<a href="/history">historique</a>.</p>
+    {% if !errors.is_empty() %}
+    <ul role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/settings/identity">
+      <h2>Copropriété</h2>
+      <p><label for="name">Nom</label> <input id="name" name="name" required maxlength="120" value="{{ form.name }}"></p>
+      <p><label for="address">Adresse</label> <input id="address" name="address" maxlength="300" value="{{ form.address }}"></p>
+      <p>
+        <label for="welcome_text">Texte d'accueil</label><br>
+        <textarea id="welcome_text" name="welcome_text" rows="6" cols="60" maxlength="2000">{{ form.welcome_text }}</textarea><br>
+        <small>Texte simple, affiché sur la page d'accueil ; une ligne vide sépare deux paragraphes.</small>
+      </p>
+      <h2>Syndic</h2>
+      <p><label for="syndic_name">Nom du cabinet</label> <input id="syndic_name" name="syndic_name" maxlength="120" value="{{ form.syndic_name }}"></p>
+      <button type="submit">Enregistrer</button>
+    </form>
+  </main>
+</body>
+</html>

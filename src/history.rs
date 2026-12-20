@@ -48,6 +48,8 @@ pub(crate) enum CommunityEvent {
     CsMandateStarted,
     /// A CS mandate ended.
     CsMandateEnded,
+    /// A community setting changed: `{field, old, new}`.
+    SettingChanged,
 }
 
 impl CommunityEvent {
@@ -64,6 +66,7 @@ impl CommunityEvent {
             Self::CoMemberRemoved => "co_member_removed",
             Self::CsMandateStarted => "cs_mandate_started",
             Self::CsMandateEnded => "cs_mandate_ended",
+            Self::SettingChanged => "setting_changed",
         }
     }
 }

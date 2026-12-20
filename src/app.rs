@@ -14,14 +14,17 @@ use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
 use crate::auth::origin::reject_cross_origin;
 use crate::auth::rate_limit::IpRateLimiter;
 use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
 use crate::domain::enums::MembershipRole;
+use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
+use crate::settings::identity::paragraphs;
 use crate::telemetry::request_trace_layer;
 
 /// Version of the running application, as shown by `/health` and in page footers.
@@ -60,6 +63,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::invitations::routes())
         .merge(crate::household::routes())
         .merge(crate::cs::routes())
+        .merge(crate::settings::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))
@@ -82,6 +86,10 @@ struct CommunityHomePage {
     signed_in_as: Option<String>,
     /// Owners and co-members have a household page; the Syndic does not.
     has_household: bool,
+    /// CS members get links to their pages.
+    is_cs: bool,
+    /// The welcome text set by the CS, as paragraphs.
+    welcome: Vec<String>,
 }
 
 /// `/`: the platform's page on the bare domain, a community's home page on
@@ -95,8 +103,23 @@ async fn home(
         HostTarget::BareDomain => LandingPage.render(),
         HostTarget::Community(subdomain) => {
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
+            let welcome = sqlx::query_scalar!(
+                "select welcome_text from communities where id = $1",
+                community.id as CommunityId
+            )
+            .fetch_one(&state.db)
+            .await
+            .map_err(AppError::internal)?;
+            let is_cs = match &user {
+                Some(user) => has_cs_mandate(&state.db, community.id, user.membership_id)
+                    .await
+                    .map_err(AppError::internal)?,
+                None => false,
+            };
             CommunityHomePage {
                 name: community.name,
+                is_cs,
+                welcome: welcome.as_deref().map(paragraphs).unwrap_or_default(),
                 has_household: user
                     .as_ref()
                     .is_some_and(|user| user.role != MembershipRole::Syndic),

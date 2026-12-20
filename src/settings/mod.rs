@@ -1,0 +1,17 @@
+//! The community's settings, editable by every CS member (shared rights,
+//! `decisions.md`): identity, the Syndic's firm and contacts. Every change
+//! is recorded in the community's history.
+
+use axum::Router;
+use axum::routing::{get, post};
+
+use crate::app::AppState;
+
+pub(crate) mod identity;
+
+/// The settings routes.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/settings", get(identity::settings_page))
+        .route("/settings/identity", post(identity::save_identity))
+}
