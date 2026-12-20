@@ -168,6 +168,24 @@ async fn neighbour_cannot_vote_for_another_household(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn removed_co_member_can_no_longer_vote(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    let partner = co_member(&db, s.community.id, s.owner, "partner@demo.test").await;
+    sqlx::query("update memberships set status = 'removed', removed_at = now() where id = $1")
+        .bind(partner)
+        .execute(&db)
+        .await
+        .unwrap();
+    let poll = poll(&db, s.community.id, s.subject, s.owner).await.unwrap();
+    elector(&db, s.community.id, poll, s.owner, 100).await;
+    let result = vote(&db, s.community.id, poll, s.owner, partner).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("poll_votes_cast_by_household")
+    );
+}
+
+#[sqlx::test]
 async fn vote_after_deadline_is_rejected(db: PgPool) {
     let s = open_public_subject(&db).await;
     let poll: uuid::Uuid = sqlx::query_scalar(
@@ -217,6 +235,21 @@ async fn co_member_can_be_attached_to_an_owner(db: PgPool) {
     let owner = owner(&db, community.id, "owner@demo.test").await;
     // The helper panics if the insert is refused.
     co_member(&db, community.id, owner, "partner@demo.test").await;
+}
+
+#[sqlx::test]
+async fn owner_with_a_co_member_cannot_change_role(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    co_member(&db, community.id, owner, "partner@demo.test").await;
+    let result = sqlx::query("update memberships set role = 'syndic' where id = $1")
+        .bind(owner)
+        .execute(&db)
+        .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("memberships_co_member_of_owner")
+    );
 }
 
 // T7 — CS mandates.
@@ -327,6 +360,22 @@ async fn cs_vote_on_a_motion_is_final(db: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn vote_on_a_resolved_motion_is_rejected(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    let motion = abandonment_motion(&db, &s).await;
+    sqlx::query("update cs_motions set status = 'rejected', resolved_at = now() where id = $1")
+        .bind(motion)
+        .execute(&db)
+        .await
+        .unwrap();
+    let result = motion_vote(&db, s.community.id, motion, s.owner).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("cs_motion_votes_motion_pending")
+    );
+}
+
 // T9 — participants only on private subjects.
 
 async fn add_participant(
@@ -372,6 +421,18 @@ async fn participant_cannot_be_added_to_a_public_subject(db: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn syndic_cannot_be_invited_to_a_private_subject(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    let syndic = syndic(&db, s.community.id, "syndic@demo.test").await;
+    let private = subject(&db, s.community.id, s.owner, "private").await;
+    let result = add_participant(&db, s.community.id, private, syndic, s.owner).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("subject_participants_member_role")
+    );
+}
+
 // T10 — at most 10 files per comment.
 
 #[sqlx::test]
@@ -387,6 +448,31 @@ async fn eleventh_file_on_a_comment_is_rejected(db: PgPool) {
     assert_eq!(
         violated_constraint(result).as_deref(),
         Some("stored_files_per_comment_limit")
+    );
+}
+
+#[sqlx::test]
+async fn deleted_files_do_not_count_towards_the_limit(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    let comment = comment(&db, s.community.id, s.subject, s.owner).await;
+    for _ in 0..10 {
+        comment_file(&db, s.community.id, s.subject, comment, s.owner)
+            .await
+            .unwrap();
+    }
+    sqlx::query(
+        "update stored_files set deleted_at = now(), deleted_by_membership_id = $2
+         where id = (select id from stored_files where comment_id = $1 limit 1)",
+    )
+    .bind(comment)
+    .bind(s.owner)
+    .execute(&db)
+    .await
+    .unwrap();
+    assert!(
+        comment_file(&db, s.community.id, s.subject, comment, s.owner)
+            .await
+            .is_ok()
     );
 }
 
@@ -492,6 +578,58 @@ async fn handing_to_syndic_without_a_handoff_fails_at_commit(db: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn handoff_on_a_subject_not_handed_over_fails_at_commit(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    decide_adopted(&db, s.subject).await;
+    let result = sqlx::query(
+        "insert into syndic_handoffs (community_id, subject_id, request_text, handed_by_membership_id)
+         values ($1, $2, 'Faire intervenir un plombier.', $3)",
+    )
+    .bind(s.community.id)
+    .bind(s.subject)
+    .bind(s.owner)
+    .execute(&db)
+    .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("syndic_handoffs_status_consistency")
+    );
+}
+
+#[sqlx::test]
+async fn acknowledged_status_requires_an_acknowledgement_date(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    decide_adopted(&db, s.subject).await;
+    let mut tx = db.begin().await.unwrap();
+    sqlx::query(
+        "update subjects set status = 'handed_to_syndic', syndic_visible_at = now() where id = $1",
+    )
+    .bind(s.subject)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query(
+        "insert into syndic_handoffs (community_id, subject_id, request_text, handed_by_membership_id)
+         values ($1, $2, 'Faire intervenir un plombier.', $3)",
+    )
+    .bind(s.community.id)
+    .bind(s.subject)
+    .bind(s.owner)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query("update subjects set status = 'acknowledged' where id = $1")
+        .bind(s.subject)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(
+        violated_constraint(tx.commit().await).as_deref(),
+        Some("syndic_handoffs_status_consistency")
+    );
+}
+
 // T13 — history is append-only.
 
 async fn subject_event(db: &PgPool, s: &OpenSubject) -> Result<(), sqlx::Error> {
@@ -518,6 +656,17 @@ async fn history_rows_cannot_be_deleted(db: PgPool) {
     let s = open_public_subject(&db).await;
     subject_event(&db, &s).await.unwrap();
     let result = sqlx::query("delete from subject_events").execute(&db).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("history_append_only")
+    );
+}
+
+#[sqlx::test]
+async fn history_cannot_be_truncated(db: PgPool) {
+    let s = open_public_subject(&db).await;
+    subject_event(&db, &s).await.unwrap();
+    let result = sqlx::query("truncate subject_events").execute(&db).await;
     assert_eq!(
         violated_constraint(result).as_deref(),
         Some("history_append_only")

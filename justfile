@@ -92,3 +92,9 @@ backup-now:
 # Restore the latest backup into a throwaway local database and check it.
 restore-test:
     ops/restore-test.sh
+
+# Lint ops scripts and validate both compose files, as CI does.
+lint-ops:
+    docker run --rm -v "$PWD:/repo:ro" -w /repo koalaman/shellcheck:stable ops/*.sh
+    docker compose -f compose.yaml --env-file .env.example config --quiet
+    APP_VERSION=v0.0.0 docker compose -f compose.prod.yaml --env-file ops/server.env.example config --quiet

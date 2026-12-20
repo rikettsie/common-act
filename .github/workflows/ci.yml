@@ -93,6 +93,20 @@ jobs:
           # A failing job is enough; commenting would need write access.
           GITLEAKS_ENABLE_COMMENTS: "false"
 
+  ops:
+    name: Ops scripts and compose files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Shellcheck
+        run: shellcheck ops/*.sh
+      - name: Development compose file is valid
+        run: docker compose -f compose.yaml --env-file .env.example config --quiet
+      - name: Production compose file is valid
+        run: docker compose -f compose.prod.yaml --env-file ops/server.env.example config --quiet
+        env:
+          APP_VERSION: v0.0.0
+
   image:
     name: Docker image builds
     runs-on: ubuntu-24.04
