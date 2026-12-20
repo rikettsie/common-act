@@ -7,7 +7,9 @@
 )]
 
 use common_act::app::{AppState, router};
+use common_act::healthcheck::HealthcheckError;
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
@@ -55,4 +57,49 @@ fn healthcheck_fails_when_nothing_listens() {
     let addr = listener.local_addr().unwrap();
     drop(listener);
     assert!(common_act::healthcheck::check(addr).is_err());
+}
+
+/// Starts a server on a free local port and returns its address and a stop handle.
+async fn start_server(db: PgPool) -> (std::net::SocketAddr, CancellationToken) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(common_act::app::serve(
+        listener,
+        router(AppState { db }),
+        shutdown.clone(),
+    ));
+    (addr, shutdown)
+}
+
+#[tokio::test]
+async fn healthcheck_reports_an_unhealthy_server() {
+    let unreachable_db = PgPoolOptions::new()
+        .acquire_timeout(std::time::Duration::from_millis(200))
+        .connect_lazy("postgres://nobody@127.0.0.1:1/none")
+        .unwrap();
+    let (addr, shutdown) = start_server(unreachable_db).await;
+
+    let result = tokio::task::spawn_blocking(move || common_act::healthcheck::check(addr))
+        .await
+        .unwrap();
+    shutdown.cancel();
+
+    assert!(
+        matches!(result, Err(HealthcheckError::Unhealthy(_))),
+        "{result:?}"
+    );
+}
+
+#[sqlx::test]
+async fn healthcheck_reaches_a_wildcard_bind_address_through_loopback(db: PgPool) {
+    let (addr, shutdown) = start_server(db).await;
+    let wildcard: std::net::SocketAddr = format!("0.0.0.0:{}", addr.port()).parse().unwrap();
+
+    let result = tokio::task::spawn_blocking(move || common_act::healthcheck::check(wildcard))
+        .await
+        .unwrap();
+    shutdown.cancel();
+
+    assert!(result.is_ok(), "{result:?}");
 }
