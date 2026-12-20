@@ -1,10 +1,21 @@
 //! The community's history (`community_events`): append-only, one row per
 //! change, holding identifiers and values, never email addresses or names.
 
+use axum::Router;
+use axum::routing::get;
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use crate::app::AppState;
 use crate::domain::ids::{CommunityId, UserId};
+
+pub(crate) mod describe;
+pub(crate) mod page;
+
+/// The history page.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route("/history", get(page::history_page))
+}
 
 /// Identifies a row of `community_events`.
 #[derive(
@@ -48,6 +59,10 @@ pub(crate) enum CommunityEvent {
     CsMandateStarted,
     /// A CS mandate ended.
     CsMandateEnded,
+    /// A community setting changed: `{field, old, new}`.
+    SettingChanged,
+    /// A Syndic contact was added or removed: `{action, membership_id}`.
+    SyndicChanged,
 }
 
 impl CommunityEvent {
@@ -64,6 +79,8 @@ impl CommunityEvent {
             Self::CoMemberRemoved => "co_member_removed",
             Self::CsMandateStarted => "cs_mandate_started",
             Self::CsMandateEnded => "cs_mandate_ended",
+            Self::SettingChanged => "setting_changed",
+            Self::SyndicChanged => "syndic_changed",
         }
     }
 }

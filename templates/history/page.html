@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Historique — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/">{{ community_name }}</a></p>
+    <h1>Historique de la copropriété</h1>
+    {% if entries.is_empty() %}
+    <p>Aucun événement.</p>
+    {% else %}
+    <table>
+      <thead><tr><th>Date</th><th>Par</th><th>Événement</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr><td>{{ entry.when }}</td><td>{{ entry.actor }}</td><td>{{ entry.sentence }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if let Some(before) = older %}<p><a href="/history?before={{ before }}">Événements plus anciens</a></p>{% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update communities set name = $2, address = $3, welcome_text = $4, syndic_name = $5\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a661e3495b4d6303be2057e2e41adc5a2d97f9009bc1e7bb3814483542ff0316"
+}

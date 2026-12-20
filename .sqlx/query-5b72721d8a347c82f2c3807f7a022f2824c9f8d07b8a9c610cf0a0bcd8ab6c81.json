@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select welcome_text from communities where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "welcome_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "welcome_text"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5b72721d8a347c82f2c3807f7a022f2824c9f8d07b8a9c610cf0a0bcd8ab6c81"
+}

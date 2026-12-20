@@ -565,3 +565,18 @@ async fn invited_owner_has_an_invitation_date(db: PgPool) {
         Some("memberships_invited_has_date")
     );
 }
+
+#[sqlx::test]
+async fn only_a_syndic_contact_has_a_job_title(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let result =
+        sqlx::query("update memberships set contact_job_title = 'Comptable' where id = $1")
+            .bind(owner)
+            .execute(&db)
+            .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("memberships_contact_details_syndic_only")
+    );
+}
