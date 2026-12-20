@@ -15,21 +15,11 @@ struct Asset {
     bytes: &'static [u8],
 }
 
-const ASSETS: [Asset; 4] = [
+const ASSETS: [Asset; 2] = [
     Asset {
         path: "app.css",
         content_type: "text/css; charset=utf-8",
         bytes: include_bytes!("../static/app.css"),
-    },
-    Asset {
-        path: "fonts/atkinson-hyperlegible-400.woff2",
-        content_type: "font/woff2",
-        bytes: include_bytes!("../static/fonts/atkinson-hyperlegible-400.woff2"),
-    },
-    Asset {
-        path: "fonts/atkinson-hyperlegible-700.woff2",
-        content_type: "font/woff2",
-        bytes: include_bytes!("../static/fonts/atkinson-hyperlegible-700.woff2"),
     },
     Asset {
         path: "fonts/lexend-600.woff2",

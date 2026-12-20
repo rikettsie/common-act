@@ -68,12 +68,8 @@ async fn stylesheet_is_served_with_a_long_cache(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn fonts_are_served_as_woff2(db: PgPool) {
-    for font in [
-        "atkinson-hyperlegible-400.woff2",
-        "atkinson-hyperlegible-700.woff2",
-        "lexend-600.woff2",
-    ] {
+async fn the_heading_font_is_served_as_woff2(db: PgPool) {
+    for font in ["lexend-600.woff2"] {
         let (status, content_type, _, size) = fetch(
             &db,
             "localhost",
