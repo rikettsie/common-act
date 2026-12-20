@@ -12,7 +12,7 @@ use crate::mail::templates::login_link_email;
 use crate::security::token::SecretToken;
 
 /// Path of the login confirmation page, followed by the token.
-pub const LOGIN_LINK_PATH: &str = "/connexion/lien/";
+pub const LOGIN_LINK_PATH: &str = "/login/link/";
 
 fn internal(error: impl std::fmt::Display) -> JobError {
     JobError::Retryable(format!("login link: {error}"))
@@ -78,7 +78,7 @@ pub async fn send_login_link<M: Mailer>(
     let subdomain = Subdomain::from_host_label(&recipient.subdomain).map_err(internal)?;
     let login_url =
         links.community_url(&subdomain, &format!("{LOGIN_LINK_PATH}{}", token.expose()));
-    let privacy_url = links.community_url(&subdomain, "/donnees-personnelles");
+    let privacy_url = links.community_url(&subdomain, "/privacy");
     let to = recipient
         .email
         .parse()

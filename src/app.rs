@@ -2,6 +2,8 @@
 
 use askama::Template;
 use axum::Extension;
+use std::sync::Arc;
+
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -12,6 +14,8 @@ use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
+use crate::auth::rate_limit::IpRateLimiter;
 use crate::config::BaseDomain;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
@@ -27,6 +31,19 @@ pub struct AppState {
     pub db: PgPool,
     /// Domain under which communities are served.
     pub base_domain: BaseDomain,
+    /// Guards the login form against automated abuse.
+    pub login_limiter: Arc<IpRateLimiter>,
+}
+
+impl AppState {
+    /// The state of a running application.
+    pub fn new(db: PgPool, base_domain: BaseDomain) -> Self {
+        Self {
+            db,
+            base_domain,
+            login_limiter: Arc::new(IpRateLimiter::new(MAX_REQUESTS_PER_IP, LOGIN_WINDOW)),
+        }
+    }
 }
 
 /// Builds the application's router with all routes and middleware.
@@ -34,6 +51,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(home))
         .route("/health", get(health))
+        .merge(crate::auth::login::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(request_trace_layer())

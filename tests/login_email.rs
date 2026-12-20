@@ -21,7 +21,7 @@ use common_act::security::token::SecretToken;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const LINK_PREFIX: &str = "https://demo.localhost/connexion/lien/";
+const LINK_PREFIX: &str = "https://demo.localhost/login/link/";
 
 struct Setup {
     runner: Arc<AppJobRunner<FakeMailer>>,

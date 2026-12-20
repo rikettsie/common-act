@@ -3,7 +3,7 @@
 use crate::config::{BaseDomain, Config, PublicScheme};
 use crate::domain::subdomain::Subdomain;
 
-/// Builds absolute URLs such as `https://tilleuls.commonact.fr/connexion`.
+/// Builds absolute URLs such as `https://tilleuls.commonact.fr/login`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Links {
     scheme: PublicScheme,
@@ -49,9 +49,8 @@ mod tests {
     fn production_link_has_no_port() {
         let subdomain = Subdomain::parse("tilleuls").unwrap();
         assert_eq!(
-            links(PublicScheme::Https, "commonact.fr", None)
-                .community_url(&subdomain, "/connexion"),
-            "https://tilleuls.commonact.fr/connexion"
+            links(PublicScheme::Https, "commonact.fr", None).community_url(&subdomain, "/login"),
+            "https://tilleuls.commonact.fr/login"
         );
     }
 

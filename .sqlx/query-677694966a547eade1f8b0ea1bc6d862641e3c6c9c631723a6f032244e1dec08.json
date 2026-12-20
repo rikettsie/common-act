@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.id as \"id: UserId\" from users u\n           join memberships m on m.user_id = u.id\n           where u.email = $1::text::citext and m.community_id = $2 and m.status = 'active'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "677694966a547eade1f8b0ea1bc6d862641e3c6c9c631723a6f032244e1dec08"
+}

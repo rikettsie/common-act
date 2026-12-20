@@ -28,10 +28,10 @@ async fn get(db: &PgPool, host: Option<&str>, path: &str) -> Page {
     if let Some(host) = host {
         request = request.header(HOST, host);
     }
-    let response = router(AppState {
-        db: db.clone(),
-        base_domain: BaseDomain::parse("localhost").unwrap(),
-    })
+    let response = router(AppState::new(
+        db.clone(),
+        BaseDomain::parse("localhost").unwrap(),
+    ))
     .oneshot(request.body(Body::empty()).unwrap())
     .await
     .unwrap();

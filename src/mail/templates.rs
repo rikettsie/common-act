@@ -117,7 +117,7 @@ mod tests {
         Footer {
             kind,
             community_name: "Résidence Démo".to_owned(),
-            privacy_url: "https://demo.commonact.fr/donnees-personnelles".to_owned(),
+            privacy_url: "https://demo.commonact.fr/privacy".to_owned(),
         }
     }
 
@@ -153,7 +153,7 @@ mod tests {
         let email = render(FooterKind::NoPersonalLinks);
         for body in [&email.text, &email.html] {
             assert!(body.contains("Résidence Démo"));
-            assert!(body.contains("https://demo.commonact.fr/donnees-personnelles"));
+            assert!(body.contains("https://demo.commonact.fr/privacy"));
         }
     }
 
@@ -187,13 +187,13 @@ mod tests {
         let email = login_link_email(
             "alice@example.org".parse().unwrap(),
             "Résidence Démo",
-            "https://demo.commonact.fr/connexion/lien/abc",
-            "https://demo.commonact.fr/donnees-personnelles",
+            "https://demo.commonact.fr/login/link/abc",
+            "https://demo.commonact.fr/privacy",
         )
         .unwrap();
         assert_eq!(email.from_name, "Conseil syndical – Résidence Démo");
         for body in [&email.text, &email.html] {
-            assert!(body.contains("https://demo.commonact.fr/connexion/lien/abc"));
+            assert!(body.contains("https://demo.commonact.fr/login/link/abc"));
             assert!(body.contains("15 minutes"));
             assert!(body.contains(DO_NOT_FORWARD));
         }

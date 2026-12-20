@@ -241,10 +241,7 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     ));
     let background = spawn_background_tasks(&db, runner, config.job_workers, &shutdown);
 
-    let state = app::AppState {
-        db,
-        base_domain: config.base_domain.clone(),
-    };
+    let state = app::AppState::new(db, config.base_domain.clone());
     let served = app::serve(listener, app::router(state), shutdown.clone()).await;
     // Whatever stopped the server, background tasks stop with it.
     shutdown.cancel();
@@ -287,10 +284,7 @@ async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
     let footer = Footer {
         kind: FooterKind::NoPersonalLinks,
         community_name: "la copropriété".to_owned(),
-        privacy_url: format!(
-            "https://{}/donnees-personnelles",
-            config.base_domain.as_str()
-        ),
+        privacy_url: format!("https://{}/privacy", config.base_domain.as_str()),
     };
     let email = test_email(to, &footer).context("cannot render the test email")?;
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())

@@ -27,11 +27,7 @@ async fn get_health(state: AppState) -> (StatusCode, String) {
 
 #[sqlx::test]
 async fn health_reports_ok_with_the_app_version(db: PgPool) {
-    let (status, body) = get_health(AppState {
-        db,
-        base_domain: localhost(),
-    })
-    .await;
+    let (status, body) = get_health(AppState::new(db, localhost())).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, format!("ok {}", env!("CARGO_PKG_VERSION")));
 }
@@ -42,11 +38,7 @@ async fn health_reports_unavailable_when_the_database_is_unreachable() {
         .acquire_timeout(std::time::Duration::from_millis(200))
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    let (status, _) = get_health(AppState {
-        db: unreachable,
-        base_domain: localhost(),
-    })
-    .await;
+    let (status, _) = get_health(AppState::new(unreachable, localhost())).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }
 
