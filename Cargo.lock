@@ -281,6 +281,7 @@ dependencies = [
  "axum",
  "http-body-util",
  "proptest",
+ "serde_json",
  "sqlx",
  "strum",
  "thiserror",

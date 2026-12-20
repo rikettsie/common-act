@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update jobs set status = 'pending', locked_at = null, locked_by = null,\n             last_error = 'the worker stopped responding', run_at = now()\n         where status = 'running' and locked_at < now() - interval '10 minutes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "6255693d032b5be760e53788b7c34803d684ecb8999f53444cef35bb96a70819"
+}

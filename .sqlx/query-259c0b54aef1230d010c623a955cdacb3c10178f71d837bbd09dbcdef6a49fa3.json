@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update jobs set status = 'pending', locked_at = null, locked_by = null,\n                     last_error = $2, run_at = now() + $3::int * interval '1 second'\n                 where id = $1 and status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "259c0b54aef1230d010c623a955cdacb3c10178f71d837bbd09dbcdef6a49fa3"
+}

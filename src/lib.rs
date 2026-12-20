@@ -7,6 +7,7 @@ pub mod database;
 pub mod domain;
 pub mod error;
 pub mod healthcheck;
+pub mod jobs;
 pub mod routing;
 pub mod shutdown;
 pub mod telemetry;

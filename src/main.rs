@@ -5,9 +5,16 @@
 //! - `migrate`: apply pending database migrations, then exit.
 //! - `healthcheck`: exit with status 0 if the local server is healthy.
 
+use std::sync::Arc;
+
 use anyhow::{Context, bail};
 use common_act::app;
 use common_act::config::Config;
+use common_act::jobs::runner::AppJobRunner;
+use common_act::jobs::sweeper::run_sweeper;
+use common_act::jobs::worker::{WorkerSettings, run_worker};
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 const USAGE: &str = "usage: common-act [serve | migrate | healthcheck]";
 
@@ -39,15 +46,45 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     tracing::info!(addr = %config.bind_addr, version = app::APP_VERSION, "server started");
 
     let shutdown = common_act::shutdown::on_termination_signal();
+    let background = spawn_background_tasks(&db, config.job_workers, &shutdown);
+
     let state = app::AppState {
         db,
         base_domain: config.base_domain.clone(),
     };
-    app::serve(listener, app::router(state), shutdown)
-        .await
-        .context("server error")?;
+    let served = app::serve(listener, app::router(state), shutdown.clone()).await;
+    // Whatever stopped the server, background tasks stop with it.
+    shutdown.cancel();
+    for task in background {
+        if let Err(error) = task.await {
+            tracing::error!(%error, "background task failed");
+        }
+    }
+    served.context("server error")?;
     tracing::info!("server stopped");
     Ok(())
+}
+
+/// Starts the job workers and the sweeper; they stop when `shutdown` is cancelled.
+fn spawn_background_tasks(
+    db: &sqlx::PgPool,
+    workers: usize,
+    shutdown: &CancellationToken,
+) -> Vec<JoinHandle<()>> {
+    let runner = Arc::new(AppJobRunner);
+    let mut tasks: Vec<JoinHandle<()>> = (1..=workers)
+        .map(|n| {
+            tokio::spawn(run_worker(
+                db.clone(),
+                Arc::clone(&runner),
+                format!("worker-{n}-{}", std::process::id()),
+                WorkerSettings::default(),
+                shutdown.clone(),
+            ))
+        })
+        .collect();
+    tasks.push(tokio::spawn(run_sweeper(db.clone(), shutdown.clone())));
+    tasks
 }
 
 async fn migrate(config: Config) -> anyhow::Result<()> {
