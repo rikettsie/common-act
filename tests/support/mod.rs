@@ -1,0 +1,241 @@
+//! Fictional, consistent test data for database tests.
+
+#![allow(
+    dead_code,
+    reason = "each test file uses a different subset of the helpers"
+)]
+
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
+
+/// The name of the constraint a database error violated, if any.
+pub fn violated_constraint<T>(result: Result<T, sqlx::Error>) -> Option<String> {
+    match result {
+        Err(sqlx::Error::Database(error)) => error.constraint().map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// The SQLSTATE code of a database error, if any.
+pub fn sqlstate<T>(result: Result<T, sqlx::Error>) -> Option<String> {
+    match result {
+        Err(sqlx::Error::Database(error)) => error.code().map(|code| code.into_owned()),
+        _ => None,
+    }
+}
+
+/// A community with one platform admin who created it.
+pub struct Community {
+    pub id: Uuid,
+    pub admin_user: Uuid,
+}
+
+pub async fn user(db: &PgPool, email: &str) -> Uuid {
+    sqlx::query_scalar(
+        "insert into users (email, first_name, last_name) values ($1, 'Test', 'User') returning id",
+    )
+    .bind(email)
+    .fetch_one(db)
+    .await
+    .expect("insert user")
+}
+
+pub async fn community(db: &PgPool, subdomain: &str) -> Community {
+    let admin_user = user(db, &format!("admin@{subdomain}.test")).await;
+    let id = sqlx::query_scalar(
+        "insert into communities (name, subdomain, created_by) values ($1, $1, $2) returning id",
+    )
+    .bind(subdomain)
+    .bind(admin_user)
+    .fetch_one(db)
+    .await
+    .expect("insert community");
+    Community { id, admin_user }
+}
+
+/// An active owner membership in `community`.
+pub async fn owner(db: &PgPool, community: Uuid, email: &str) -> Uuid {
+    let user = user(db, email).await;
+    sqlx::query_scalar(
+        "insert into memberships (community_id, user_id, role, status, joined_at)
+         values ($1, $2, 'owner', 'active', now()) returning id",
+    )
+    .bind(community)
+    .bind(user)
+    .fetch_one(db)
+    .await
+    .expect("insert owner")
+}
+
+/// An active co-member of `owner`.
+pub async fn co_member(db: &PgPool, community: Uuid, owner: Uuid, email: &str) -> Uuid {
+    let user = user(db, email).await;
+    sqlx::query_scalar(
+        "insert into memberships (community_id, user_id, role, owner_membership_id, status, joined_at)
+         values ($1, $2, 'co_member', $3, 'active', now()) returning id",
+    )
+    .bind(community)
+    .bind(user)
+    .bind(owner)
+    .fetch_one(db)
+    .await
+    .expect("insert co-member")
+}
+
+/// An active Syndic contact.
+pub async fn syndic(db: &PgPool, community: Uuid, email: &str) -> Uuid {
+    let user = user(db, email).await;
+    sqlx::query_scalar(
+        "insert into memberships (community_id, user_id, role, status, joined_at, digest_enabled)
+         values ($1, $2, 'syndic', 'active', now(), false) returning id",
+    )
+    .bind(community)
+    .bind(user)
+    .fetch_one(db)
+    .await
+    .expect("insert syndic")
+}
+
+pub async fn cs_mandate(
+    db: &PgPool,
+    community: &Community,
+    membership: Uuid,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar(
+        "insert into cs_mandates (community_id, membership_id, ag_date, created_by)
+         values ($1, $2, current_date, $3) returning id",
+    )
+    .bind(community.id)
+    .bind(membership)
+    .bind(community.admin_user)
+    .fetch_one(db)
+    .await
+}
+
+/// A subject in `pending` status.
+pub async fn subject(db: &PgPool, community: Uuid, author: Uuid, visibility: &str) -> Uuid {
+    sqlx::query_scalar(
+        "insert into subjects (community_id, author_membership_id, title, description, visibility)
+         values ($1, $2, 'Fuite au sous-sol', 'Les canalisations fuient.', $3::subject_visibility)
+         returning id",
+    )
+    .bind(community)
+    .bind(author)
+    .bind(visibility)
+    .fetch_one(db)
+    .await
+    .expect("insert subject")
+}
+
+/// Moves a pending subject to `open`, validated by `cs_member`.
+pub async fn open_subject(db: &PgPool, subject: Uuid, cs_member: Uuid) {
+    sqlx::query(
+        "update subjects set status = 'open', opened_at = now(), opened_by_membership_id = $2
+         where id = $1",
+    )
+    .bind(subject)
+    .bind(cs_member)
+    .execute(db)
+    .await
+    .expect("open subject");
+}
+
+pub async fn poll(
+    db: &PgPool,
+    community: Uuid,
+    subject: Uuid,
+    created_by: Uuid,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar(
+        "insert into polls (community_id, subject_id, question, deadline, created_by)
+         values ($1, $2, 'Remplacer la canalisation ?', now() + interval '7 days', $3)
+         returning id",
+    )
+    .bind(community)
+    .bind(subject)
+    .bind(created_by)
+    .fetch_one(db)
+    .await
+}
+
+/// Adds `owner` to the poll's electors with `weight` tantièmes.
+pub async fn elector(db: &PgPool, community: Uuid, poll: Uuid, owner: Uuid, weight: i32) {
+    sqlx::query(
+        "insert into poll_electors (poll_id, owner_membership_id, community_id, weight)
+         values ($1, $2, $3, $4)",
+    )
+    .bind(poll)
+    .bind(owner)
+    .bind(community)
+    .bind(weight)
+    .execute(db)
+    .await
+    .expect("insert elector");
+}
+
+pub async fn vote(
+    db: &PgPool,
+    community: Uuid,
+    poll: Uuid,
+    owner: Uuid,
+    cast_by: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "insert into poll_votes
+             (poll_id, owner_membership_id, community_id, choice, channel, cast_by_membership_id)
+         values ($1, $2, $3, 'yes', 'app', $4)
+         on conflict (poll_id, owner_membership_id)
+         do update set choice = excluded.choice, cast_by_membership_id = excluded.cast_by_membership_id",
+    )
+    .bind(poll)
+    .bind(owner)
+    .bind(community)
+    .bind(cast_by)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+pub async fn comment(db: &PgPool, community: Uuid, subject: Uuid, author: Uuid) -> Uuid {
+    sqlx::query_scalar(
+        "insert into comments (community_id, subject_id, author_membership_id, body)
+         values ($1, $2, $3, 'Je suis d''accord.') returning id",
+    )
+    .bind(community)
+    .bind(subject)
+    .bind(author)
+    .fetch_one(db)
+    .await
+    .expect("insert comment")
+}
+
+pub async fn comment_file(
+    db: &PgPool,
+    community: Uuid,
+    subject: Uuid,
+    comment: Uuid,
+    uploader: Uuid,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar(
+        "insert into stored_files
+             (community_id, purpose, subject_id, comment_id, uploaded_by_membership_id,
+              storage_key, original_name, content_type, size_bytes, sha256)
+         values ($1, 'attachment', $2, $3, $4, gen_random_uuid()::text, 'photo.jpg',
+                 'image/jpeg', 1024, sha256('x'))
+         returning id",
+    )
+    .bind(community)
+    .bind(subject)
+    .bind(comment)
+    .bind(uploader)
+    .fetch_one(db)
+    .await
+}
+
+/// Switches `conn` to the application role for the rest of its session.
+pub async fn act_as_app_role(conn: &mut PgConnection) {
+    sqlx::query("set role common_act_app")
+        .execute(conn)
+        .await
+        .expect("set role");
+}
