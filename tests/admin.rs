@@ -332,3 +332,87 @@ mod communities {
         assert_eq!(count(&db, "community_events").await, 0);
     }
 }
+
+mod data_controller {
+    use super::*;
+    use common_act::admin::data_controller::{DataController, set_data_controller};
+
+    const ADMIN: &str = "admin@example.org";
+
+    async fn community(db: &PgPool) {
+        admin::grant(db, &address(ADMIN), name().as_ref())
+            .await
+            .unwrap();
+        sqlx::query(
+            "insert into communities (name, subdomain, created_by)
+             select 'Résidence Démo', 'demo', user_id from platform_admins",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+    }
+
+    fn controller(name: &str) -> DataController {
+        DataController {
+            name: name.to_owned(),
+            email: address("president@example.org"),
+        }
+    }
+
+    #[sqlx::test]
+    async fn data_controller_is_stored_and_its_change_recorded_without_values(db: PgPool) {
+        community(&db).await;
+        set_data_controller(
+            &db,
+            "demo",
+            &controller(" Paul Président "),
+            &address(ADMIN),
+        )
+        .await
+        .unwrap();
+        let (name, email): (String, String) = sqlx::query_as(
+            "select data_controller_name, data_controller_email::text from communities",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(
+            (name.as_str(), email.as_str()),
+            ("Paul Président", "president@example.org")
+        );
+        let data: serde_json::Value =
+            sqlx::query_scalar("select data from community_events where kind = 'setting_changed'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(data, serde_json::json!({ "field": "data_controller" }));
+    }
+
+    #[sqlx::test]
+    async fn unknown_community_is_an_error(db: PgPool) {
+        community(&db).await;
+        let result =
+            set_data_controller(&db, "nowhere", &controller("Paul"), &address(ADMIN)).await;
+        assert!(matches!(result, Err(AdminError::InvalidInput(_))));
+    }
+
+    #[sqlx::test]
+    async fn only_a_platform_admin_can_set_it(db: PgPool) {
+        community(&db).await;
+        let result = set_data_controller(
+            &db,
+            "demo",
+            &controller("Paul"),
+            &address("someone@example.org"),
+        )
+        .await;
+        assert!(matches!(result, Err(AdminError::NotPlatformAdmin(_))));
+    }
+
+    #[sqlx::test]
+    async fn blank_name_is_refused(db: PgPool) {
+        community(&db).await;
+        let result = set_data_controller(&db, "demo", &controller("  "), &address(ADMIN)).await;
+        assert!(matches!(result, Err(AdminError::InvalidInput(_))));
+    }
+}

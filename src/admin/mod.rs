@@ -3,6 +3,7 @@
 //! the trust boundary: these commands are not reachable from the web.
 
 pub mod community;
+pub mod data_controller;
 pub mod subdomain;
 
 use lettre::Address;
