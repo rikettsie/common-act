@@ -2,6 +2,8 @@
 //! platform admins and opening communities. Shell access to the server is
 //! the trust boundary: these commands are not reachable from the web.
 
+pub mod subdomain;
+
 use lettre::Address;
 use sqlx::{PgConnection, PgPool};
 
