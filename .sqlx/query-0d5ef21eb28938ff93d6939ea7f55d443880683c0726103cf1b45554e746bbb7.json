@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id: MembershipId\"\n           from lot_ownerships o\n           join memberships m on m.id = o.owner_membership_id\n           where o.lot_id = $1 and o.valid_during @> now()\n             and m.status = 'active' and m.user_id <> $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0d5ef21eb28938ff93d6939ea7f55d443880683c0726103cf1b45554e746bbb7"
+}

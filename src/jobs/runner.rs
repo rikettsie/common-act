@@ -8,6 +8,7 @@ use crate::auth::login_link::send_login_link;
 use crate::jobs::job::Job;
 use crate::jobs::{ClaimedJob, JobError, JobRunner};
 use crate::links::Links;
+use crate::lots::notify::send_tantiemes_changed;
 use crate::mail::Mailer;
 
 /// Runs the application's jobs, with what their handlers need.
@@ -29,6 +30,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
         match Job::from_claimed(&job)? {
             Job::LoginLinkEmail(payload) => {
                 send_login_link(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::TantiemesChangedEmail(payload) => {
+                send_tantiemes_changed(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
         }
     }

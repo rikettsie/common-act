@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgExecutor;
 
-use crate::domain::ids::{CommunityId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, UserId};
+use crate::history::CommunityEventId;
 use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
 
 /// A job the application knows how to run.
@@ -13,6 +14,8 @@ use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
 pub enum Job {
     /// Send email 03: a login link for one person in one community.
     LoginLinkEmail(LoginLinkEmail),
+    /// Send email 16: a lot's tantièmes were corrected.
+    TantiemesChangedEmail(TantiemesChangedEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -24,19 +27,45 @@ pub struct LoginLinkEmail {
     pub community_id: CommunityId,
 }
 
+/// Payload of [`Job::TantiemesChangedEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TantiemesChangedEmail {
+    /// The community concerned.
+    pub community_id: CommunityId,
+    /// The `tantiemes_changed` history entry: lot, old and new values, author.
+    pub event_id: CommunityEventId,
+    /// Who receives this email.
+    pub recipient: MembershipId,
+    /// Which version they receive.
+    pub audience: TantiemesAudience,
+}
+
+/// The two versions of email 16.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TantiemesAudience {
+    /// A CS member: who changed what, and the new total.
+    Cs,
+    /// The lot's owner: their new voting weight.
+    Owner,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+const TANTIEMES_CHANGED_EMAIL: &str = "email.tantiemes_changed";
 
 impl Job {
     /// The value stored in `jobs.kind`.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::LoginLinkEmail(_) => LOGIN_LINK_EMAIL,
+            Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
         }
     }
 
     fn payload(&self) -> Result<Value, serde_json::Error> {
         match self {
             Self::LoginLinkEmail(payload) => serde_json::to_value(payload),
+            Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
         }
     }
 
@@ -51,6 +80,9 @@ impl Job {
         match job.kind.as_str() {
             LOGIN_LINK_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::LoginLinkEmail)
+                .map_err(malformed),
+            TANTIEMES_CHANGED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::TantiemesChangedEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }
@@ -82,6 +114,23 @@ mod tests {
         let job = Job::LoginLinkEmail(LoginLinkEmail {
             user_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
             community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
+    }
+
+    #[test]
+    fn tantiemes_changed_job_round_trips_through_its_stored_form() {
+        let job = Job::TantiemesChangedEmail(TantiemesChangedEmail {
+            community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+            event_id: serde_json::from_value(serde_json::json!(42)).unwrap(),
+            recipient: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            audience: TantiemesAudience::Owner,
         });
         let claimed = ClaimedJob {
             id: JobId(1),

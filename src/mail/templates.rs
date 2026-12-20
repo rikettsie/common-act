@@ -109,6 +109,89 @@ pub fn login_link_email(
     })
 }
 
+/// What email 16 reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TantiemesChange<'a> {
+    /// The lot's number.
+    pub lot_number: &'a str,
+    /// Its tantièmes before the change.
+    pub old: i32,
+    /// Its tantièmes now.
+    pub new: i32,
+    /// Which version of the email.
+    pub audience: TantiemesChangeAudience<'a>,
+}
+
+/// The two versions of email 16, with what each shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TantiemesChangeAudience<'a> {
+    /// A CS member, other than the author.
+    Cs {
+        /// Who made the change.
+        author: &'a str,
+        /// The community's new total.
+        total: i64,
+        /// The lots page.
+        lots_url: &'a str,
+    },
+    /// The lot's owner.
+    Owner {
+        /// Their new voting weight.
+        weight: i64,
+        /// The community's home page.
+        home_url: &'a str,
+    },
+}
+
+#[derive(Template)]
+#[template(path = "email/tantiemes_changed.html")]
+struct TantiemesChangedHtml<'a> {
+    change: &'a TantiemesChange<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/tantiemes_changed.txt")]
+struct TantiemesChangedText<'a> {
+    change: &'a TantiemesChange<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 16 (`trmails/16-tantiemes-modifies.md`): a lot's tantièmes were
+/// corrected.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn tantiemes_changed_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    change: &TantiemesChange<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::NoPersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Tantièmes modifiés : lot {}", change.lot_number),
+        text: TantiemesChangedText {
+            change,
+            footer: &footer,
+        }
+        .render()?,
+        html: TantiemesChangedHtml {
+            change,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,6 +279,52 @@ mod tests {
             assert!(body.contains("https://demo.commonact.fr/login/link/abc"));
             assert!(body.contains("15 minutes"));
             assert!(body.contains(DO_NOT_FORWARD));
+        }
+    }
+
+    fn tantiemes_email(audience: TantiemesChangeAudience<'_>) -> OutgoingEmail {
+        let change = TantiemesChange {
+            lot_number: "12",
+            old: 420,
+            new: 410,
+            audience,
+        };
+        tantiemes_changed_email(
+            "alice@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &change,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn tantiemes_email_to_the_cs_names_the_author_and_the_total() {
+        let email = tantiemes_email(TantiemesChangeAudience::Cs {
+            author: "Alice Martin",
+            total: 9990,
+            lots_url: "https://demo.commonact.fr/lots",
+        });
+        assert_eq!(email.subject, "Tantièmes modifiés : lot 12");
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("Alice Martin a modifié les tantièmes généraux du lot 12"));
+            assert!(body.contains("420 → 410"));
+            assert!(body.contains("9990 tantièmes"));
+            assert!(body.contains("https://demo.commonact.fr/lots"));
+            assert!(!body.contains(DO_NOT_FORWARD));
+        }
+    }
+
+    #[test]
+    fn tantiemes_email_to_the_owner_gives_their_new_weight() {
+        let email = tantiemes_email(TantiemesChangeAudience::Owner {
+            weight: 425,
+            home_url: "https://demo.commonact.fr/",
+        });
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("votre lot 12"));
+            assert!(body.contains("425 tantièmes"));
+            assert!(body.contains("scrutins déjà ouverts ne changent pas"));
         }
     }
 }

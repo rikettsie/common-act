@@ -1,0 +1,110 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.data, author.first_name as \"author_first?\", author.last_name as \"author_last?\",\n                  c.name as community_name, c.subdomain,\n                  recipient.email::text as \"email?\", m.status as \"status: MembershipStatus\"\n           from community_events e\n           join communities c on c.id = e.community_id\n           left join users author on author.id = e.actor_user_id\n           join memberships m on m.id = $3 and m.community_id = e.community_id\n           join users recipient on recipient.id = m.user_id\n           where e.id = $1 and e.community_id = $2 and e.kind = 'tantiemes_changed'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "community_events",
+            "name": "data"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "author_first?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "author_last?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "edafa5a5d2a22ec5734aa2b0c40bba067acf6529521f39f6b51c25f532736d92"
+}

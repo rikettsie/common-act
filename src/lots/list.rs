@@ -9,13 +9,14 @@ use sqlx::PgExecutor;
 use crate::app::AppState;
 use crate::auth::cs_member::CsMember;
 use crate::domain::enums::MembershipStatus;
-use crate::domain::ids::{CommunityId, MembershipId};
+use crate::domain::ids::{CommunityId, LotId, MembershipId};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::error::AppError;
 
 /// A lot as the CS sees it.
 #[derive(Debug, Clone)]
 pub(crate) struct LotView {
+    pub(crate) id: LotId,
     pub(crate) number: String,
     pub(crate) description: Option<String>,
     pub(crate) tantiemes: Option<Tantiemes>,
@@ -49,7 +50,7 @@ pub(crate) async fn current_lots<'c>(
     community: CommunityId,
 ) -> Result<Vec<LotView>, sqlx::Error> {
     let rows = sqlx::query!(
-        r#"select l.number, l.description,
+        r#"select l.id as "id: LotId", l.number, l.description,
                   lt.amount as "tantiemes?: Tantiemes",
                   m.id as "owner_id?: MembershipId",
                   m.status as "owner_status?: MembershipStatus",
@@ -69,6 +70,7 @@ pub(crate) async fn current_lots<'c>(
     Ok(rows
         .into_iter()
         .map(|row| LotView {
+            id: row.id,
             number: row.number,
             description: row.description,
             tantiemes: row.tantiemes,

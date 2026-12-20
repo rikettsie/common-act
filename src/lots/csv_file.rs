@@ -9,6 +9,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::admin::PersonName;
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
+use crate::lots::fields;
 
 /// Largest file accepted, in bytes.
 pub(crate) const MAX_FILE_BYTES: usize = 200 * 1024;
@@ -16,10 +17,6 @@ pub(crate) const MAX_FILE_BYTES: usize = 200 * 1024;
 pub(crate) const MAX_LOTS: usize = 2000;
 /// The template's columns, in order.
 pub(crate) const COLUMNS: [&str; 6] = ["lot", "description", "tantiemes", "nom", "prenom", "email"];
-
-const MAX_NUMBER_CHARS: usize = 20;
-const MAX_DESCRIPTION_CHARS: usize = 200;
-const MAX_NAME_CHARS: usize = 100;
 
 /// The template offered for download: the header line, with a byte order
 /// mark so spreadsheet programs open it as UTF-8.
@@ -209,8 +206,8 @@ impl FileBuilder {
     fn add_row(&mut self, line: u64, row: Row<'_>) {
         let errors_before = self.errors.len();
         let number = self.check_number(line, row.number);
-        let description = self.check_description(line, row.description);
-        let tantiemes = self.check_tantiemes(line, row.tantiemes);
+        let description = self.record(line, fields::description(row.description));
+        let tantiemes = self.record(line, fields::tantiemes(row.tantiemes));
         let owner = self.check_owner(line, &row);
         if self.errors.len() > errors_before {
             return;
@@ -224,64 +221,29 @@ impl FileBuilder {
         }
         self.lots.push(ParsedLot {
             number,
-            description,
+            description: description.flatten(),
             tantiemes,
             owner,
         });
     }
 
+    fn record<T>(&mut self, line: u64, checked: Result<T, String>) -> Option<T> {
+        checked
+            .map_err(|message| self.errors.push(FileError::line(line, message)))
+            .ok()
+    }
+
     fn check_number(&mut self, line: u64, number: &str) -> Option<String> {
-        if number.is_empty() {
-            self.errors
-                .push(FileError::line(line, "Numéro de lot manquant."));
-            return None;
-        }
-        if number.chars().count() > MAX_NUMBER_CHARS {
-            self.errors.push(FileError::line(
-                line,
-                format!("Numéro de lot trop long ({MAX_NUMBER_CHARS} caractères au plus)."),
-            ));
-            return None;
-        }
-        if let Some(first) = self.lot_lines.get(number) {
+        let number = self.record(line, fields::lot_number(number))?;
+        if let Some(first) = self.lot_lines.get(&number) {
             self.errors.push(FileError::line(
                 line,
                 format!("Le lot {number} figure déjà ligne {first}."),
             ));
             return None;
         }
-        self.lot_lines.insert(number.to_owned(), line);
-        Some(number.to_owned())
-    }
-
-    fn check_description(&mut self, line: u64, description: &str) -> Option<String> {
-        if description.chars().count() > MAX_DESCRIPTION_CHARS {
-            self.errors.push(FileError::line(
-                line,
-                format!("Description trop longue ({MAX_DESCRIPTION_CHARS} caractères au plus)."),
-            ));
-        }
-        (!description.is_empty()).then(|| description.to_owned())
-    }
-
-    fn check_tantiemes(&mut self, line: u64, tantiemes: &str) -> Option<Tantiemes> {
-        let parsed = if tantiemes.bytes().all(|byte| byte.is_ascii_digit()) {
-            tantiemes
-                .parse::<i32>()
-                .ok()
-                .and_then(|amount| Tantiemes::new(amount).ok())
-        } else {
-            None
-        };
-        if parsed.is_none() {
-            self.errors.push(FileError::line(
-                line,
-                format!(
-                    "Tantièmes invalides « {tantiemes} » : un nombre entier positif est attendu, sans espace ni décimale."
-                ),
-            ));
-        }
-        parsed
+        self.lot_lines.insert(number.clone(), line);
+        Some(number)
     }
 
     fn check_owner(&mut self, line: u64, row: &Row<'_>) -> Option<(Address, PersonName)> {
@@ -294,15 +256,9 @@ impl FileBuilder {
             }
             return None;
         }
-        let email = parse_email(row.email);
-        if email.is_none() {
-            self.errors.push(FileError::line(
-                line,
-                format!("Adresse e-mail invalide « {} ».", row.email),
-            ));
-        }
-        let last_name = self.check_name(line, row.last_name, "Nom");
-        let first_name = self.check_name(line, row.first_name, "Prénom");
+        let email = self.record(line, fields::email(row.email));
+        let last_name = self.record(line, fields::person_name(row.last_name, "Nom"));
+        let first_name = self.record(line, fields::person_name(row.first_name, "Prénom"));
         Some((
             email?,
             PersonName {
@@ -310,22 +266,6 @@ impl FileBuilder {
                 last_name: last_name?,
             },
         ))
-    }
-
-    fn check_name(&mut self, line: u64, name: &str, label: &str) -> Option<String> {
-        if name.is_empty() {
-            self.errors
-                .push(FileError::line(line, format!("{label} manquant.")));
-            return None;
-        }
-        if name.chars().count() > MAX_NAME_CHARS {
-            self.errors.push(FileError::line(
-                line,
-                format!("{label} trop long ({MAX_NAME_CHARS} caractères au plus)."),
-            ));
-            return None;
-        }
-        Some(name.to_owned())
     }
 
     fn owner_index(&mut self, line: u64, email: Address, name: PersonName, lot: &str) -> usize {
@@ -375,12 +315,6 @@ impl FileBuilder {
             }
         }
     }
-}
-
-/// An address the database also accepts: valid, with a dot in the domain.
-pub(crate) fn parse_email(text: &str) -> Option<Address> {
-    let address = text.parse::<Address>().ok()?;
-    address.domain().contains('.').then_some(address)
 }
 
 #[cfg(test)]
@@ -477,12 +411,6 @@ mod tests {
         ));
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].0, Some(3));
-    }
-
-    #[test]
-    fn address_without_a_dot_in_the_domain_is_refused() {
-        assert!(parse_email("alice@localhost").is_none());
-        assert!(parse_email("alice@example.test").is_some());
     }
 
     #[test]

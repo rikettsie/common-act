@@ -6,6 +6,21 @@ use sqlx::PgConnection;
 
 use crate::domain::ids::{CommunityId, UserId};
 
+/// Identifies a row of `community_events`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type, serde::Serialize, serde::Deserialize,
+)]
+#[sqlx(transparent)]
+#[serde(transparent)]
+pub struct CommunityEventId(i64);
+
+impl CommunityEventId {
+    /// The row's number.
+    pub fn get(self) -> i64 {
+        self.0
+    }
+}
+
 /// A change recorded in a community's history. The database checks the
 /// stored names against its own list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,17 +28,21 @@ use crate::domain::ids::{CommunityId, UserId};
 pub(crate) enum CommunityEvent {
     /// A lot was created, with its tantièmes and owner.
     LotAdded,
+    /// A lot's tantièmes were corrected.
+    TantiemesChanged,
 }
 
 impl CommunityEvent {
     fn kind(self) -> &'static str {
         match self {
             Self::LotAdded => "lot_added",
+            Self::TantiemesChanged => "tantiemes_changed",
         }
     }
 }
 
-/// Records `event`, done by the member whose account is `actor`.
+/// Records `event`, done by the member whose account is `actor`, and
+/// returns its identifier.
 ///
 /// # Errors
 ///
@@ -34,18 +53,18 @@ pub(crate) async fn record_member_event(
     actor: UserId,
     event: CommunityEvent,
     data: Value,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "insert into community_events (community_id, actor_kind, actor_user_id, kind, data)
-         values ($1, 'member', $2, $3, $4)",
+) -> Result<CommunityEventId, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"insert into community_events (community_id, actor_kind, actor_user_id, kind, data)
+           values ($1, 'member', $2, $3, $4)
+           returning id as "id: CommunityEventId""#,
         community as CommunityId,
         actor as UserId,
         event.kind(),
         data
     )
-    .execute(conn)
-    .await?;
-    Ok(())
+    .fetch_one(conn)
+    .await
 }
 
 #[cfg(test)]
