@@ -187,3 +187,103 @@ async fn only_the_cs_reaches_the_settings(db: PgPool) {
         StatusCode::SEE_OTHER
     );
 }
+
+mod syndic_contacts {
+    use super::*;
+
+    async fn add(building: &Building, first: &str, last: &str, email: &str) -> Reply {
+        post_form(
+            &building.app,
+            "demo",
+            "/settings/syndic-contacts",
+            &building.cs_cookie,
+            &[("first_name", first), ("last_name", last), ("email", email)],
+        )
+        .await
+    }
+
+    async fn contact(db: &PgPool) -> (Uuid, String, bool) {
+        sqlx::query_as(
+            "select m.id, m.status::text, m.digest_enabled from memberships m
+             where m.role = 'syndic'",
+        )
+        .fetch_one(db)
+        .await
+        .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn added_contact_is_listed_and_receives_nothing(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add(&building, "Service", "Copropriété", "gestion@cabinet.test").await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+        let (id, status, digest) = contact(&db).await;
+        assert_eq!((status.as_str(), digest), ("listed", false));
+        let jobs: i64 = sqlx::query_scalar("select count(*) from jobs")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(jobs, 0);
+        let data: Value =
+            sqlx::query_scalar("select data from community_events where kind = 'syndic_changed'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(data["action"], "contact_added");
+        assert_eq!(data["membership_id"], id.to_string());
+        assert!(!data.to_string().contains("cabinet.test"));
+
+        let page = get(
+            &building.app,
+            "demo",
+            "/settings",
+            Some(&building.cs_cookie),
+        )
+        .await;
+        assert!(
+            page.body
+                .contains("Service Copropriété (gestion@cabinet.test)")
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_member_address_cannot_be_a_syndic_contact(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add(&building, "Paul", "Membre", "cs@example.test").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("un membre de la copropriété"));
+    }
+
+    #[sqlx::test]
+    async fn a_removed_contact_can_be_added_again(db: PgPool) {
+        let building = building(&db).await;
+        add(&building, "Service", "Copropriété", "gestion@cabinet.test").await;
+        let (id, _, _) = contact(&db).await;
+        let removed = post_form(
+            &building.app,
+            "demo",
+            &format!("/settings/syndic-contacts/{id}/remove"),
+            &building.cs_cookie,
+            &[],
+        )
+        .await;
+        assert_eq!(removed.status, StatusCode::SEE_OTHER);
+        assert_eq!(contact(&db).await.1, "removed");
+        add(&building, "Service", "Copropriété", "gestion@cabinet.test").await;
+        assert_eq!(contact(&db).await, (id, "listed".to_owned(), false));
+    }
+
+    #[sqlx::test]
+    async fn invalid_contact_lists_every_problem(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add(&building, "", "", "pas-une-adresse").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        for message in [
+            "Prénom manquant.",
+            "Nom manquant.",
+            "Adresse e-mail invalide",
+        ] {
+            assert!(reply.body.contains(message), "{message} missing");
+        }
+    }
+}

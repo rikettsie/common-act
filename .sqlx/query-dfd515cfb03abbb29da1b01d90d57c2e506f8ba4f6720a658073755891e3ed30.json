@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships set status = 'removed', removed_at = now()\n           where id = $1 and community_id = $2 and role = 'syndic'\n             and status in ('listed', 'invited', 'active')\n           returning user_id as \"user_id: UserId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dfd515cfb03abbb29da1b01d90d57c2e506f8ba4f6720a658073755891e3ed30"
+}

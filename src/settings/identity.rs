@@ -16,6 +16,7 @@ use crate::auth::cs_member::CsMember;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
+use crate::settings::syndic::{ContactForm, SyndicContact, syndic_contacts};
 
 const MAX_NAME_CHARS: usize = 120;
 const MAX_ADDRESS_CHARS: usize = 300;
@@ -37,6 +38,19 @@ struct SettingsPage {
     community_name: String,
     form: IdentityForm,
     errors: Vec<String>,
+    contacts: Vec<SyndicContact>,
+    contact_form: ContactForm,
+    contact_errors: Vec<String>,
+}
+
+/// What the settings page shows besides the stored values: a form as
+/// typed and why it was refused.
+#[derive(Default)]
+pub(crate) struct SettingsState {
+    pub(crate) identity: Option<IdentityForm>,
+    pub(crate) errors: Vec<String>,
+    pub(crate) contact_form: ContactForm,
+    pub(crate) contact_errors: Vec<String>,
 }
 
 async fn stored_identity(
@@ -58,20 +72,30 @@ async fn stored_identity(
     })
 }
 
-fn render(
-    community_name: String,
-    form: IdentityForm,
-    errors: Vec<String>,
+/// The settings page, with `shown` forms as typed and their errors.
+pub(crate) async fn render_settings(
+    state: &AppState,
+    cs: CsMember,
+    shown: SettingsState,
 ) -> Result<Response, AppError> {
-    let status = if errors.is_empty() {
+    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    let form = match shown.identity {
+        Some(form) => form,
+        None => stored_identity(&mut conn, cs.community.id).await?,
+    };
+    let contacts = syndic_contacts(&mut conn, cs.community.id).await?;
+    let status = if shown.errors.is_empty() && shown.contact_errors.is_empty() {
         StatusCode::OK
     } else {
         StatusCode::UNPROCESSABLE_ENTITY
     };
     let page = SettingsPage {
-        community_name,
+        community_name: cs.community.name,
         form,
-        errors,
+        errors: shown.errors,
+        contacts,
+        contact_form: shown.contact_form,
+        contact_errors: shown.contact_errors,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
@@ -81,9 +105,7 @@ pub(crate) async fn settings_page(
     State(state): State<AppState>,
     cs: CsMember,
 ) -> Result<Response, AppError> {
-    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
-    let form = stored_identity(&mut conn, cs.community.id).await?;
-    render(cs.community.name, form, Vec::new())
+    render_settings(&state, cs, SettingsState::default()).await
 }
 
 /// The form, trimmed, with browsers' `\r\n` made `\n`, and every problem.
@@ -130,7 +152,12 @@ pub(crate) async fn save_identity(
 ) -> Result<Response, AppError> {
     let (new, errors) = normalize(form);
     if !errors.is_empty() {
-        return render(cs.community.name, new, errors);
+        let shown = SettingsState {
+            identity: Some(new),
+            errors,
+            ..SettingsState::default()
+        };
+        return render_settings(&state, cs, shown).await;
     }
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     sqlx::query!(

@@ -28,6 +28,31 @@
       <p><label for="syndic_name">Nom du cabinet</label> <input id="syndic_name" name="syndic_name" maxlength="120" value="{{ form.syndic_name }}"></p>
       <button type="submit">Enregistrer</button>
     </form>
+
+    <h2>Contacts du Syndic</h2>
+    <p>Ces adresses recevront les décisions transmises au Syndic. Rien ne leur est envoyé pour l'instant.</p>
+    {% if !contacts.is_empty() %}
+    <ul>
+      {% for contact in contacts %}
+      <li>
+        {{ contact.name }} ({{ contact.email }})
+        <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit">Retirer</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if !contact_errors.is_empty() %}
+    <ul role="alert">
+      {% for error in contact_errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/settings/syndic-contacts">
+      <p><label for="contact_first_name">Prénom</label> <input id="contact_first_name" name="first_name" required maxlength="100" value="{{ contact_form.first_name }}"></p>
+      <p><label for="contact_last_name">Nom</label> <input id="contact_last_name" name="last_name" required maxlength="100" value="{{ contact_form.last_name }}"></p>
+      <p><label for="contact_email">E-mail</label> <input id="contact_email" name="email" type="email" required value="{{ contact_form.email }}"></p>
+      <p><small>Pour une adresse générique, indiquez par exemple « Service » et « Copropriété ».</small></p>
+      <button type="submit">Ajouter le contact</button>
+    </form>
   </main>
 </body>
 </html>

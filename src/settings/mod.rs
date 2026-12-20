@@ -8,10 +8,16 @@ use axum::routing::{get, post};
 use crate::app::AppState;
 
 pub(crate) mod identity;
+pub(crate) mod syndic;
 
 /// The settings routes.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/settings", get(identity::settings_page))
         .route("/settings/identity", post(identity::save_identity))
+        .route("/settings/syndic-contacts", post(syndic::add_contact))
+        .route(
+            "/settings/syndic-contacts/{membership_id}/remove",
+            post(syndic::remove_contact),
+        )
 }
