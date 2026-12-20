@@ -62,6 +62,20 @@
     </table>
     {% endif %}
     {% endif %}
+    {% if !former_owners.is_empty() %}
+    <h2>Propriétaires sans lot</h2>
+    <p>Ces personnes ne possèdent plus aucun lot, par exemple après une vente. Les retirer met fin à leur accès ; leurs contributions restent.</p>
+    <table>
+      <tbody>
+        {% for owner in former_owners %}
+        <tr>
+          <td>{{ owner.name }}</td>
+          <td>{% if owner.has_cs_mandate %}Membre du conseil syndical : mettez d'abord fin à son mandat.{% else %}<form method="post" action="/owners/{{ owner.membership_id }}/remove"><button type="submit">Retirer</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
   </main>
 </body>
 </html>

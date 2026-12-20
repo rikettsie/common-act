@@ -38,6 +38,8 @@ pub(crate) enum CommunityEvent {
     MemberJoined,
     /// An owner declined their invitation.
     MemberDeclined,
+    /// An owner left without a lot was removed.
+    MemberRemoved,
 }
 
 impl CommunityEvent {
@@ -49,6 +51,7 @@ impl CommunityEvent {
             Self::MemberInvited => "member_invited",
             Self::MemberJoined => "member_joined",
             Self::MemberDeclined => "member_declined",
+            Self::MemberRemoved => "member_removed",
         }
     }
 }
