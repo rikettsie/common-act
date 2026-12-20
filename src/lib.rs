@@ -11,6 +11,7 @@ pub mod error;
 pub mod healthcheck;
 pub mod jobs;
 pub mod links;
+pub mod lots;
 pub mod mail;
 pub mod routing;
 pub mod security;

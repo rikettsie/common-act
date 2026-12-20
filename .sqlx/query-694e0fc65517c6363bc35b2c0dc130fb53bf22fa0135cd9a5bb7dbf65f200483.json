@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(sum(lt.amount), 0)::bigint as \"weight!: TantiemesTotal\"\n           from lot_ownerships o\n           join lot_tantiemes lt on lt.lot_id = o.lot_id\n           join tantieme_keys k on k.id = lt.key_id and k.code = 'general'\n           where o.community_id = $1 and o.owner_membership_id = $2\n             and o.valid_during @> $3::timestamptz",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "weight!: TantiemesTotal",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "694e0fc65517c6363bc35b2c0dc130fb53bf22fa0135cd9a5bb7dbf65f200483"
+}
