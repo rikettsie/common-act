@@ -281,6 +281,71 @@ pub fn invitation_email(
     })
 }
 
+/// What email 02 says to an invited co-member.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoMemberInvitation<'a> {
+    /// The inviting owner's first name.
+    pub owner_first_name: &'a str,
+    /// The inviting owner's last name.
+    pub owner_last_name: &'a str,
+    /// The confirmation page to accept.
+    pub accept_url: &'a str,
+    /// The confirmation page for « ce n'est pas moi ».
+    pub decline_url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/co_member_invitation.html")]
+struct CoMemberInvitationHtml<'a> {
+    invitation: &'a CoMemberInvitation<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/co_member_invitation.txt")]
+struct CoMemberInvitationText<'a> {
+    invitation: &'a CoMemberInvitation<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 02 (`trmails/02-invitation-co-membre.md`): an owner invites a
+/// co-member. No lots, tantièmes or subjects.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn co_member_invitation_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    invitation: &CoMemberInvitation<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::PersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!(
+            "{} {} vous invite sur common act ({community_name})",
+            invitation.owner_first_name, invitation.owner_last_name
+        ),
+        text: CoMemberInvitationText {
+            invitation,
+            footer: &footer,
+        }
+        .render()?,
+        html: CoMemberInvitationHtml {
+            invitation,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,5 +527,32 @@ mod tests {
         let email = invitation(true, &["12".to_owned()]);
         assert!(email.subject.starts_with("Rappel : Invitation"));
         assert!(email.text.contains("435 tantièmes généraux, lot 12)"));
+    }
+
+    #[test]
+    fn co_member_invitation_names_the_owner_and_the_shared_vote_only() {
+        let email = co_member_invitation_email(
+            "bob@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &CoMemberInvitation {
+                owner_first_name: "Alice",
+                owner_last_name: "Martin",
+                accept_url: "https://demo.commonact.fr/invitation/abc",
+                decline_url: "https://demo.commonact.fr/invitation/abc/decline",
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            email.subject,
+            "Alice Martin vous invite sur common act (Résidence Démo)"
+        );
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("co-membre de son compte"));
+            assert!(body.contains("dernier vote exprimé"));
+            assert!(body.contains("https://demo.commonact.fr/invitation/abc/decline"));
+            assert!(body.contains(DO_NOT_FORWARD));
+            assert!(!body.contains("tantième"), "no tantièmes in email 02");
+        }
     }
 }

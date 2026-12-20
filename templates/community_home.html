@@ -9,6 +9,7 @@
   <header>
     {% if let Some(first_name) = signed_in_as %}
     <p>Connecté : {{ first_name }}</p>
+    {% if has_household %}<p><a href="/household">Mon foyer</a></p>{% endif %}
     <form method="post" action="/logout"><button type="submit">Se déconnecter</button></form>
     {% else %}
     <p><a href="/login">Se connecter</a></p>

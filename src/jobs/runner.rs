@@ -5,6 +5,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::auth::login_link::send_login_link;
+use crate::household::email::send_co_member_invitation;
 use crate::invitations::email::send_invitation;
 use crate::jobs::job::Job;
 use crate::jobs::{ClaimedJob, JobError, JobRunner};
@@ -37,6 +38,10 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::InvitationEmail(payload) => {
                 send_invitation(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::CoMemberInvitationEmail(payload) => {
+                send_co_member_invitation(&self.db, self.mailer.as_ref(), &self.links, payload)
+                    .await
             }
         }
     }
