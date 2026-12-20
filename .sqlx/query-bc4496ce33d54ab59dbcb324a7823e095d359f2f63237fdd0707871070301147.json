@@ -1,0 +1,112 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.number, l.description,\n                  lt.amount as \"tantiemes?: Tantiemes\",\n                  m.id as \"owner_id?: MembershipId\",\n                  m.status as \"owner_status?: MembershipStatus\",\n                  u.first_name as \"first_name?\", u.last_name as \"last_name?\"\n           from lots l\n           left join tantieme_keys k on k.community_id = l.community_id and k.code = 'general'\n           left join lot_tantiemes lt on lt.lot_id = l.id and lt.key_id = k.id\n           left join lot_ownerships o on o.lot_id = l.id and o.valid_during @> now()\n           left join memberships m on m.id = o.owner_membership_id\n           left join users u on u.id = m.user_id\n           where l.community_id = $1\n           order by substring(l.number from '^[0-9]+')::bigint nulls last, l.number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lots",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lots",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tantiemes?: Tantiemes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lot_tantiemes",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_id?: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_status?: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "first_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "bc4496ce33d54ab59dbcb324a7823e095d359f2f63237fdd0707871070301147"
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lots et tantièmes — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/">{{ community_name }}</a></p>
+    <h1>Lots et tantièmes</h1>
+    {% if lots.is_empty() %}
+    <p>Aucun lot n'est encore enregistré.</p>
+    {% else %}
+    <p><strong>Total : {{ total.get() }} tantièmes généraux.</strong> Vérifiez qu'il correspond au règlement de copropriété.</p>
+    <table>
+      <thead>
+        <tr><th>Lot</th><th>Description</th><th>Tantièmes</th><th>Propriétaire</th></tr>
+      </thead>
+      <tbody>
+        {% for lot in lots %}
+        <tr>
+          <td>{{ lot.number }}</td>
+          <td>{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
+          <td>{% if let Some(tantiemes) = lot.tantiemes %}{{ tantiemes.get() }}{% else %}—{% endif %}</td>
+          <td>{% if let Some(owner) = lot.owner %}{{ owner.name }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if !owners.is_empty() %}
+    <h2>Propriétaires</h2>
+    <table>
+      <thead>
+        <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Statut</th></tr>
+      </thead>
+      <tbody>
+        {% for owner in owners %}
+        <tr>
+          <td>{{ owner.name }}</td>
+          <td>{{ owner.lots.join(", ") }}</td>
+          <td>{{ owner.weight.get() }}</td>
+          <td>{{ owner.status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

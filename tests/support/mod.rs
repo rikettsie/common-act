@@ -5,6 +5,8 @@
     reason = "each test file uses a different subset of the helpers"
 )]
 
+pub mod web;
+
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
