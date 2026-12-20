@@ -1,0 +1,61 @@
+//! `/privacy`: the community's privacy notice (`gdpr.md` §4), readable
+//! without signing in, as invitations link to it.
+
+use askama::Template;
+use axum::extract::State;
+use axum::response::Html;
+
+use crate::app::AppState;
+use crate::domain::ids::CommunityId;
+use crate::error::AppError;
+use crate::routing::CurrentCommunity;
+
+/// Who answers for the community's personal data.
+pub(crate) struct DataController {
+    pub(crate) name: String,
+    pub(crate) email: String,
+}
+
+#[derive(Template)]
+#[template(path = "privacy.html")]
+struct PrivacyPage {
+    community_name: String,
+    controller: Option<DataController>,
+}
+
+/// The data controller of `community`, if the platform admin has named one.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn data_controller<'c>(
+    executor: impl sqlx::PgExecutor<'c>,
+    community: CommunityId,
+) -> Result<Option<DataController>, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"select data_controller_name, data_controller_email::text as data_controller_email
+           from communities where id = $1"#,
+        community as CommunityId
+    )
+    .fetch_one(executor)
+    .await?;
+    Ok(row
+        .data_controller_name
+        .zip(row.data_controller_email)
+        .map(|(name, email)| DataController { name, email }))
+}
+
+/// `GET /privacy`.
+pub(crate) async fn privacy_page(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+) -> Result<Html<String>, AppError> {
+    let controller = data_controller(&state.db, community.id)
+        .await
+        .map_err(AppError::internal)?;
+    let page = PrivacyPage {
+        community_name: community.name,
+        controller,
+    };
+    Ok(Html(page.render().map_err(AppError::internal)?))
+}

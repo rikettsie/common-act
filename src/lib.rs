@@ -14,6 +14,7 @@ pub mod jobs;
 pub mod links;
 pub mod lots;
 pub mod mail;
+pub(crate) mod privacy;
 pub mod routing;
 pub mod security;
 pub mod shutdown;

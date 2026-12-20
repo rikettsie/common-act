@@ -1,0 +1,46 @@
+//! The privacy notice is public and names the data controller.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is a test failure"
+)]
+
+mod support;
+
+use axum::http::StatusCode;
+use sqlx::PgPool;
+use support::web::{app, get};
+
+#[sqlx::test]
+async fn notice_is_readable_without_signing_in_and_names_the_controller(db: PgPool) {
+    let community = support::community(&db, "demo").await;
+    sqlx::query(
+        "update communities set data_controller_name = 'Paul Président',
+             data_controller_email = 'president@example.test' where id = $1",
+    )
+    .bind(community.id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let reply = get(&app(&db), "demo", "/privacy", None).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert!(reply.body.contains("Paul Président"));
+    assert!(reply.body.contains("mailto:president@example.test"));
+    assert!(reply.body.contains("intérêt légitime"));
+    assert!(reply.body.contains("CNIL"));
+}
+
+#[sqlx::test]
+async fn notice_says_when_no_controller_is_named_yet(db: PgPool) {
+    support::community(&db, "demo").await;
+    let reply = get(&app(&db), "demo", "/privacy", None).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert!(reply.body.contains("n'a pas encore été désigné"));
+}
+
+#[sqlx::test]
+async fn unknown_community_has_no_notice(db: PgPool) {
+    let reply = get(&app(&db), "nowhere", "/privacy", None).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+}

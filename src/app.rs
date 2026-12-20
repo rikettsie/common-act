@@ -53,6 +53,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(home))
         .route("/health", get(health))
+        .route("/privacy", get(crate::privacy::privacy_page))
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
         .fallback(not_found)
