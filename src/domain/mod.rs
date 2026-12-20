@@ -4,4 +4,5 @@
 pub mod enums;
 pub mod ids;
 pub mod poll_outcome;
+pub mod subdomain;
 pub mod tantiemes;
