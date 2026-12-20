@@ -1,0 +1,7 @@
+# Local reverse proxy: every <community>.localhost reaches the app, which
+# resolves the community from the host (ticket 0008). Certificates come from
+# Caddy's local authority.
+*.localhost, localhost {
+	tls internal
+	reverse_proxy app:8080
+}

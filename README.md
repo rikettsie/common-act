@@ -59,6 +59,39 @@ Alpha, preparing a pilot in a building of about thirty households. Not usable ye
 - **Server-rendered HTML** with a little htmx; no frontend build step.
 - **Hosting**: one VPS at OVH in France, with Docker Compose and Caddy.
 
+## Development
+
+### Prerequisites
+
+- Rust (stable, see `rust-version` in `Cargo.toml`)
+- Docker with Docker Compose
+- [`just`](https://github.com/casey/just) (`cargo install just`)
+- [`sqlx-cli`](https://github.com/launchbadge/sqlx/tree/main/sqlx-cli), only to refresh query data (`cargo install sqlx-cli --no-default-features --features postgres,rustls`)
+
+### First run
+
+```sh
+cp .env.example .env    # fictional development values
+just up                 # build and start app, PostgreSQL, Mailpit and Caddy
+just seed               # load the fictional « Résidence Démo »
+```
+
+Then open <https://demo.localhost:8443/health> (the certificate comes from Caddy's local authority). Emails sent by the app are caught by Mailpit at <http://localhost:8025>; none leave your machine.
+
+### Working on the code
+
+Building in Docker is slow, so for day-to-day work run only the services in Docker and the app on the host:
+
+```sh
+just services   # PostgreSQL and Mailpit
+just migrate    # apply migrations
+just run        # cargo run
+just test       # cargo test, against a fresh database per test
+just check      # format, lints, tests and docs, as CI does
+```
+
+After changing a SQL query, run `just prepare` and commit the updated `.sqlx/` directory: builds use it to check queries without a database.
+
 ## License
 
 To be decided.

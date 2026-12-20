@@ -1,0 +1,50 @@
+# Development commands. Run `just` to list them.
+
+set dotenv-load
+
+# List available recipes.
+default:
+    @just --list
+
+# Build and start the whole stack (app, db, mailpit, caddy): https://demo.localhost:8443
+up:
+    docker compose up -d --build --wait
+
+# Stop the stack (data volumes are kept).
+down:
+    docker compose down
+
+# Start only the database and Mailpit, to run the app on the host with `just run`.
+services:
+    docker compose up -d --wait db mailpit
+
+# Run the app on the host (needs `just services`).
+run:
+    cargo run
+
+# Apply pending migrations to the database in DATABASE_URL.
+migrate:
+    cargo run -- migrate
+
+# Load the fictional « Résidence Démo » data (idempotent).
+seed:
+    docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q < dev/seed.sql
+
+# Open a psql shell on the development database.
+psql:
+    docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+
+# Run the test suite (starts the database if needed).
+test *args: services
+    cargo test {{args}}
+
+# Everything CI checks: format, lints, tests, docs.
+check: services
+    cargo fmt --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test
+    cargo doc --no-deps
+
+# Refresh the offline query data in .sqlx after changing a query.
+prepare: services
+    cargo sqlx prepare -- --all-targets
