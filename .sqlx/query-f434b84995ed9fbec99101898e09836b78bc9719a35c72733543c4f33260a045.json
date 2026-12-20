@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select exists (\n                   select 1 from cs_mandates\n                   where community_id = $1 and membership_id = $2 and ended_on is null\n               ) as \"exists!\"",
+  "query": "select exists (\n               select 1 from cs_mandates\n               where community_id = $1 and membership_id = $2 and ended_on is null\n           ) as \"exists!\"",
   "describe": {
     "columns": [
       {
@@ -20,5 +20,5 @@
       null
     ]
   },
-  "hash": "d44a9140efc33a894a791c94ba86234578991b5550ac23bd5fbd5b12dfa9b960"
+  "hash": "f434b84995ed9fbec99101898e09836b78bc9719a35c72733543c4f33260a045"
 }

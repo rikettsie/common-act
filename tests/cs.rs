@@ -1,0 +1,251 @@
+//! The conseil syndical page and recording a general assembly.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is a test failure"
+)]
+
+mod support;
+
+use axum::Router;
+use axum::http::StatusCode;
+use sqlx::PgPool;
+use support::web::{Reply, app, get, post_form, sign_in};
+use uuid::Uuid;
+
+struct Building {
+    community: support::Community,
+    app: Router,
+    /// Current CS member (AG of 2025-06-01), signed in.
+    president: Uuid,
+    cookie: String,
+    alice: Uuid,
+    bob: Uuid,
+    /// Bob's co-member.
+    bea: Uuid,
+}
+
+async fn named(db: &PgPool, email: &str, first: &str, last: &str) {
+    sqlx::query("update users set first_name = $2, last_name = $3 where email = $1")
+        .bind(email)
+        .bind(first)
+        .bind(last)
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+async fn building(db: &PgPool) -> Building {
+    let community = support::community(db, "demo").await;
+    let president = support::owner(db, community.id, "paul@example.test").await;
+    named(db, "paul@example.test", "Paul", "Président").await;
+    sqlx::query(
+        "insert into cs_mandates (community_id, membership_id, ag_date, created_by)
+         values ($1, $2, '2025-06-01', $3)",
+    )
+    .bind(community.id)
+    .bind(president)
+    .bind(community.admin_user)
+    .execute(db)
+    .await
+    .unwrap();
+    let alice = support::owner(db, community.id, "alice@example.test").await;
+    named(db, "alice@example.test", "Alice", "Martin").await;
+    let bob = support::owner(db, community.id, "bob@example.test").await;
+    named(db, "bob@example.test", "Bob", "Durand").await;
+    let bea = support::co_member(db, community.id, bob, "bea@example.test").await;
+    named(db, "bea@example.test", "Béa", "Durand").await;
+    let cookie = sign_in(db, president).await;
+    Building {
+        community,
+        app: app(db),
+        president,
+        cookie,
+        alice,
+        bob,
+        bea,
+    }
+}
+
+impl Building {
+    async fn assembly(&self, date: &str, members: &[Uuid], written_mandate: bool) -> Reply {
+        let ids: Vec<String> = members.iter().map(Uuid::to_string).collect();
+        let mut form = vec![("ag_date", date)];
+        form.extend(ids.iter().map(|id| ("member", id.as_str())));
+        if written_mandate {
+            form.push(("written_mandate", "yes"));
+        }
+        post_form(&self.app, "demo", "/cs/assembly", &self.cookie, &form).await
+    }
+}
+
+async fn current_cs(db: &PgPool) -> Vec<(Uuid, String)> {
+    sqlx::query_as(
+        "select membership_id, ag_date::text from cs_mandates where ended_on is null
+         order by membership_id",
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+fn sorted(mut ids: Vec<Uuid>) -> Vec<Uuid> {
+    ids.sort();
+    ids
+}
+
+#[sqlx::test]
+async fn every_member_sees_the_composition_but_only_the_cs_sees_the_form(db: PgPool) {
+    let building = building(&db).await;
+    let alice_cookie = sign_in(&db, building.alice).await;
+    let page = get(&building.app, "demo", "/cs", Some(&alice_cookie)).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(
+        page.body
+            .contains("Paul Président, désigné par l'AG du 01/06/2025"),
+        "{}",
+        page.body
+    );
+    assert!(!page.body.contains("/cs/assembly"));
+
+    let syndic = support::syndic(&db, building.community.id, "syndic@example.test").await;
+    let syndic_cookie = sign_in(&db, syndic).await;
+    assert_eq!(
+        get(&building.app, "demo", "/cs", Some(&syndic_cookie))
+            .await
+            .status,
+        StatusCode::OK
+    );
+
+    let cs_page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
+    assert!(cs_page.body.contains("action=\"/cs/assembly\""));
+    assert!(
+        cs_page
+            .body
+            .contains(&format!("value=\"{}\" checked", building.president)),
+        "current members are ticked"
+    );
+}
+
+#[sqlx::test]
+async fn an_assembly_replaces_the_mandates_and_keeps_the_history(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building
+        .assembly("2026-06-12", &[building.president, building.alice], false)
+        .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+
+    assert_eq!(
+        current_cs(&db).await,
+        sorted(vec![building.president, building.alice])
+            .into_iter()
+            .map(|id| (id, "2026-06-12".to_owned()))
+            .collect::<Vec<_>>()
+    );
+    let ended: String =
+        sqlx::query_scalar("select ended_on::text from cs_mandates where ag_date = '2025-06-01'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(ended, "2026-06-12");
+    let kinds: Vec<String> = sqlx::query_scalar("select kind from community_events order by id")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        kinds,
+        [
+            "cs_mandate_ended",
+            "cs_mandate_started",
+            "cs_mandate_started"
+        ]
+    );
+
+    let page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
+    assert!(page.body.contains("Mandats passés"));
+    assert!(page.body.contains("AG du 01/06/2025, fin le 12/06/2026"));
+}
+
+#[sqlx::test]
+async fn the_cs_cannot_be_left_empty(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building.assembly("2026-06-12", &[], false).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("ne peut pas être vide"));
+    assert_eq!(current_cs(&db).await.len(), 1);
+}
+
+#[sqlx::test]
+async fn dates_in_the_future_or_before_the_current_ag_are_refused(db: PgPool) {
+    let building = building(&db).await;
+    let future = building
+        .assembly("2999-01-01", &[building.alice], false)
+        .await;
+    assert_eq!(future.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(future.body.contains("dans le futur"));
+    let earlier = building
+        .assembly("2025-01-01", &[building.alice], false)
+        .await;
+    assert_eq!(earlier.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(earlier.body.contains("AG du 01/06/2025"));
+    assert_eq!(current_cs(&db).await[0].0, building.president);
+}
+
+#[sqlx::test]
+async fn a_co_member_needs_the_written_mandate_box(db: PgPool) {
+    let building = building(&db).await;
+    let without = building
+        .assembly("2026-06-12", &[building.bea], false)
+        .await;
+    assert_eq!(without.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(without.body.contains("mandat écrit exprès"));
+    let with = building.assembly("2026-06-12", &[building.bea], true).await;
+    assert_eq!(with.status, StatusCode::SEE_OTHER);
+    assert_eq!(current_cs(&db).await[0].0, building.bea);
+}
+
+#[sqlx::test]
+async fn an_owner_and_their_co_member_cannot_sit_together(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building
+        .assembly("2026-06-12", &[building.bob, building.bea], true)
+        .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        reply
+            .body
+            .contains("Bob Durand et Béa Durand sont du même foyer")
+    );
+}
+
+#[sqlx::test]
+async fn only_active_owners_and_co_members_can_be_designated(db: PgPool) {
+    let building = building(&db).await;
+    let listed = support::listed_owner(&db, building.community.id, "listed@example.test").await;
+    let reply = building.assembly("2026-06-12", &[listed], false).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        reply
+            .body
+            .contains("pas un propriétaire ou co-membre inscrit")
+    );
+}
+
+#[sqlx::test]
+async fn a_member_outside_the_cs_cannot_record_an_assembly(db: PgPool) {
+    let building = building(&db).await;
+    let cookie = sign_in(&db, building.alice).await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        "/cs/assembly",
+        &cookie,
+        &[
+            ("ag_date", "2026-06-12"),
+            ("member", &building.alice.to_string()),
+        ],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+}

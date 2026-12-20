@@ -5,6 +5,7 @@ pub mod admin;
 pub mod app;
 pub mod auth;
 pub mod config;
+pub(crate) mod cs;
 pub mod database;
 pub mod domain;
 pub mod error;

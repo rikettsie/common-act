@@ -35,21 +35,35 @@ impl FromRequestParts<AppState> for CsMember {
             .await
             .map_err(AuthRejection::Error)?
             .ok_or(AuthRejection::LoginRequired)?;
-        let has_mandate = sqlx::query_scalar!(
-            r#"select exists (
-                   select 1 from cs_mandates
-                   where community_id = $1 and membership_id = $2 and ended_on is null
-               ) as "exists!""#,
-            community.id as CommunityId,
-            user.membership_id as MembershipId
-        )
-        .fetch_one(&state.db)
-        .await
-        .map_err(|error| AuthRejection::Error(AppError::internal(error)))?;
+        let has_mandate = has_cs_mandate(&state.db, community.id, user.membership_id)
+            .await
+            .map_err(|error| AuthRejection::Error(AppError::internal(error)))?;
         if has_mandate {
             Ok(Self { user, community })
         } else {
             Err(AuthRejection::Error(AppError::Forbidden))
         }
     }
+}
+
+/// Whether `membership` holds a current CS mandate in `community`.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn has_cs_mandate<'c>(
+    executor: impl sqlx::PgExecutor<'c>,
+    community: CommunityId,
+    membership: MembershipId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"select exists (
+               select 1 from cs_mandates
+               where community_id = $1 and membership_id = $2 and ended_on is null
+           ) as "exists!""#,
+        community as CommunityId,
+        membership as MembershipId
+    )
+    .fetch_one(executor)
+    .await
 }
