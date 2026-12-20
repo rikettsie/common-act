@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tokens set revoked_at = now()\n         where purpose = 'invitation' and membership_id = $1\n           and used_at is null and revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3a44a16ccf283f7603853d26fe4b9245cd94d860920c06bb226f4494c4438620"
+}

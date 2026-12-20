@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships set status = 'declined', do_not_contact = true where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4108072e1617e7f18abbd46e4dab377f61ba7639f54c41caecaf8c488f787b52"
+}

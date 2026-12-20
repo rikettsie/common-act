@@ -2,7 +2,7 @@
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN};
+use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE};
 use axum::http::{Request, StatusCode};
 use common_act::app::{AppState, router};
 use common_act::config::BaseDomain;
@@ -16,6 +16,7 @@ use uuid::Uuid;
 pub struct Reply {
     pub status: StatusCode,
     pub location: Option<String>,
+    pub set_cookie: Option<String>,
     pub body: String,
 }
 
@@ -77,10 +78,14 @@ pub async fn send(
         .await
         .expect("infallible router");
     let status = response.status();
-    let location = response
-        .headers()
-        .get(LOCATION)
-        .map(|value| value.to_str().expect("ascii location").to_owned());
+    let header = |name| {
+        response
+            .headers()
+            .get(name)
+            .map(|value: &axum::http::HeaderValue| value.to_str().expect("ascii header").to_owned())
+    };
+    let location = header(LOCATION);
+    let set_cookie = header(SET_COOKIE);
     let bytes = response
         .into_body()
         .collect()
@@ -90,6 +95,7 @@ pub async fn send(
     Reply {
         status,
         location,
+        set_cookie,
         body: String::from_utf8(bytes.to_vec()).expect("utf-8 body"),
     }
 }
@@ -160,4 +166,36 @@ pub async fn post_file(
         Some((&format!("multipart/form-data; boundary={boundary}"), body)),
     )
     .await
+}
+
+/// Runs every queued job with a fake mailer and returns the emails sent.
+pub async fn send_queued_emails(db: &PgPool) -> Vec<common_act::mail::OutgoingEmail> {
+    use common_act::config::Config;
+    use common_act::jobs::runner::AppJobRunner;
+    use common_act::jobs::worker::{WorkerSettings, process_next};
+    use common_act::links::Links;
+    use common_act::mail::fake::FakeMailer;
+    use std::sync::Arc;
+
+    let config = Config::from_lookup(|name| match name {
+        "DATABASE_URL" => Some("postgres://unused/none".to_owned()),
+        _ => None,
+    })
+    .expect("test configuration");
+    let mailer = Arc::new(FakeMailer::default());
+    let runner = Arc::new(AppJobRunner::new(
+        db.clone(),
+        Arc::clone(&mailer),
+        Links::from_config(&config),
+    ));
+    while process_next(db, &runner, "test", &WorkerSettings::default())
+        .await
+        .expect("job processing")
+    {}
+    mailer.sent()
+}
+
+/// `POST` with an empty form.
+pub async fn post_empty(app: &Router, subdomain: &str, path: &str, cookie: &str) -> Reply {
+    post_form(app, subdomain, path, cookie, &[]).await
 }

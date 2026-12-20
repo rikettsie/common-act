@@ -32,6 +32,14 @@ pub(crate) enum CommunityEvent {
     TantiemesChanged,
     /// A lot changed hands, or got its first owner.
     OwnershipChanged,
+    /// An owner was invited.
+    MemberInvited,
+    /// An owner accepted their invitation.
+    MemberJoined,
+    /// An owner declined their invitation.
+    MemberDeclined,
+    /// An owner left without a lot was removed.
+    MemberRemoved,
 }
 
 impl CommunityEvent {
@@ -40,6 +48,10 @@ impl CommunityEvent {
             Self::LotAdded => "lot_added",
             Self::TantiemesChanged => "tantiemes_changed",
             Self::OwnershipChanged => "ownership_changed",
+            Self::MemberInvited => "member_invited",
+            Self::MemberJoined => "member_joined",
+            Self::MemberDeclined => "member_declined",
+            Self::MemberRemoved => "member_removed",
         }
     }
 }

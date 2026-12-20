@@ -15,6 +15,9 @@ pub enum FooterKind {
     NoPersonalLinks,
     /// To the property manager.
     Syndic,
+    /// The invitation, whose body already presents the tool and links to
+    /// the privacy notice: only « ne transférez pas ».
+    Invitation,
 }
 
 /// The footer's content.
@@ -192,6 +195,92 @@ pub fn tantiemes_changed_email(
     })
 }
 
+/// What email 01 says to one owner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invitation<'a> {
+    /// The owner's first name.
+    pub first_name: &'a str,
+    /// The owner's last name.
+    pub last_name: &'a str,
+    /// Who answers for the community's personal data.
+    pub data_controller: &'a str,
+    /// The owner's general tantièmes today.
+    pub tantiemes: i64,
+    /// The numbers of the lots they own today.
+    pub lots: &'a [String],
+    /// The confirmation page to join.
+    pub join_url: &'a str,
+    /// The confirmation page to decline.
+    pub decline_url: &'a str,
+    /// Whether this is the single reminder.
+    pub reminder: bool,
+}
+
+impl Invitation<'_> {
+    /// « lot 12 » or « lots 12, C1 ».
+    pub fn lots_label(&self) -> String {
+        match self.lots {
+            [single] => format!("lot {single}"),
+            lots => format!("lots {}", lots.join(", ")),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/invitation.html")]
+struct InvitationHtml<'a> {
+    invitation: &'a Invitation<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/invitation.txt")]
+struct InvitationText<'a> {
+    invitation: &'a Invitation<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 01 (`trmails/01-invitation.md`): an owner's invitation, or its
+/// single reminder.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn invitation_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    invitation: &Invitation<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::Invitation,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    let subject =
+        format!("Invitation : l'outil de concertation des copropriétaires de {community_name}");
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: if invitation.reminder {
+            format!("Rappel : {subject}")
+        } else {
+            subject
+        },
+        text: InvitationText {
+            invitation,
+            footer: &footer,
+        }
+        .render()?,
+        html: InvitationHtml {
+            invitation,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,5 +415,52 @@ mod tests {
             assert!(body.contains("425 tantièmes"));
             assert!(body.contains("scrutins déjà ouverts ne changent pas"));
         }
+    }
+
+    fn invitation(reminder: bool, lots: &[String]) -> OutgoingEmail {
+        invitation_email(
+            "alice@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &Invitation {
+                first_name: "Alice",
+                last_name: "Martin",
+                data_controller: "Paul Président",
+                tantiemes: 435,
+                lots,
+                join_url: "https://demo.commonact.fr/invitation/abc",
+                decline_url: "https://demo.commonact.fr/invitation/abc/decline",
+                reminder,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn invitation_presents_the_tool_the_controller_and_the_owner_s_lots() {
+        let email = invitation(false, &["12".to_owned(), "C1".to_owned()]);
+        assert_eq!(
+            email.subject,
+            "Invitation : l'outil de concertation des copropriétaires de Résidence Démo"
+        );
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("Bonjour Alice Martin"));
+            assert!(body.contains("Responsable : Paul Président"));
+            assert!(body.contains("435 tantièmes généraux, lots 12, C1"));
+            assert!(body.contains("https://demo.commonact.fr/invitation/abc/decline"));
+            assert!(body.contains("https://demo.commonact.fr/privacy"));
+            assert!(body.contains(DO_NOT_FORWARD));
+            assert!(
+                !body.contains("Outil géré bénévolement"),
+                "no doubled footer"
+            );
+        }
+    }
+
+    #[test]
+    fn reminder_says_so_in_its_subject() {
+        let email = invitation(true, &["12".to_owned()]);
+        assert!(email.subject.starts_with("Rappel : Invitation"));
+        assert!(email.text.contains("435 tantièmes généraux, lot 12)"));
     }
 }

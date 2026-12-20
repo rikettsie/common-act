@@ -1,0 +1,13 @@
+{% extends "email/layout.html" %}
+{% block title %}Invitation : l'outil de concertation des copropriétaires de {{ footer.community_name }}{% endblock %}
+{% block content %}
+    <p>Bonjour {{ invitation.first_name }} {{ invitation.last_name }},</p>
+    <p>Le conseil syndical de {{ footer.community_name }} vous invite à rejoindre <strong>common act</strong>, un outil en ligne pour discuter des sujets de l'immeuble, voter et suivre les décisions jusqu'à leur réalisation par le Syndic.</p>
+    <p><strong>Qui le gère ?</strong> Il est géré bénévolement par le conseil syndical, pour tous les copropriétaires. Responsable : {{ invitation.data_controller }}.</p>
+    <p><strong>Pourquoi recevez-vous cet e-mail ?</strong> Votre adresse figure dans les fichiers de la copropriété tenus par le Syndic.</p>
+    <p><strong>Vos votes comptent selon vos tantièmes</strong> ({{ invitation.tantiemes }} tantièmes généraux, {{ invitation.lots_label() }}). Si ces informations sont inexactes, répondez-nous depuis l'application après votre inscription.</p>
+    <p><a href="{{ invitation.join_url }}" style="display:inline-block; padding:12px 20px; background:#1f6feb; color:#ffffff; text-decoration:none; border-radius:6px;">Rejoindre common act</a></p>
+    <p>Ce lien est valable 14 jours. Si vous ne souhaitez pas participer : <a href="{{ invitation.decline_url }}">refuser et ne plus être contacté</a>.</p>
+    <p>Note d'information sur vos données : <a href="{{ footer.privacy_url }}">{{ footer.privacy_url }}</a></p>
+    <p>Le conseil syndical de {{ footer.community_name }}</p>
+{% endblock %}

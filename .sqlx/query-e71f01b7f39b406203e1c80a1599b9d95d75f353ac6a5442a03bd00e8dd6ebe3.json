@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select data_controller_name, data_controller_email::text as data_controller_email\n           from communities where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data_controller_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "data_controller_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "data_controller_email",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "e71f01b7f39b406203e1c80a1599b9d95d75f353ac6a5442a03bd00e8dd6ebe3"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, expires_at)\n         values ($1, 'invitation', $2, $3, $4, now() + make_interval(days => $5))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "593451ec80d1b71b9dc05b5a0487497e11b477a045e47190d4797b58bb8d8c63"
+}

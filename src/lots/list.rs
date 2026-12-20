@@ -3,7 +3,8 @@
 
 use askama::Template;
 use axum::extract::State;
-use axum::response::Html;
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Response};
 use sqlx::PgExecutor;
 
 use crate::app::AppState;
@@ -12,6 +13,7 @@ use crate::domain::enums::MembershipStatus;
 use crate::domain::ids::{CommunityId, LotId, MembershipId};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::error::AppError;
+use crate::privacy::data_controller;
 
 /// A lot as the CS sees it.
 #[derive(Debug, Clone)]
@@ -29,14 +31,65 @@ pub(crate) struct OwnerView {
     pub(crate) membership_id: MembershipId,
     pub(crate) name: String,
     pub(crate) status: MembershipStatus,
+    /// When they were invited, as a date in Paris.
+    pub(crate) invited_on: Option<String>,
+    /// When they were reminded, as a date in Paris.
+    pub(crate) reminded_on: Option<String>,
+    /// Invited more than 90 days ago without answering: never contacted again.
+    pub(crate) unanswered: bool,
 }
 
 /// One owner's line in the summary.
 struct OwnerSummary {
+    membership_id: MembershipId,
     name: String,
-    status: &'static str,
+    status: String,
+    can_invite: bool,
     lots: Vec<String>,
     weight: TantiemesTotal,
+}
+
+/// An owner who no longer owns any lot, typically after a sale.
+pub(crate) struct FormerOwner {
+    pub(crate) membership_id: MembershipId,
+    pub(crate) name: String,
+    /// A current CS mandate must end (0016) before they can be removed.
+    pub(crate) has_cs_mandate: bool,
+}
+
+/// Owners of `community` still listed, invited or active who own no lot
+/// today: the CS can remove them.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn former_owners<'c>(
+    executor: impl PgExecutor<'c>,
+    community: CommunityId,
+) -> Result<Vec<FormerOwner>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"select m.id as "id: MembershipId", u.first_name, u.last_name,
+                  exists (select 1 from cs_mandates c
+                          where c.membership_id = m.id and c.ended_on is null) as "has_cs_mandate!"
+           from memberships m
+           join users u on u.id = m.user_id
+           where m.community_id = $1 and m.role = 'owner'
+             and m.status in ('listed', 'invited', 'active')
+             and not exists (select 1 from lot_ownerships o
+                             where o.owner_membership_id = m.id and upper(o.valid_during) is null)
+           order by u.last_name, u.first_name"#,
+        community as CommunityId
+    )
+    .fetch_all(executor)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| FormerOwner {
+            membership_id: row.id,
+            name: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
+            has_cs_mandate: row.has_cs_mandate,
+        })
+        .collect())
 }
 
 /// The lots of `community` with their current owners, in a natural order
@@ -54,7 +107,11 @@ pub(crate) async fn current_lots<'c>(
                   lt.amount as "tantiemes?: Tantiemes",
                   m.id as "owner_id?: MembershipId",
                   m.status as "owner_status?: MembershipStatus",
-                  u.first_name as "first_name?", u.last_name as "last_name?"
+                  u.first_name as "first_name?", u.last_name as "last_name?",
+                  to_char(m.invited_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as invited_on,
+                  to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
+                      as reminded_on,
+                  coalesce(m.invited_at < now() - interval '90 days', false) as "unanswered!"
            from lots l
            left join tantieme_keys k on k.community_id = l.community_id and k.code = 'general'
            left join lot_tantiemes lt on lt.lot_id = l.id and lt.key_id = k.id
@@ -81,6 +138,9 @@ pub(crate) async fn current_lots<'c>(
                     membership_id,
                     name: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
                     status,
+                    invited_on: row.invited_on,
+                    reminded_on: row.reminded_on,
+                    unanswered: row.unanswered,
                 }),
         })
         .collect())
@@ -94,13 +154,25 @@ pub(crate) fn display_name(first_name: Option<&str>, last_name: Option<&str>) ->
     }
 }
 
-fn status_label(status: MembershipStatus) -> &'static str {
-    match status {
-        MembershipStatus::Listed => "pas encore invité",
-        MembershipStatus::Invited => "invité",
-        MembershipStatus::Active => "inscrit",
-        MembershipStatus::Declined => "a refusé",
-        MembershipStatus::Removed => "retiré",
+fn status_label(owner: &OwnerView) -> String {
+    match owner.status {
+        MembershipStatus::Listed => "pas encore invité".to_owned(),
+        MembershipStatus::Invited => {
+            let mut label = match &owner.invited_on {
+                Some(date) => format!("invité le {date}"),
+                None => "invité".to_owned(),
+            };
+            if let Some(date) = &owner.reminded_on {
+                label.push_str(&format!(", relancé le {date}"));
+            }
+            if owner.unanswered {
+                label.push_str(" : sans réponse");
+            }
+            label
+        }
+        MembershipStatus::Active => "inscrit".to_owned(),
+        MembershipStatus::Declined => "a refusé l'invitation".to_owned(),
+        MembershipStatus::Removed => "retiré".to_owned(),
     }
 }
 
@@ -122,8 +194,10 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
                 summaries.push((
                     owner.membership_id,
                     OwnerSummary {
+                        membership_id: owner.membership_id,
                         name: owner.name.clone(),
-                        status: status_label(owner.status),
+                        status: status_label(owner),
+                        can_invite: owner.status == MembershipStatus::Listed,
                         lots: Vec::new(),
                         weight: TantiemesTotal::ZERO,
                     },
@@ -150,21 +224,56 @@ struct LotsPage {
     lots: Vec<LotView>,
     owners: Vec<OwnerSummary>,
     total: TantiemesTotal,
+    /// Owners left without a lot, whom the CS may remove.
+    former_owners: Vec<FormerOwner>,
+    /// Invitations need a data controller (gdpr.md).
+    controller_named: bool,
+    /// The outcome of the last action, when it could not be done.
+    notice: Option<String>,
+}
+
+impl LotsPage {
+    fn has_owners_to_invite(&self) -> bool {
+        self.owners.iter().any(|owner| owner.can_invite)
+    }
 }
 
 /// `GET /lots`.
 pub(crate) async fn lots_page(
     State(state): State<AppState>,
     cs: CsMember,
-) -> Result<Html<String>, AppError> {
+) -> Result<Response, AppError> {
+    render_lots_page(&state, cs, None).await
+}
+
+/// The lots page, with `notice` explaining why an action was refused.
+pub(crate) async fn render_lots_page(
+    state: &AppState,
+    cs: CsMember,
+    notice: Option<String>,
+) -> Result<Response, AppError> {
     let lots = current_lots(&state.db, cs.community.id)
         .await
         .map_err(AppError::internal)?;
+    let controller_named = data_controller(&state.db, cs.community.id)
+        .await
+        .map_err(AppError::internal)?
+        .is_some();
+    let status = if notice.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
     let page = LotsPage {
         community_name: cs.community.name,
         owners: owner_summaries(&lots)?,
         total: total_tantiemes(&lots)?,
         lots,
+        former_owners: former_owners(&state.db, cs.community.id)
+            .await
+            .map_err(AppError::internal)?,
+        controller_named,
+        notice,
     };
-    Ok(Html(page.render().map_err(AppError::internal)?))
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

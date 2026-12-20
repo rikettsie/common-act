@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships set invitation_reminded_at = now()\n           where status = 'invited' and invitation_reminded_at is null\n             and invited_at <= now() - make_interval(days => $1)\n             and invited_at > now() - make_interval(days => $2)\n           returning id as \"id: MembershipId\", community_id as \"community_id: CommunityId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "community_id: CommunityId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "community_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "0f98549f66e141de1cda2b5776051bfb5d69388b2f59f7f674a5d1085fe69005"
+}

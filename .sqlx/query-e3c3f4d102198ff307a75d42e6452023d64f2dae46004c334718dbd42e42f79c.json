@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.user_id as \"user_id: UserId\",\n                  exists (select 1 from lot_ownerships o\n                          where o.owner_membership_id = m.id and upper(o.valid_during) is null)\n                      as \"owns_a_lot!\",\n                  exists (select 1 from cs_mandates c\n                          where c.membership_id = m.id and c.ended_on is null) as \"has_cs_mandate!\"\n           from memberships m\n           where m.id = $1 and m.community_id = $2 and m.role = 'owner'\n             and m.status in ('listed', 'invited', 'active')\n           for update of m",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owns_a_lot!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "has_cs_mandate!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "e3c3f4d102198ff307a75d42e6452023d64f2dae46004c334718dbd42e42f79c"
+}

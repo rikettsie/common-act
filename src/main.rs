@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use common_act::admin::community::{CreationOutcome, FirstCsMember, NewCommunity};
+use common_act::admin::data_controller::DataController;
 use common_act::admin::subdomain::Location;
 use common_act::admin::{self, GrantOutcome, PersonName, RevokeOutcome};
 use common_act::app;
@@ -66,6 +67,22 @@ enum AdminCommand {
     },
     /// Open a community with its first CS member. Shows a preview unless --yes is given.
     CreateCommunity(Box<CreateCommunityArgs>),
+    /// Name the person who answers for a community's personal data (GDPR),
+    /// shown in invitations and on the privacy notice.
+    SetDataController {
+        /// The community's subdomain.
+        #[arg(long)]
+        community: String,
+        /// How they are named, e.g. "Paul Président, président du conseil syndical".
+        #[arg(long)]
+        name: String,
+        /// Where people send their requests about their data.
+        #[arg(long)]
+        email: String,
+        /// Email address of the platform administrator doing it.
+        #[arg(long = "as")]
+        acting_admin: String,
+    },
 }
 
 #[derive(Debug, clap::Args)]
@@ -150,6 +167,25 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
             RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
         },
         AdminCommand::CreateCommunity(args) => create_community(&db, &config, *args).await?,
+        AdminCommand::SetDataController {
+            community,
+            name,
+            email,
+            acting_admin,
+        } => {
+            let controller = DataController {
+                name,
+                email: parse_email(&email)?,
+            };
+            admin::data_controller::set_data_controller(
+                &db,
+                &community,
+                &controller,
+                &parse_email(&acting_admin)?,
+            )
+            .await?;
+            println!("data controller of {community} set to {}", controller.name);
+        }
     }
     Ok(())
 }
