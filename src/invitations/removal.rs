@@ -12,7 +12,7 @@ use crate::auth::session::revoke_member_access;
 use crate::domain::ids::{CommunityId, MembershipId, UserId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
-use crate::household::co_member::remove_co_member;
+use crate::household::co_member::{co_member_has_cs_mandate, remove_co_member};
 use crate::lots::list::render_lots_page;
 
 /// `POST /owners/{membership_id}/remove`.
@@ -44,6 +44,10 @@ pub(crate) async fn remove_owner(
         Some("Ce propriétaire possède encore un lot : enregistrez d'abord la vente.")
     } else if owner.has_cs_mandate {
         Some("Ce propriétaire est membre du conseil syndical : mettez d'abord fin à son mandat.")
+    } else if co_member_has_cs_mandate(&mut tx, membership).await? {
+        Some(
+            "Le co-membre de ce propriétaire est membre du conseil syndical : mettez d'abord fin à son mandat.",
+        )
     } else {
         None
     };

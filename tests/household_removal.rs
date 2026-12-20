@@ -217,3 +217,43 @@ async fn removing_the_owner_removes_their_co_member(db: PgPool) {
     let after = get(&household.app, "demo", "/household", Some(&partner_cookie)).await;
     assert_eq!(after.status, StatusCode::SEE_OTHER);
 }
+
+#[sqlx::test]
+async fn a_co_member_on_the_cs_stays_until_their_mandate_ends(db: PgPool) {
+    let household = household(&db).await;
+    let partner = support::co_member(
+        &db,
+        household.community.id,
+        household.owner,
+        "bob@example.test",
+    )
+    .await;
+    support::cs_mandate(&db, &household.community, partner)
+        .await
+        .unwrap();
+
+    let reply = household.remove().await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("membre du conseil syndical"));
+    assert_eq!(bob(&db).await.1, "active");
+
+    sqlx::query("update lot_ownerships set valid_during = tstzrange(lower(valid_during), now())")
+        .execute(&db)
+        .await
+        .unwrap();
+    let cs_cookie = sign_in(&db, partner).await;
+    let owner_removal = post_empty(
+        &household.app,
+        "demo",
+        &format!("/owners/{}/remove", household.owner),
+        &cs_cookie,
+    )
+    .await;
+    assert_eq!(owner_removal.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        owner_removal
+            .body
+            .contains("Le co-membre de ce propriétaire est membre du conseil syndical")
+    );
+    assert_eq!(bob(&db).await.1, "active");
+}

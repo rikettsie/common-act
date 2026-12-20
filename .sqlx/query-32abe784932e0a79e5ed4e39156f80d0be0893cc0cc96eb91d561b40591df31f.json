@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select ag_date, to_char(ag_date, 'DD/MM/YYYY') as \"ag_label!\",\n                  (select count(*) from cs_mandates\n                   where community_id = $1 and ended_on is null) as \"current_count!\"\n           from cs_mandates\n           where community_id = $1 and membership_id = $2 and ended_on is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ag_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "cs_mandates",
+            "name": "ag_date"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "ag_label!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "current_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "32abe784932e0a79e5ed4e39156f80d0be0893cc0cc96eb91d561b40591df31f"
+}

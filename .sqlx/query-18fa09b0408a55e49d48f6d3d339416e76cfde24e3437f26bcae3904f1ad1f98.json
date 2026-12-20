@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.first_name, u.last_name,\n                  to_char(c.ag_date, 'DD/MM/YYYY') as \"designated_on!\",\n                  to_char(c.ended_on, 'DD/MM/YYYY') as \"ended_on!\"\n           from cs_mandates c\n           join memberships m on m.id = c.membership_id\n           join users u on u.id = m.user_id\n           where c.community_id = $1 and c.ended_on is not null\n           order by c.ended_on desc, u.last_name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "designated_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "ended_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "18fa09b0408a55e49d48f6d3d339416e76cfde24e3437f26bcae3904f1ad1f98"
+}

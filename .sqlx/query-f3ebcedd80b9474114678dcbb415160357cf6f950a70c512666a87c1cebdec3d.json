@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cs_mandates set ended_on = $2\n           where community_id = $1 and ended_on is null\n           returning membership_id as \"membership_id: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "membership_id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_mandates",
+            "name": "membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f3ebcedd80b9474114678dcbb415160357cf6f950a70c512666a87c1cebdec3d"
+}

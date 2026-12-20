@@ -44,6 +44,10 @@ pub(crate) enum CommunityEvent {
     CoMemberAdded,
     /// A co-member was removed, or their invitation cancelled.
     CoMemberRemoved,
+    /// A CS mandate started (designated by a general assembly).
+    CsMandateStarted,
+    /// A CS mandate ended.
+    CsMandateEnded,
 }
 
 impl CommunityEvent {
@@ -58,6 +62,8 @@ impl CommunityEvent {
             Self::MemberRemoved => "member_removed",
             Self::CoMemberAdded => "co_member_added",
             Self::CoMemberRemoved => "co_member_removed",
+            Self::CsMandateStarted => "cs_mandate_started",
+            Self::CsMandateEnded => "cs_mandate_ended",
         }
     }
 }
