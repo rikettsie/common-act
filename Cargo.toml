@@ -29,4 +29,5 @@ expect_used = "deny"
 
 [dev-dependencies]
 http-body-util = "0.1.5"
+strum = { version = "0.28.0", features = ["derive"] }
 tower = { version = "0.5.3", features = ["util"] }
