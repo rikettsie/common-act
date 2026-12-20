@@ -2,3 +2,4 @@
 //! subdomains, statuses and the voting rule.
 
 pub mod ids;
+pub mod tantiemes;
