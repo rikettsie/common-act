@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sessions set revoked_at = now()\n         where id_hash = $1 and community_id = $2 and revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90fb0b4b2cd2d41f287307629e047cc091ac1570f4872b4b2328d5047cb70712"
+}

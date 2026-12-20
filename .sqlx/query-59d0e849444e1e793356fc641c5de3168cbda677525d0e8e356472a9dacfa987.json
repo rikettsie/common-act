@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.user_id as \"user_id: UserId\" from tokens t\n           join memberships m on m.user_id = t.user_id and m.community_id = t.community_id\n           where t.token_hash = $1 and t.purpose = 'login' and t.community_id = $2\n             and t.used_at is null and t.revoked_at is null and t.expires_at > now()\n             and m.status = 'active'\n           for update of t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tokens",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "59d0e849444e1e793356fc641c5de3168cbda677525d0e8e356472a9dacfa987"
+}

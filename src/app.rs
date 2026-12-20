@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
 use crate::auth::rate_limit::IpRateLimiter;
+use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
@@ -70,6 +71,7 @@ struct LandingPage;
 #[template(path = "community_home.html")]
 struct CommunityHomePage {
     name: String,
+    signed_in_as: Option<String>,
 }
 
 /// `/`: the platform's page on the bare domain, a community's home page on
@@ -77,6 +79,7 @@ struct CommunityHomePage {
 async fn home(
     State(state): State<AppState>,
     Extension(target): Extension<HostTarget>,
+    user: Option<CurrentUser>,
 ) -> Result<Response, AppError> {
     let page = match target {
         HostTarget::BareDomain => LandingPage.render(),
@@ -84,6 +87,7 @@ async fn home(
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
             CommunityHomePage {
                 name: community.name,
+                signed_in_as: user.map(|user| user.first_name),
             }
             .render()
         }
