@@ -522,3 +522,46 @@ async fn handoff_cannot_be_acknowledged_before_it_was_handed(db: PgPool) {
         Some("syndic_handoffs_dates_ordered")
     );
 }
+
+async fn insert_membership(
+    db: &PgPool,
+    community: uuid::Uuid,
+    email: &str,
+    status: &str,
+    invited: bool,
+) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
+    let person = user(db, email).await;
+    sqlx::query(
+        "insert into memberships (community_id, user_id, role, status, invited_at)
+         values ($1, $2, 'owner', $3::membership_status, case when $4 then now() end)",
+    )
+    .bind(community)
+    .bind(person)
+    .bind(status)
+    .bind(invited)
+    .execute(db)
+    .await
+}
+
+#[sqlx::test]
+async fn listed_owner_has_no_invitation_date(db: PgPool) {
+    let community = community(&db, "demo").await;
+    insert_membership(&db, community.id, "listed@demo.test", "listed", false)
+        .await
+        .unwrap();
+    let result = insert_membership(&db, community.id, "early@demo.test", "listed", true).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("memberships_listed_not_invited")
+    );
+}
+
+#[sqlx::test]
+async fn invited_owner_has_an_invitation_date(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let result = insert_membership(&db, community.id, "invited@demo.test", "invited", false).await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("memberships_invited_has_date")
+    );
+}
