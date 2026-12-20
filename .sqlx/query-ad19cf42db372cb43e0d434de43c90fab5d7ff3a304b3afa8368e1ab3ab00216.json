@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from jobs\n         where (status = 'done' and finished_at < now() - interval '30 days')\n            or (status = 'dead' and finished_at < now() - interval '90 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ad19cf42db372cb43e0d434de43c90fab5d7ff3a304b3afa8368e1ab3ab00216"
+}

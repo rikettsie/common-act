@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update jobs set status = 'dead', finished_at = now(), locked_at = null,\n             locked_by = null, last_error = 'the worker stopped responding'\n         where status = 'running' and locked_at < now() - interval '10 minutes'\n           and attempts >= max_attempts",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "cc3a7a84503298eb3cf0bf4df0b553bf07f289057b8f05fda44cd8dd34a2a268"
+}
