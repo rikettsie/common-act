@@ -56,6 +56,7 @@ pub fn router(state: AppState) -> Router {
         .route("/privacy", get(crate::privacy::privacy_page))
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
+        .merge(crate::invitations::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))

@@ -10,6 +10,7 @@ pub mod domain;
 pub mod error;
 pub mod healthcheck;
 pub mod history;
+pub mod invitations;
 pub mod jobs;
 pub mod links;
 pub mod lots;

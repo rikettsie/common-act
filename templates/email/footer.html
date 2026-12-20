@@ -6,6 +6,8 @@
 {%- when FooterKind::NoPersonalLinks -%}
       <p>Outil géré bénévolement par le conseil syndical, pour tous les copropriétaires de {{ footer.community_name }}.</p>
       <p>Note d'information sur vos données : <a href="{{ footer.privacy_url }}">{{ footer.privacy_url }}</a></p>
+{%- when FooterKind::Invitation -%}
+      <p>Ne transférez pas cet e-mail : les liens qu'il contient sont personnels.</p>
 {%- when FooterKind::Syndic -%}
       <p>Envoyé via common act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.</p>
 {%- endmatch %}

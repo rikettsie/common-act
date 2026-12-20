@@ -9,6 +9,7 @@
   <main>
     <p><a href="/">{{ community_name }}</a></p>
     <h1>Lots et tantièmes</h1>
+    {% if let Some(notice) = notice %}<p role="alert">{{ notice }}</p>{% endif %}
     {% if lots.is_empty() %}
     <p>Aucun lot n'est encore enregistré. <a href="/lots/import">Importer les lots depuis un fichier CSV</a>, ou <a href="/lots/new">ajouter un lot</a>.</p>
     {% else %}
@@ -35,9 +36,17 @@
     </table>
     {% if !owners.is_empty() %}
     <h2>Propriétaires</h2>
+    {% if !controller_named %}
+    <p>Les invitations seront possibles une fois le responsable du traitement des données désigné par l'administrateur de la plateforme (voir la <a href="/privacy">note d'information</a>).</p>
+    {% else if has_owners_to_invite() %}
+    <form method="post" action="/owners/invite">
+      <button type="submit">Inviter tous les propriétaires pas encore invités</button>
+    </form>
+    <p>Chaque propriétaire reçoit un e-mail d'invitation, puis une seule relance dix jours plus tard s'il n'a pas répondu.</p>
+    {% endif %}
     <table>
       <thead>
-        <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Statut</th></tr>
+        <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Statut</th><th></th></tr>
       </thead>
       <tbody>
         {% for owner in owners %}
@@ -46,6 +55,7 @@
           <td>{{ owner.lots.join(", ") }}</td>
           <td>{{ owner.weight.get() }}</td>
           <td>{{ owner.status }}</td>
+          <td>{% if owner.can_invite && controller_named %}<form method="post" action="/owners/{{ owner.membership_id }}/invite"><button type="submit">Inviter</button></form>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.number, lt.amount as \"amount: Tantiemes\"\n           from lot_ownerships o\n           join lots l on l.id = o.lot_id\n           join lot_tantiemes lt on lt.lot_id = l.id\n           join tantieme_keys k on k.id = lt.key_id and k.code = 'general'\n           where o.owner_membership_id = $1 and o.valid_during @> now()\n           order by substring(l.number from '^[0-9]+')::bigint nulls last, l.number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lots",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "amount: Tantiemes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lot_tantiemes",
+            "name": "amount"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "cb5ee66918575ede58daff8fdc414de9c08cad263bff8ab6950bca4dec3154da"
+}

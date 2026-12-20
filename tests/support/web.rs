@@ -161,3 +161,35 @@ pub async fn post_file(
     )
     .await
 }
+
+/// Runs every queued job with a fake mailer and returns the emails sent.
+pub async fn send_queued_emails(db: &PgPool) -> Vec<common_act::mail::OutgoingEmail> {
+    use common_act::config::Config;
+    use common_act::jobs::runner::AppJobRunner;
+    use common_act::jobs::worker::{WorkerSettings, process_next};
+    use common_act::links::Links;
+    use common_act::mail::fake::FakeMailer;
+    use std::sync::Arc;
+
+    let config = Config::from_lookup(|name| match name {
+        "DATABASE_URL" => Some("postgres://unused/none".to_owned()),
+        _ => None,
+    })
+    .expect("test configuration");
+    let mailer = Arc::new(FakeMailer::default());
+    let runner = Arc::new(AppJobRunner::new(
+        db.clone(),
+        Arc::clone(&mailer),
+        Links::from_config(&config),
+    ));
+    while process_next(db, &runner, "test", &WorkerSettings::default())
+        .await
+        .expect("job processing")
+    {}
+    mailer.sent()
+}
+
+/// `POST` with an empty form.
+pub async fn post_empty(app: &Router, subdomain: &str, path: &str, cookie: &str) -> Reply {
+    post_form(app, subdomain, path, cookie, &[]).await
+}

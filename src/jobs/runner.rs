@@ -5,6 +5,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::auth::login_link::send_login_link;
+use crate::invitations::email::send_invitation;
 use crate::jobs::job::Job;
 use crate::jobs::{ClaimedJob, JobError, JobRunner};
 use crate::links::Links;
@@ -33,6 +34,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::TantiemesChangedEmail(payload) => {
                 send_tantiemes_changed(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::InvitationEmail(payload) => {
+                send_invitation(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
         }
     }

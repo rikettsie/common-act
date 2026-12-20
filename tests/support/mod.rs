@@ -298,3 +298,29 @@ pub async fn ownership(
     .await
     .expect("insert ownership");
 }
+
+/// An owner imported from the Syndic's list, not invited yet.
+pub async fn listed_owner(db: &PgPool, community: Uuid, email: &str) -> Uuid {
+    let user = user(db, email).await;
+    sqlx::query_scalar(
+        "insert into memberships (community_id, user_id, role, status, invited_at)
+         values ($1, $2, 'owner', 'listed', null) returning id",
+    )
+    .bind(community)
+    .bind(user)
+    .fetch_one(db)
+    .await
+    .expect("insert listed owner")
+}
+
+/// Names the community's data controller, as the platform admin does.
+pub async fn data_controller(db: &PgPool, community: Uuid) {
+    sqlx::query(
+        "update communities set data_controller_name = 'Paul Président',
+             data_controller_email = 'president@example.test' where id = $1",
+    )
+    .bind(community)
+    .execute(db)
+    .await
+    .expect("set data controller");
+}

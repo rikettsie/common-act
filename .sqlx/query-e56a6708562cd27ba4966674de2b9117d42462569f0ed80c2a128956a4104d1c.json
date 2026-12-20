@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships m\n           set status = 'invited', invited_at = now(), invited_by = $2\n           where m.community_id = $1 and m.role = 'owner' and m.status = 'listed'\n             and ($3::uuid is null or m.id = $3)\n             and exists (\n                 select 1 from lot_ownerships o\n                 where o.owner_membership_id = m.id and o.valid_during @> now()\n             )\n           returning m.id as \"id: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e56a6708562cd27ba4966674de2b9117d42462569f0ed80c2a128956a4104d1c"
+}

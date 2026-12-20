@@ -1,0 +1,18 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ invitation.first_name }} {{ invitation.last_name }},
+
+Le conseil syndical de {{ footer.community_name }} vous invite à rejoindre common act, un outil en ligne pour discuter des sujets de l'immeuble, voter et suivre les décisions jusqu'à leur réalisation par le Syndic.
+
+Qui le gère ? Il est géré bénévolement par le conseil syndical, pour tous les copropriétaires. Responsable : {{ invitation.data_controller }}.
+
+Pourquoi recevez-vous cet e-mail ? Votre adresse figure dans les fichiers de la copropriété tenus par le Syndic.
+
+Vos votes comptent selon vos tantièmes ({{ invitation.tantiemes }} tantièmes généraux, {{ invitation.lots_label() }}). Si ces informations sont inexactes, répondez-nous depuis l'application après votre inscription.
+
+Rejoindre common act : {{ invitation.join_url }}
+
+Ce lien est valable 14 jours. Si vous ne souhaitez pas participer, refusez et ne soyez plus contacté : {{ invitation.decline_url }}
+
+Note d'information sur vos données : {{ footer.privacy_url }}
+
+Le conseil syndical de {{ footer.community_name }}{% endblock %}

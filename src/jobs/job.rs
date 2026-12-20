@@ -16,6 +16,8 @@ pub enum Job {
     LoginLinkEmail(LoginLinkEmail),
     /// Send email 16: a lot's tantièmes were corrected.
     TantiemesChangedEmail(TantiemesChangedEmail),
+    /// Send email 01: an owner's invitation, or its single reminder.
+    InvitationEmail(InvitationEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -50,7 +52,19 @@ pub enum TantiemesAudience {
     Owner,
 }
 
+/// Payload of [`Job::InvitationEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvitationEmail {
+    /// The community inviting.
+    pub community_id: CommunityId,
+    /// The owner's membership, `invited`.
+    pub membership_id: MembershipId,
+    /// Whether this is the single reminder.
+    pub reminder: bool,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+const INVITATION_EMAIL: &str = "email.invitation";
 const TANTIEMES_CHANGED_EMAIL: &str = "email.tantiemes_changed";
 
 impl Job {
@@ -59,6 +73,7 @@ impl Job {
         match self {
             Self::LoginLinkEmail(_) => LOGIN_LINK_EMAIL,
             Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
+            Self::InvitationEmail(_) => INVITATION_EMAIL,
         }
     }
 
@@ -66,6 +81,7 @@ impl Job {
         match self {
             Self::LoginLinkEmail(payload) => serde_json::to_value(payload),
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
+            Self::InvitationEmail(payload) => serde_json::to_value(payload),
         }
     }
 
@@ -83,6 +99,9 @@ impl Job {
                 .map_err(malformed),
             TANTIEMES_CHANGED_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::TantiemesChangedEmail)
+                .map_err(malformed),
+            INVITATION_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::InvitationEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }
@@ -131,6 +150,22 @@ mod tests {
             event_id: serde_json::from_value(serde_json::json!(42)).unwrap(),
             recipient: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
             audience: TantiemesAudience::Owner,
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
+    }
+
+    #[test]
+    fn invitation_job_round_trips_through_its_stored_form() {
+        let job = Job::InvitationEmail(InvitationEmail {
+            community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+            membership_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            reminder: true,
         });
         let claimed = ClaimedJob {
             id: JobId(1),
