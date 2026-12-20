@@ -93,6 +93,7 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
         "setting_changed" => setting(data),
         "syndic_changed" => match text(data, "action") {
             "contact_removed" => format!("Contact du Syndic retiré : {}", name("membership_id")),
+            "contact_updated" => format!("Contact du Syndic modifié : {}", name("membership_id")),
             _ => format!("Contact du Syndic ajouté : {}", name("membership_id")),
         },
         "lot_added" => {

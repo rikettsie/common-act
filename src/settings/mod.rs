@@ -17,6 +17,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/settings/identity", post(identity::save_identity))
         .route("/settings/syndic-contacts", post(syndic::add_contact))
         .route(
+            "/settings/syndic-contacts/{membership_id}",
+            post(syndic::update_contact),
+        )
+        .route(
             "/settings/syndic-contacts/{membership_id}/remove",
             post(syndic::remove_contact),
         )

@@ -286,4 +286,122 @@ mod syndic_contacts {
             assert!(reply.body.contains(message), "{message} missing");
         }
     }
+
+    async fn add_detailed(building: &Building, job_title: &str, description: &str) -> Reply {
+        post_form(
+            &building.app,
+            "demo",
+            "/settings/syndic-contacts",
+            &building.cs_cookie,
+            &[
+                ("first_name", "Gilles"),
+                ("last_name", "Gestion"),
+                ("email", "gilles@cabinet.test"),
+                ("job_title", job_title),
+                ("description", description),
+            ],
+        )
+        .await
+    }
+
+    async fn details(db: &PgPool) -> (Option<String>, Option<String>) {
+        sqlx::query_as(
+            "select contact_job_title, contact_description from memberships where role = 'syndic'",
+        )
+        .fetch_one(db)
+        .await
+        .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn a_contact_can_have_a_job_title_and_a_description(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add_detailed(
+            &building,
+            " Gestionnaire de copropriété ",
+            "À contacter pour les travaux",
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+        assert_eq!(
+            details(&db).await,
+            (
+                Some("Gestionnaire de copropriété".to_owned()),
+                Some("À contacter pour les travaux".to_owned())
+            )
+        );
+        let page = get(
+            &building.app,
+            "demo",
+            "/settings",
+            Some(&building.cs_cookie),
+        )
+        .await;
+        assert!(
+            page.body
+                .contains("Gilles Gestion, Gestionnaire de copropriété (gilles@cabinet.test)")
+        );
+        assert!(page.body.contains("À contacter pour les travaux"));
+    }
+
+    #[sqlx::test]
+    async fn both_details_are_optional(db: PgPool) {
+        let building = building(&db).await;
+        add_detailed(&building, "", " ").await;
+        assert_eq!(details(&db).await, (None, None));
+    }
+
+    #[sqlx::test]
+    async fn editing_details_is_recorded_without_values(db: PgPool) {
+        let building = building(&db).await;
+        add_detailed(&building, "Comptable", "").await;
+        let (id, _, _) = contact(&db).await;
+        let edit = |job_title: &'static str, description: &'static str| {
+            let app = building.app.clone();
+            let cookie = building.cs_cookie.clone();
+            async move {
+                post_form(
+                    &app,
+                    "demo",
+                    &format!("/settings/syndic-contacts/{id}"),
+                    &cookie,
+                    &[("job_title", job_title), ("description", description)],
+                )
+                .await
+            }
+        };
+        assert_eq!(
+            edit("Gestionnaire", "Travaux").await.status,
+            StatusCode::SEE_OTHER
+        );
+        assert_eq!(
+            details(&db).await,
+            (Some("Gestionnaire".to_owned()), Some("Travaux".to_owned()))
+        );
+        edit("Gestionnaire", "Travaux").await;
+        let updates: Vec<Value> = sqlx::query_scalar(
+            "select data from community_events where data->>'action' = 'contact_updated'",
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(updates.len(), 1, "an unchanged edit records nothing");
+        assert!(!updates[0].to_string().contains("Gestionnaire"));
+
+        let history = get(&building.app, "demo", "/history", Some(&building.cs_cookie)).await;
+        assert!(
+            history
+                .body
+                .contains("Contact du Syndic modifié : Gilles Gestion")
+        );
+    }
+
+    #[sqlx::test]
+    async fn too_long_details_are_refused(db: PgPool) {
+        let building = building(&db).await;
+        let long_title = "a".repeat(101);
+        let reply = add_detailed(&building, &long_title, "").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("Fonction : 100 caractères au plus."));
+    }
 }
