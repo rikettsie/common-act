@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use axum::body::Body;
 use axum::http::Request;
 use common_act::app::{AppState, router};
+use common_act::config::BaseDomain;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -51,14 +52,17 @@ async fn request_logs_never_contain_the_url_path_or_query() {
     let db = PgPoolOptions::new()
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    router(AppState { db })
-        .oneshot(
-            Request::get("/vote/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    router(AppState {
+        db,
+        base_domain: localhost(),
+    })
+    .oneshot(
+        Request::get("/vote/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
 
     let text = logs.text();
     assert!(
@@ -69,4 +73,8 @@ async fn request_logs_never_contain_the_url_path_or_query() {
         !text.contains("SECRET"),
         "a token leaked into the logs: {text}"
     );
+}
+
+fn localhost() -> BaseDomain {
+    BaseDomain::parse("localhost").unwrap()
 }

@@ -1,13 +1,20 @@
 //! HTTP routes.
 
+use askama::Template;
+use axum::Extension;
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::middleware::from_fn_with_state;
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+use crate::config::BaseDomain;
+use crate::error::AppError;
+use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
 use crate::telemetry::request_trace_layer;
 
 /// Version of the running application, as shown by `/health` and in page footers.
@@ -18,14 +25,53 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub struct AppState {
     /// Database connection pool.
     pub db: PgPool,
+    /// Domain under which communities are served.
+    pub base_domain: BaseDomain,
 }
 
 /// Builds the application's router with all routes and middleware.
 pub fn router(state: AppState) -> Router {
     Router::new()
+        .route("/", get(home))
         .route("/health", get(health))
+        .fallback(not_found)
+        .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(request_trace_layer())
         .with_state(state)
+}
+
+async fn not_found() -> AppError {
+    AppError::NotFound
+}
+
+#[derive(Template)]
+#[template(path = "landing.html")]
+struct LandingPage;
+
+#[derive(Template)]
+#[template(path = "community_home.html")]
+struct CommunityHomePage {
+    name: String,
+}
+
+/// `/`: the platform's page on the bare domain, a community's home page on
+/// its subdomain.
+async fn home(
+    State(state): State<AppState>,
+    Extension(target): Extension<HostTarget>,
+) -> Result<Response, AppError> {
+    let page = match target {
+        HostTarget::BareDomain => LandingPage.render(),
+        HostTarget::Community(subdomain) => {
+            let community = CurrentCommunity::resolve(&state, &subdomain).await?;
+            CommunityHomePage {
+                name: community.name,
+            }
+            .render()
+        }
+        HostTarget::Www | HostTarget::Unknown => return Err(AppError::NotFound),
+    };
+    Ok(Html(page.map_err(AppError::internal)?).into_response())
 }
 
 async fn health(State(state): State<AppState>) -> (StatusCode, String) {

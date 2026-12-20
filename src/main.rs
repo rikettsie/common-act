@@ -39,7 +39,11 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     tracing::info!(addr = %config.bind_addr, version = app::APP_VERSION, "server started");
 
     let shutdown = common_act::shutdown::on_termination_signal();
-    app::serve(listener, app::router(app::AppState { db }), shutdown)
+    let state = app::AppState {
+        db,
+        base_domain: config.base_domain.clone(),
+    };
+    app::serve(listener, app::router(state), shutdown)
         .await
         .context("server error")?;
     tracing::info!("server stopped");

@@ -52,6 +52,9 @@ pub enum SubdomainError {
     /// The subdomain is reserved for the platform.
     #[error("this subdomain is reserved")]
     Reserved,
+    /// The text would only become a subdomain after normalization.
+    #[error("the text is not already a normalized subdomain")]
+    NotCanonical,
 }
 
 impl Subdomain {
@@ -88,6 +91,23 @@ impl Subdomain {
             meaningful
         };
         Self::validated(shorten(&chosen))
+    }
+
+    /// Accepts a host label only if it is already a valid subdomain,
+    /// unchanged. Unlike [`Subdomain::parse`], nothing is normalized: a
+    /// request for `ti_lleuls` must never reach the community `ti-lleuls`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SubdomainError::NotCanonical`] if the label differs from its
+    /// normalized form, or the error of [`Subdomain::parse`].
+    pub fn from_host_label(label: &str) -> Result<Self, SubdomainError> {
+        let parsed = Self::parse(label)?;
+        if parsed.0 == label {
+            Ok(parsed)
+        } else {
+            Err(SubdomainError::NotCanonical)
+        }
     }
 
     /// The subdomain as text.
@@ -252,6 +272,29 @@ mod tests {
         assert_eq!(
             Subdomain::parse("Großes Haus").unwrap().as_str(),
             "grosses-haus"
+        );
+    }
+
+    #[test]
+    fn host_label_must_already_be_normalized() {
+        assert_eq!(
+            Subdomain::from_host_label("tilleuls").unwrap().as_str(),
+            "tilleuls"
+        );
+        for label in ["ti_lleuls", "Tilleuls", "tilleuls-", "élan"] {
+            assert_eq!(
+                Subdomain::from_host_label(label),
+                Err(SubdomainError::NotCanonical),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn reserved_host_label_is_refused() {
+        assert_eq!(
+            Subdomain::from_host_label("www"),
+            Err(SubdomainError::Reserved)
         );
     }
 

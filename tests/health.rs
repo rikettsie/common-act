@@ -9,6 +9,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common_act::app::{AppState, router};
+use common_act::config::BaseDomain;
 use http_body_util::BodyExt;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -26,7 +27,11 @@ async fn get_health(state: AppState) -> (StatusCode, String) {
 
 #[sqlx::test]
 async fn health_reports_ok_with_the_app_version(db: PgPool) {
-    let (status, body) = get_health(AppState { db }).await;
+    let (status, body) = get_health(AppState {
+        db,
+        base_domain: localhost(),
+    })
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, format!("ok {}", env!("CARGO_PKG_VERSION")));
 }
@@ -37,6 +42,14 @@ async fn health_reports_unavailable_when_the_database_is_unreachable() {
         .acquire_timeout(std::time::Duration::from_millis(200))
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    let (status, _) = get_health(AppState { db: unreachable }).await;
+    let (status, _) = get_health(AppState {
+        db: unreachable,
+        base_domain: localhost(),
+    })
+    .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+fn localhost() -> BaseDomain {
+    BaseDomain::parse("localhost").unwrap()
 }
