@@ -7,7 +7,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use sqlx::PgPool;
@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
+use crate::auth::origin::reject_cross_origin;
 use crate::auth::rate_limit::IpRateLimiter;
 use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
@@ -55,6 +56,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::auth::login::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
+        .layer(from_fn(reject_cross_origin))
         .layer(request_trace_layer())
         .with_state(state)
 }

@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{COOKIE, HOST, LOCATION, SET_COOKIE};
+use axum::http::header::{COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE};
 use axum::http::{Request, StatusCode};
 use common_act::app::{AppState, router};
 use common_act::config::{BaseDomain, Config};
@@ -78,6 +78,10 @@ impl App {
             .method(method)
             .uri(path)
             .header(HOST, host);
+        if method != "GET" {
+            // As a browser does when submitting a form of the same site.
+            request = request.header(ORIGIN, format!("https://{host}"));
+        }
         if let Some(cookie) = cookie {
             request = request.header(COOKIE, cookie);
         }
@@ -369,4 +373,50 @@ async fn requests_over_the_ip_limit_queue_nothing(db: PgPool) {
     let reply = app.request_link("demo.localhost", "owner@demo.test").await;
     assert!(reply.body.contains(NEUTRAL_MESSAGE));
     assert_eq!(app.count("select count(*) from jobs").await, 0);
+}
+
+/// Sends a login form with exactly the given extra headers (no automatic Origin).
+async fn raw_login_post(app: &App, extra: &[(&str, &str)]) -> StatusCode {
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/login")
+        .header(HOST, "demo.localhost")
+        .header("content-type", "application/x-www-form-urlencoded");
+    for (name, value) in extra {
+        request = request.header(*name, *value);
+    }
+    app.router
+        .clone()
+        .oneshot(request.body(Body::from("email=owner@demo.test")).unwrap())
+        .await
+        .unwrap()
+        .status()
+}
+
+#[sqlx::test]
+async fn form_sent_from_another_site_is_refused(db: PgPool) {
+    let app = App::new(&db).await;
+    assert_eq!(
+        raw_login_post(&app, &[("origin", "https://evil.example")]).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        raw_login_post(&app, &[]).await,
+        StatusCode::FORBIDDEN,
+        "no origin signal at all"
+    );
+    assert_eq!(app.count("select count(*) from jobs").await, 0);
+}
+
+#[sqlx::test]
+async fn form_sent_from_the_same_site_is_accepted(db: PgPool) {
+    let app = App::new(&db).await;
+    assert_eq!(
+        raw_login_post(&app, &[("referer", "https://demo.localhost/login")]).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        raw_login_post(&app, &[("sec-fetch-site", "same-origin")]).await,
+        StatusCode::OK
+    );
 }

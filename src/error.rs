@@ -11,6 +11,9 @@ pub enum AppError {
     /// reason, so it never reveals whether a community exists.
     #[error("not found")]
     NotFound,
+    /// The request is refused, e.g. a form sent from another site.
+    #[error("forbidden")]
+    Forbidden,
     /// An unexpected failure. Users see a generic page; details are logged.
     #[error("internal error: {0}")]
     Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
@@ -31,10 +34,15 @@ struct InternalErrorPage;
 #[template(path = "not_found.html")]
 struct NotFoundPage;
 
+#[derive(Template)]
+#[template(path = "forbidden.html")]
+struct ForbiddenPage;
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
             Self::NotFound => not_found_page(),
+            Self::Forbidden => forbidden_page(),
             Self::Internal(source) => {
                 tracing::error!(error = %source, "internal error");
                 internal_error_page()
@@ -57,4 +65,12 @@ fn not_found_page() -> Response {
         "Page introuvable.".to_owned()
     });
     (StatusCode::NOT_FOUND, Html(body)).into_response()
+}
+
+fn forbidden_page() -> Response {
+    let body = ForbiddenPage.render().unwrap_or_else(|error| {
+        tracing::error!(%error, "cannot render the forbidden page");
+        "Action refusée.".to_owned()
+    });
+    (StatusCode::FORBIDDEN, Html(body)).into_response()
 }
