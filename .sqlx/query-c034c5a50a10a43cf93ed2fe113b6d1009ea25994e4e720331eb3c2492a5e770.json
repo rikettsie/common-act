@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select $1::date > (now() at time zone 'Europe/Paris')::date as \"future!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "future!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c034c5a50a10a43cf93ed2fe113b6d1009ea25994e4e720331eb3c2492a5e770"
+}

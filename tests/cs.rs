@@ -249,3 +249,87 @@ async fn a_member_outside_the_cs_cannot_record_an_assembly(db: PgPool) {
     .await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
 }
+
+mod ending {
+    use super::*;
+
+    async fn end(building: &Building, member: Uuid, date: &str) -> Reply {
+        post_form(
+            &building.app,
+            "demo",
+            &format!("/cs/mandates/{member}/end"),
+            &building.cookie,
+            &[("ended_on", date)],
+        )
+        .await
+    }
+
+    #[sqlx::test]
+    async fn ending_a_mandate_records_its_date(db: PgPool) {
+        let building = building(&db).await;
+        building
+            .assembly("2026-06-12", &[building.president, building.alice], false)
+            .await;
+        let reply = end(&building, building.alice, "2026-09-01").await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+        let ended: String = sqlx::query_scalar(
+            "select ended_on::text from cs_mandates where membership_id = $1 and ag_date = '2026-06-12'",
+        )
+        .bind(building.alice)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(ended, "2026-09-01");
+        assert_eq!(current_cs(&db).await.len(), 1);
+    }
+
+    #[sqlx::test]
+    async fn the_last_mandate_cannot_end(db: PgPool) {
+        let building = building(&db).await;
+        let page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
+        assert!(
+            !page.body.contains("/end\""),
+            "no end button for the last member"
+        );
+        let reply = end(&building, building.president, "2026-01-01").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("dernier membre du conseil syndical"));
+        assert_eq!(current_cs(&db).await.len(), 1);
+    }
+
+    #[sqlx::test]
+    async fn end_date_must_fall_within_the_mandate(db: PgPool) {
+        let building = building(&db).await;
+        building
+            .assembly("2026-06-12", &[building.president, building.alice], false)
+            .await;
+        let before = end(&building, building.alice, "2026-06-11").await;
+        assert_eq!(before.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(before.body.contains("AG du 12/06/2026"));
+        let future = end(&building, building.alice, "2999-01-01").await;
+        assert_eq!(future.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(future.body.contains("dans le futur"));
+        assert_eq!(current_cs(&db).await.len(), 2);
+    }
+
+    #[sqlx::test]
+    async fn ending_ones_own_mandate_closes_the_cs_pages(db: PgPool) {
+        let building = building(&db).await;
+        building
+            .assembly("2026-06-12", &[building.president, building.alice], false)
+            .await;
+        let reply = end(&building, building.president, "2026-09-01").await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER);
+        let lots = get(&building.app, "demo", "/lots", Some(&building.cookie)).await;
+        assert_eq!(lots.status, StatusCode::FORBIDDEN);
+        let cs_page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
+        assert!(!cs_page.body.contains("/cs/assembly"));
+    }
+
+    #[sqlx::test]
+    async fn someone_without_a_mandate_has_nothing_to_end(db: PgPool) {
+        let building = building(&db).await;
+        let reply = end(&building, building.alice, "2026-01-01").await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    }
+}

@@ -12,7 +12,16 @@
     <p>Les membres du conseil syndical sont désignés par l'assemblée générale. L'application enregistre cette désignation, elle n'élit personne.</p>
     <ul>
       {% for member in members %}
-      <li>{{ member.name }}{% if member.is_co_member %} (co-membre){% endif %}, désigné par l'AG du {{ member.designated_on }}</li>
+      <li>
+        {{ member.name }}{% if member.is_co_member %} (co-membre){% endif %}, désigné par l'AG du {{ member.designated_on }}
+        {% if viewer_is_cs && members.len() > 1 %}
+        <form method="post" action="/cs/mandates/{{ member.membership_id }}/end">
+          <label for="end-{{ member.membership_id }}">Fin du mandat le</label>
+          <input id="end-{{ member.membership_id }}" name="ended_on" type="date" required>
+          <button type="submit">Mettre fin au mandat</button>
+        </form>
+        {% endif %}
+      </li>
       {% endfor %}
     </ul>
     {% if viewer_is_cs %}
