@@ -16,3 +16,23 @@ impl JobRunner for AppJobRunner {
         )))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::JobId;
+
+    #[tokio::test]
+    async fn unknown_job_kind_is_a_permanent_failure() {
+        let job = ClaimedJob {
+            id: JobId(1),
+            kind: "nothing.known".to_owned(),
+            payload: serde_json::json!({}),
+            attempt: 1,
+        };
+        assert!(matches!(
+            AppJobRunner.run(job).await,
+            Err(JobError::Permanent(_))
+        ));
+    }
+}

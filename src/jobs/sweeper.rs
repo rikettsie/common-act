@@ -12,7 +12,7 @@ const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Advisory lock taken for the duration of a sweep, so two instances of the
 /// application (e.g. during a deployment) never sweep at the same time.
-const SWEEPER_LOCK_KEY: i64 = 0x636f_6d6d_6f6e_6163; // "commonac"
+pub const SWEEPER_LOCK_KEY: i64 = 0x636f_6d6d_6f6e_6163; // "commonac"
 
 /// What one sweep did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
