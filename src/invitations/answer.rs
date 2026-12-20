@@ -26,6 +26,7 @@ use crate::security::token::{SecretToken, TokenHash};
 struct JoinPage<'a> {
     community_name: &'a str,
     first_name: &'a str,
+    inviting_owner: Option<&'a str>,
     action: &'a str,
     decline_url: &'a str,
     error: Option<&'a str>,
@@ -36,6 +37,7 @@ struct JoinPage<'a> {
 struct DeclinePage<'a> {
     community_name: &'a str,
     action: &'a str,
+    is_co_member: bool,
 }
 
 #[derive(Template)]
@@ -68,6 +70,8 @@ struct PendingInvitation {
     membership: MembershipId,
     user: UserId,
     first_name: String,
+    /// For a co-member: the owner who invited them.
+    inviting_owner: Option<String>,
 }
 
 /// The invitation behind `hash` in `community`, if its link still works:
@@ -83,10 +87,15 @@ async fn pending_invitation(
         sqlx::query_as!(
             PendingInvitation,
             r#"select m.id as "membership: MembershipId", t.user_id as "user: UserId",
-                      u.first_name as "first_name!"
+                      u.first_name as "first_name!",
+                      case when m.role = 'co_member'
+                           then owner.first_name || ' ' || owner.last_name end
+                          as "inviting_owner?"
                from tokens t
                join memberships m on m.id = t.membership_id
                join users u on u.id = t.user_id
+               left join memberships om on om.id = m.owner_membership_id
+               left join users owner on owner.id = om.user_id
                where t.token_hash = $1 and t.purpose = 'invitation' and t.community_id = $2
                  and t.used_at is null and t.revoked_at is null and t.expires_at > now()
                  and m.status = 'invited' and u.first_name is not null
@@ -100,10 +109,15 @@ async fn pending_invitation(
         sqlx::query_as!(
             PendingInvitation,
             r#"select m.id as "membership: MembershipId", t.user_id as "user: UserId",
-                      u.first_name as "first_name!"
+                      u.first_name as "first_name!",
+                      case when m.role = 'co_member'
+                           then owner.first_name || ' ' || owner.last_name end
+                          as "inviting_owner?"
                from tokens t
                join memberships m on m.id = t.membership_id
                join users u on u.id = t.user_id
+               left join memberships om on om.id = m.owner_membership_id
+               left join users owner on owner.id = om.user_id
                where t.token_hash = $1 and t.purpose = 'invitation' and t.community_id = $2
                  and t.used_at is null and t.revoked_at is null and t.expires_at > now()
                  and m.status = 'invited' and u.first_name is not null"#,
@@ -156,13 +170,13 @@ pub(crate) async fn join_page(
     else {
         return invalid(&community);
     };
-    join_form(&community, &token, &invitation.first_name, None)
+    join_form(&community, &token, &invitation, None)
 }
 
 fn join_form(
     community: &CurrentCommunity,
     token: &str,
-    first_name: &str,
+    invitation: &PendingInvitation,
     error: Option<&str>,
 ) -> Result<Response, AppError> {
     let action = format!("{INVITATION_PATH}{token}");
@@ -174,7 +188,8 @@ fn join_form(
     render(
         &JoinPage {
             community_name: &community.name,
-            first_name,
+            first_name: &invitation.first_name,
+            inviting_owner: invitation.inviting_owner.as_deref(),
             decline_url: &format!("{action}/decline"),
             action: &action,
             error,
@@ -207,7 +222,7 @@ pub(crate) async fn join(
     };
     if form.privacy_read.is_none() {
         let error = "Cochez la case pour indiquer que vous avez lu la note d'information.";
-        return join_form(&community, &token, &invitation.first_name, Some(error));
+        return join_form(&community, &token, &invitation, Some(error));
     }
     use_token(&mut tx, &hash, invitation.membership).await?;
     sqlx::query!(
@@ -245,16 +260,16 @@ pub(crate) async fn decline_page(
         return invalid(&community);
     };
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
-    if pending_invitation(&mut conn, community.id, &secret.hash(), false)
-        .await?
-        .is_none()
-    {
+    let Some(invitation) =
+        pending_invitation(&mut conn, community.id, &secret.hash(), false).await?
+    else {
         return invalid(&community);
-    }
+    };
     render(
         &DeclinePage {
             community_name: &community.name,
             action: &format!("{INVITATION_PATH}{token}/decline"),
+            is_co_member: invitation.inviting_owner.is_some(),
         },
         StatusCode::OK,
     )
