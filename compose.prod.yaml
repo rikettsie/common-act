@@ -41,6 +41,8 @@ services:
     environment:
       DATABASE_URL: postgres://common_act_app:${APP_DB_PASSWORD:?}@db:5432/${POSTGRES_DB}
       BASE_DOMAIN: ${DOMAIN:?}
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
       DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-10}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:

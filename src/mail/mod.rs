@@ -6,6 +6,7 @@
 //! stored in clear.
 
 pub mod fake;
+pub mod smtp;
 
 use std::future::Future;
 
