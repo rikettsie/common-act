@@ -5,3 +5,10 @@ target/
 data/
 CLAUDE.md
 CLAUDE.local.md
+# Not needed to build the app: keeps edits there from invalidating the build cache.
+ops/
+dev/
+.github/
+compose*.yaml
+justfile
+*.md

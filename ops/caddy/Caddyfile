@@ -1,0 +1,25 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(ovh_dns) {
+	tls {
+		dns ovh {
+			endpoint {$OVH_ENDPOINT}
+			application_key {$OVH_APPLICATION_KEY}
+			application_secret {$OVH_APPLICATION_SECRET}
+			consumer_key {$OVH_CONSUMER_KEY}
+		}
+	}
+}
+
+# Every community is served from its subdomain; the app resolves it from the host.
+*.{$DOMAIN}, {$DOMAIN} {
+	import ovh_dns
+	encode zstd gzip
+	reverse_proxy app:8080
+}
+
+# Server-specific sites, outside the repository: community redirect domains
+# (decisions.md), which identify real buildings.
+import /etc/caddy/sites.d/*.caddy
