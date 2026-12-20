@@ -25,7 +25,10 @@
           <td>{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
           <td>{% if let Some(tantiemes) = lot.tantiemes %}{{ tantiemes.get() }}{% else %}—{% endif %}</td>
           <td>{% if let Some(owner) = lot.owner %}{{ owner.name }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
-          <td>{% if lot.tantiemes.is_some() %}<a href="/lots/{{ lot.id }}/tantiemes">Modifier les tantièmes</a>{% endif %}</td>
+          <td>
+            {% if lot.tantiemes.is_some() %}<a href="/lots/{{ lot.id }}/tantiemes">Modifier les tantièmes</a> · {% endif %}
+            <a href="/lots/{{ lot.id }}/owner">{% if lot.owner.is_some() %}Changer de propriétaire{% else %}Attribuer un propriétaire{% endif %}</a>
+          </td>
         </tr>
         {% endfor %}
       </tbody>

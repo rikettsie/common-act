@@ -30,6 +30,8 @@ pub(crate) enum CommunityEvent {
     LotAdded,
     /// A lot's tantièmes were corrected.
     TantiemesChanged,
+    /// A lot changed hands, or got its first owner.
+    OwnershipChanged,
 }
 
 impl CommunityEvent {
@@ -37,6 +39,7 @@ impl CommunityEvent {
         match self {
             Self::LotAdded => "lot_added",
             Self::TantiemesChanged => "tantiemes_changed",
+            Self::OwnershipChanged => "ownership_changed",
         }
     }
 }

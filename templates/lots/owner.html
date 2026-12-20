@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Propriétaire du lot {{ lot_number }} — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/lots">Lots et tantièmes</a></p>
+    <h1>Propriétaire du lot {{ lot_number }}</h1>
+    {% if let Some(current) = current_owner %}
+    <p>Propriétaire actuel : {{ current }}.</p>
+    {% else %}
+    <p>Ce lot n'a pas encore de propriétaire.</p>
+    {% endif %}
+    {% if !errors.is_empty() %}
+    <ul role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/lots/{{ lot_id }}/owner">
+      <p>
+        <label for="date">{% if current_owner.is_some() %}Date de la vente{% else %}Propriétaire depuis le{% endif %}</label>
+        <input id="date" name="date" type="date" required value="{{ form.date }}">
+      </p>
+      <p>
+        <label for="owner">Nouveau propriétaire</label>
+        <select id="owner" name="owner">
+          <option value="">Une autre personne (à saisir ci-dessous)</option>
+          {% for owner in owners %}
+          <option value="{{ owner.id }}"{% if form.owner == owner.id.to_string() %} selected{% endif %}>{{ owner.label }}</option>
+          {% endfor %}
+        </select>
+      </p>
+      <fieldset>
+        <legend>Autre personne</legend>
+        <p><label for="last_name">Nom</label> <input id="last_name" name="last_name" maxlength="100" value="{{ form.last_name }}"></p>
+        <p><label for="first_name">Prénom</label> <input id="first_name" name="first_name" maxlength="100" value="{{ form.first_name }}"></p>
+        <p><label for="email">E-mail</label> <input id="email" name="email" type="email" value="{{ form.email }}"></p>
+      </fieldset>
+      <p>Une vente datée d'aujourd'hui prend effet immédiatement ; une date passée prend effet à minuit ce jour-là. Aucun e-mail n'est envoyé : l'invitation du nouveau propriétaire se fait à part.</p>
+      <button type="submit">Enregistrer</button>
+    </form>
+  </main>
+</body>
+</html>

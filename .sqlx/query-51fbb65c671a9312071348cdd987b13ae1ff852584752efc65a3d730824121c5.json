@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into lot_ownerships (community_id, lot_id, owner_membership_id, valid_during)\n         values ($1, $2, $3, tstzrange($4, null))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "51fbb65c671a9312071348cdd987b13ae1ff852584752efc65a3d730824121c5"
+}

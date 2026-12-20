@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.role as \"role: MembershipRole\" from memberships m\n                   join users u on u.id = m.user_id\n                   where m.community_id = $1 and u.email = $2::text::citext and m.role <> 'owner'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role: MembershipRole",
+        "type_info": {
+          "Custom": {
+            "name": "membership_role",
+            "kind": {
+              "Enum": [
+                "owner",
+                "co_member",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "99f6d520a5c62dac95a5b07d99df4dea6af3a7417926751662694662fdde752f"
+}

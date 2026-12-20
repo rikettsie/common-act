@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n                       select 1 from memberships\n                       where id = $1 and community_id = $2 and role = 'owner'\n                         and status in ('listed', 'invited', 'active')\n                   ) as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1bb4f4aa5fbeef2851c06214e509984ef81454dc07122b1ea05971a222b54aab"
+}

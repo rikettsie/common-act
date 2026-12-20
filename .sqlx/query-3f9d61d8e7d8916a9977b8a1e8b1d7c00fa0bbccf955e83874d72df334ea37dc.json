@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update lot_ownerships set valid_during = tstzrange(lower(valid_during), $2)\n             where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f9d61d8e7d8916a9977b8a1e8b1d7c00fa0bbccf955e83874d72df334ea37dc"
+}
