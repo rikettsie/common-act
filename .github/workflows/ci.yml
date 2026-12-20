@@ -33,6 +33,12 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # Catches the emails sent by the delivery tests (tests/mail_delivery.rs).
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgres://postgres:ci@localhost:5432/common_act_ci
     steps:
