@@ -1,0 +1,30 @@
+[package]
+name = "common-act"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Help co-owners of a building decide together and see their decisions through."
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+askama = "0.16.1"
+axum = "0.8.9"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tokio-util = "0.7.20"
+tower-http = { version = "0.7.1", features = ["trace"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
