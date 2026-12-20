@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"count!\" from jobs\n           where kind = 'email.login_link'\n             and payload->>'user_id' = $1 and payload->>'community_id' = $2\n             and created_at > now() - make_interval(secs => $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "db2956350b7f14a25f7a6c85ed7a2cc9e42535ca2ad1feb11baaa9662bcd6e19"
+}

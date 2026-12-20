@@ -3,13 +3,16 @@
 
 pub mod admin;
 pub mod app;
+pub mod auth;
 pub mod config;
 pub mod database;
 pub mod domain;
 pub mod error;
 pub mod healthcheck;
 pub mod jobs;
+pub mod links;
 pub mod mail;
 pub mod routing;
+pub mod security;
 pub mod shutdown;
 pub mod telemetry;

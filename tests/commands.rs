@@ -39,10 +39,7 @@ async fn healthcheck_passes_against_a_healthy_server(db: PgPool) {
     let shutdown = CancellationToken::new();
     let server = tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState {
-            db,
-            base_domain: localhost(),
-        }),
+        router(AppState::new(db, localhost())),
         shutdown.clone(),
     ));
 
@@ -70,10 +67,7 @@ async fn start_server(db: PgPool) -> (std::net::SocketAddr, CancellationToken) {
     let shutdown = CancellationToken::new();
     tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState {
-            db,
-            base_domain: localhost(),
-        }),
+        router(AppState::new(db, localhost())),
         shutdown.clone(),
     ));
     (addr, shutdown)

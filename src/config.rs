@@ -28,6 +28,29 @@ pub struct Config {
     pub smtp_url: SmtpUrl,
     /// Sender address of every email (`MAIL_FROM_ADDRESS`).
     pub mail_from_address: lettre::Address,
+    /// Scheme of the links sent by email (`PUBLIC_SCHEME`, default `https`).
+    pub public_scheme: PublicScheme,
+    /// Port of the links sent by email, if not the scheme's default (`PUBLIC_PORT`).
+    pub public_port: Option<u16>,
+}
+
+/// The scheme of absolute links.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PublicScheme {
+    /// `https`, always in production.
+    Https,
+    /// `http`, only to run the app directly on a development machine.
+    Http,
+}
+
+impl PublicScheme {
+    /// The scheme as written in a URL.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Https => "https",
+            Self::Http => "http",
+        }
+    }
 }
 
 /// An SMTP connection string such as `smtps://user:password@host:465`. It
@@ -228,6 +251,30 @@ impl Config {
                 expected: "an email address, such as notifications@commonact.fr",
             })?;
 
+        let public_scheme = match lookup("PUBLIC_SCHEME").as_deref() {
+            None | Some("https") => PublicScheme::Https,
+            Some("http") => PublicScheme::Http,
+            Some(_) => {
+                return Err(ConfigError::Invalid {
+                    name: "PUBLIC_SCHEME",
+                    expected: "either \"https\" or \"http\"",
+                });
+            }
+        };
+
+        let public_port = lookup("PUBLIC_PORT")
+            .map(|value| {
+                value
+                    .parse()
+                    .ok()
+                    .filter(|&port: &u16| port > 0)
+                    .ok_or(ConfigError::Invalid {
+                        name: "PUBLIC_PORT",
+                        expected: "a port number between 1 and 65535",
+                    })
+            })
+            .transpose()?;
+
         Ok(Self {
             bind_addr,
             log_format,
@@ -237,6 +284,8 @@ impl Config {
             job_workers,
             smtp_url,
             mail_from_address,
+            public_scheme,
+            public_port,
         })
     }
 }
@@ -269,6 +318,8 @@ mod tests {
             config.mail_from_address.to_string(),
             "notifications@localhost"
         );
+        assert_eq!(config.public_scheme, PublicScheme::Https);
+        assert_eq!(config.public_port, None);
     }
 
     #[test]
@@ -408,5 +459,24 @@ mod tests {
         let config =
             config_from(&[("SMTP_URL", "smtps://user:s3cr3t@smtp.example.org:465")]).unwrap();
         assert!(!format!("{config:?}").contains("s3cr3t"));
+    }
+
+    #[test]
+    fn public_scheme_and_port_can_be_configured() {
+        let config = config_from(&[("PUBLIC_SCHEME", "http"), ("PUBLIC_PORT", "8080")]).unwrap();
+        assert_eq!(config.public_scheme, PublicScheme::Http);
+        assert_eq!(config.public_port, Some(8080));
+    }
+
+    #[test]
+    fn invalid_public_port_is_rejected() {
+        let error = config_from(&[("PUBLIC_PORT", "0")]).unwrap_err();
+        assert!(matches!(
+            error,
+            ConfigError::Invalid {
+                name: "PUBLIC_PORT",
+                ..
+            }
+        ));
     }
 }

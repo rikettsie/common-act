@@ -1,0 +1,10 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour,
+
+Voici votre lien pour vous connecter à common act ({{ community_name }}) :
+
+{{ login_url }}
+
+Il est valable 15 minutes et ne fonctionne qu'une fois.
+
+Si vous n'avez pas demandé ce lien, ignorez cet e-mail : personne ne peut se connecter sans y avoir accès.{% endblock %}

@@ -6,6 +6,14 @@
   <title>{{ name }} — common act</title>
 </head>
 <body>
+  <header>
+    {% if let Some(first_name) = signed_in_as %}
+    <p>Connecté : {{ first_name }}</p>
+    <form method="post" action="/logout"><button type="submit">Se déconnecter</button></form>
+    {% else %}
+    <p><a href="/login">Se connecter</a></p>
+    {% endif %}
+  </header>
   <main>
     <h1>{{ name }}</h1>
     <p>Espace de concertation des copropriétaires.</p>

@@ -2,16 +2,22 @@
 
 use askama::Template;
 use axum::Extension;
+use std::sync::Arc;
+
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+use crate::auth::login::{LOGIN_WINDOW, MAX_REQUESTS_PER_IP};
+use crate::auth::origin::reject_cross_origin;
+use crate::auth::rate_limit::IpRateLimiter;
+use crate::auth::session::CurrentUser;
 use crate::config::BaseDomain;
 use crate::error::AppError;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
@@ -27,6 +33,19 @@ pub struct AppState {
     pub db: PgPool,
     /// Domain under which communities are served.
     pub base_domain: BaseDomain,
+    /// Guards the login form against automated abuse.
+    pub login_limiter: Arc<IpRateLimiter>,
+}
+
+impl AppState {
+    /// The state of a running application.
+    pub fn new(db: PgPool, base_domain: BaseDomain) -> Self {
+        Self {
+            db,
+            base_domain,
+            login_limiter: Arc::new(IpRateLimiter::new(MAX_REQUESTS_PER_IP, LOGIN_WINDOW)),
+        }
+    }
 }
 
 /// Builds the application's router with all routes and middleware.
@@ -34,8 +53,10 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(home))
         .route("/health", get(health))
+        .merge(crate::auth::login::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))
+        .layer(from_fn(reject_cross_origin))
         .layer(request_trace_layer())
         .with_state(state)
 }
@@ -52,6 +73,7 @@ struct LandingPage;
 #[template(path = "community_home.html")]
 struct CommunityHomePage {
     name: String,
+    signed_in_as: Option<String>,
 }
 
 /// `/`: the platform's page on the bare domain, a community's home page on
@@ -59,6 +81,7 @@ struct CommunityHomePage {
 async fn home(
     State(state): State<AppState>,
     Extension(target): Extension<HostTarget>,
+    user: Option<CurrentUser>,
 ) -> Result<Response, AppError> {
     let page = match target {
         HostTarget::BareDomain => LandingPage.render(),
@@ -66,6 +89,7 @@ async fn home(
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
             CommunityHomePage {
                 name: community.name,
+                signed_in_as: user.map(|user| user.first_name),
             }
             .render()
         }

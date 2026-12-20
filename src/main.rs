@@ -13,6 +13,7 @@ use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
 use common_act::jobs::sweeper::run_sweeper;
 use common_act::jobs::worker::{WorkerSettings, run_worker};
+use common_act::links::Links;
 use common_act::mail::Mailer;
 use common_act::mail::smtp::SmtpMailer;
 use common_act::mail::templates::{Footer, FooterKind, test_email};
@@ -231,12 +232,16 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     tracing::info!(addr = %config.bind_addr, version = app::APP_VERSION, "server started");
 
     let shutdown = common_act::shutdown::on_termination_signal();
-    let background = spawn_background_tasks(&db, config.job_workers, &shutdown);
+    let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
+        .context("invalid SMTP settings")?;
+    let runner = Arc::new(AppJobRunner::new(
+        db.clone(),
+        Arc::new(mailer),
+        Links::from_config(&config),
+    ));
+    let background = spawn_background_tasks(&db, runner, config.job_workers, &shutdown);
 
-    let state = app::AppState {
-        db,
-        base_domain: config.base_domain.clone(),
-    };
+    let state = app::AppState::new(db, config.base_domain.clone());
     let served = app::serve(listener, app::router(state), shutdown.clone()).await;
     // Whatever stopped the server, background tasks stop with it.
     shutdown.cancel();
@@ -253,10 +258,10 @@ async fn serve(config: Config) -> anyhow::Result<()> {
 /// Starts the job workers and the sweeper; they stop when `shutdown` is cancelled.
 fn spawn_background_tasks(
     db: &sqlx::PgPool,
+    runner: Arc<AppJobRunner<SmtpMailer>>,
     workers: usize,
     shutdown: &CancellationToken,
 ) -> Vec<JoinHandle<()>> {
-    let runner = Arc::new(AppJobRunner);
     let mut tasks: Vec<JoinHandle<()>> = (1..=workers)
         .map(|n| {
             tokio::spawn(run_worker(
@@ -279,10 +284,7 @@ async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
     let footer = Footer {
         kind: FooterKind::NoPersonalLinks,
         community_name: "la copropriété".to_owned(),
-        privacy_url: format!(
-            "https://{}/donnees-personnelles",
-            config.base_domain.as_str()
-        ),
+        privacy_url: format!("https://{}/privacy", config.base_domain.as_str()),
     };
     let email = test_email(to, &footer).context("cannot render the test email")?;
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())

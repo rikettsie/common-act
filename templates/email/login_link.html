@@ -1,0 +1,9 @@
+{% extends "email/layout.html" %}
+{% block title %}Votre lien de connexion à common act{% endblock %}
+{% block content %}
+    <p>Bonjour,</p>
+    <p>Voici votre lien pour vous connecter à common act ({{ community_name }}) :</p>
+    <p><a href="{{ login_url }}" style="display:inline-block; padding:12px 20px; background:#1f6feb; color:#ffffff; text-decoration:none; border-radius:6px;">Me connecter</a></p>
+    <p>Il est valable <strong>15 minutes</strong> et ne fonctionne qu'une fois.</p>
+    <p>Si vous n'avez pas demandé ce lien, ignorez cet e-mail : personne ne peut se connecter sans y avoir accès.</p>
+{% endblock %}

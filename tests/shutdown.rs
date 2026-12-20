@@ -23,10 +23,7 @@ async fn server_stops_when_shutdown_is_requested() {
         .unwrap();
     let server = tokio::spawn(common_act::app::serve(
         listener,
-        router(AppState {
-            db,
-            base_domain: localhost(),
-        }),
+        router(AppState::new(db, localhost())),
         shutdown.clone(),
     ));
 

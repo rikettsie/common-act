@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tokens set revoked_at = now()\n         where purpose = 'login' and user_id = $1 and community_id = $2\n           and used_at is null and revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "acf3de21c4a8247f909aa2324e7331ef45a59eef30e521540ccb5e5cd64224d0"
+}
