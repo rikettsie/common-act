@@ -48,3 +48,7 @@ check: services
 # Refresh the offline query data in .sqlx after changing a query.
 prepare: services
     cargo sqlx prepare -- --all-targets
+
+# Audit dependencies: vulnerabilities, licences, sources (needs cargo-deny).
+deny:
+    cargo deny check
