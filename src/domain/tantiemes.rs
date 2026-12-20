@@ -137,6 +137,29 @@ mod tests {
     }
 
     #[test]
+    fn totals_add_up() {
+        let yes = TantiemesTotal::new(600).unwrap();
+        let no = TantiemesTotal::new(400).unwrap();
+        assert_eq!(yes.checked_add_total(no).unwrap().get(), 1000);
+    }
+
+    #[test]
+    fn adding_totals_detects_overflow() {
+        let near_max = TantiemesTotal::new(i64::MAX).unwrap();
+        let one = TantiemesTotal::new(1).unwrap();
+        assert_eq!(
+            near_max.checked_add_total(one),
+            Err(TantiemesError::Overflow)
+        );
+    }
+
+    #[test]
+    fn household_weight_converts_to_a_total() {
+        let weight = Tantiemes::new(57).unwrap();
+        assert_eq!(TantiemesTotal::from(weight).get(), i64::from(weight.get()));
+    }
+
+    #[test]
     fn overflowing_sum_is_an_error_not_a_wrap() {
         let near_max = TantiemesTotal::new(i64::MAX - 1).unwrap();
         let result = near_max.checked_add(Tantiemes::new(2).unwrap());

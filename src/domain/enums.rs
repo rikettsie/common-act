@@ -224,17 +224,27 @@ mod tests {
     }
 
     /// Each Rust variant, encoded by sqlx and read back as text by PostgreSQL.
+    /// Also checks that the variant decodes back to itself.
     async fn rust_labels<E>(db: &PgPool) -> Vec<String>
     where
-        E: IntoEnumIterator + sqlx::Type<Postgres> + for<'q> sqlx::Encode<'q, Postgres> + Send,
+        E: IntoEnumIterator
+            + sqlx::Type<Postgres>
+            + for<'q> sqlx::Encode<'q, Postgres>
+            + for<'r> sqlx::Decode<'r, Postgres>
+            + PartialEq
+            + std::fmt::Debug
+            + Copy
+            + Send
+            + Unpin,
     {
         let mut labels = Vec::new();
         for variant in E::iter() {
-            let label: String = sqlx::query_scalar("select $1::text")
+            let (label, decoded): (String, E) = sqlx::query_as("select $1::text, $1")
                 .bind(variant)
                 .fetch_one(db)
                 .await
-                .expect("encode variant");
+                .expect("encode and decode variant");
+            assert_eq!(decoded, variant, "decoding {label}");
             labels.push(label);
         }
         labels

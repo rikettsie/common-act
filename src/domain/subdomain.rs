@@ -220,11 +220,45 @@ mod tests {
 
     #[test]
     fn suggest_shortens_a_long_name_between_words() {
-        let name =
-            "Copropriété des Grands Jardins Fleuris du Vieux Moulin de la Colline Ensoleillée";
-        let subdomain = Subdomain::suggest(name).unwrap();
-        assert!(subdomain.as_str().len() <= MAX_LENGTH);
-        assert!(!subdomain.as_str().ends_with('-'));
+        let name = "Résidence Les Grands Jardins Fleuris du Vieux Moulin Ensoleillé sur la Colline Verdoyante";
+        assert_eq!(
+            Subdomain::suggest(name).unwrap().as_str(),
+            "grands-jardins-fleuris-vieux-moulin-ensoleille-sur-colline"
+        );
+    }
+
+    #[test]
+    fn suggest_cuts_a_single_word_longer_than_the_limit() {
+        let word = "a".repeat(70);
+        assert_eq!(Subdomain::suggest(&word).unwrap().as_str(), "a".repeat(63));
+    }
+
+    #[test]
+    fn parse_accepts_exactly_63_characters() {
+        let longest = "a".repeat(63);
+        assert_eq!(Subdomain::parse(&longest).unwrap().as_str(), longest);
+    }
+
+    #[test]
+    fn suggest_reports_a_reserved_name() {
+        assert_eq!(
+            Subdomain::suggest("Résidence Admin"),
+            Err(SubdomainError::Reserved)
+        );
+    }
+
+    #[test]
+    fn eszett_is_expanded() {
+        assert_eq!(
+            Subdomain::parse("Großes Haus").unwrap().as_str(),
+            "grosses-haus"
+        );
+    }
+
+    #[test]
+    fn subdomain_displays_as_its_text() {
+        let subdomain = Subdomain::parse("tilleuls").unwrap();
+        assert_eq!(subdomain.to_string(), subdomain.as_str());
     }
 
     proptest! {
@@ -241,6 +275,13 @@ mod tests {
             if let Ok(subdomain) = Subdomain::suggest(&input) {
                 prop_assert!(is_valid_label(subdomain.as_str()), "{:?}", subdomain);
                 prop_assert!(!RESERVED.contains(&subdomain.as_str()));
+            }
+        }
+
+        #[test]
+        fn suggestion_survives_parsing_unchanged(input in "\\PC{0,120}") {
+            if let Ok(suggested) = Subdomain::suggest(&input) {
+                prop_assert_eq!(Subdomain::parse(suggested.as_str()), Ok(suggested));
             }
         }
 
