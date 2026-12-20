@@ -5,6 +5,8 @@
 //! transaction, then records the outcome. A crash in between makes the job
 //! run again, so handlers must tolerate being replayed.
 
+pub mod worker;
+
 use std::future::Future;
 
 use serde_json::Value;
