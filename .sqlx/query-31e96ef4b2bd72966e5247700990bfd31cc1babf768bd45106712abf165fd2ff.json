@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number from lots where id = $1 and community_id = $2 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lots",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "31e96ef4b2bd72966e5247700990bfd31cc1babf768bd45106712abf165fd2ff"
+}

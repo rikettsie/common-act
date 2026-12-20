@@ -5,6 +5,8 @@
     reason = "each test file uses a different subset of the helpers"
 )]
 
+pub mod web;
+
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -238,4 +240,61 @@ pub async fn act_as_app_role(conn: &mut PgConnection) {
         .execute(conn)
         .await
         .expect("set role");
+}
+
+/// A lot weighing `amount` general tantièmes (the `general` key is created
+/// on first use, as opening a community does).
+pub async fn lot(db: &PgPool, community: Uuid, number: &str, amount: i32) -> Uuid {
+    let key: Uuid = sqlx::query_scalar(
+        "insert into tantieme_keys (community_id, code, label)
+         values ($1, 'general', 'Tantièmes généraux')
+         on conflict (community_id, code) do update set label = excluded.label
+         returning id",
+    )
+    .bind(community)
+    .fetch_one(db)
+    .await
+    .expect("insert general key");
+    let lot =
+        sqlx::query_scalar("insert into lots (community_id, number) values ($1, $2) returning id")
+            .bind(community)
+            .bind(number)
+            .fetch_one(db)
+            .await
+            .expect("insert lot");
+    sqlx::query(
+        "insert into lot_tantiemes (lot_id, key_id, community_id, amount) values ($1, $2, $3, $4)",
+    )
+    .bind(lot)
+    .bind(key)
+    .bind(community)
+    .bind(amount)
+    .execute(db)
+    .await
+    .expect("insert lot tantiemes");
+    lot
+}
+
+/// `owner` owns `lot` from `from` until `until` (open-ended if `None`);
+/// both are timestamps such as `'2024-03-01'`.
+pub async fn ownership(
+    db: &PgPool,
+    community: Uuid,
+    lot: Uuid,
+    owner: Uuid,
+    from: &str,
+    until: Option<&str>,
+) {
+    sqlx::query(
+        "insert into lot_ownerships (community_id, lot_id, owner_membership_id, valid_during)
+         values ($1, $2, $3, tstzrange($4::timestamptz, $5::timestamptz))",
+    )
+    .bind(community)
+    .bind(lot)
+    .bind(owner)
+    .bind(from)
+    .bind(until)
+    .execute(db)
+    .await
+    .expect("insert ownership");
 }

@@ -21,6 +21,8 @@ pub enum MembershipRole {
 #[cfg_attr(test, derive(strum::EnumIter))]
 #[sqlx(type_name = "membership_status", rename_all = "snake_case")]
 pub enum MembershipStatus {
+    /// Known from the Syndic's list; no invitation sent yet.
+    Listed,
     /// Invited, not yet accepted.
     Invited,
     /// Accepted; the person can sign in.

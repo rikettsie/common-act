@@ -124,7 +124,7 @@ pub(crate) async fn close_session(
 
 /// The member behind a valid session in `community`, or `None`. A session
 /// from another community is ignored, even if its token is valid.
-async fn find_user(
+pub(crate) async fn find_user(
     state: &AppState,
     headers: &HeaderMap,
     community: &CurrentCommunity,

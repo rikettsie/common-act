@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into community_events (community_id, actor_kind, actor_user_id, kind, data)\n           values ($1, 'member', $2, $3, $4)\n           returning id as \"id: CommunityEventId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: CommunityEventId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "community_events",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1fc49f5395affa93fe635e2476345f71ba31fa25da5cf5f7754d1f06b4444102"
+}

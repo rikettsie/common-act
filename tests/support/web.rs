@@ -1,0 +1,163 @@
+//! Driving the real router in tests, as a signed-in browser would.
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN};
+use axum::http::{Request, StatusCode};
+use common_act::app::{AppState, router};
+use common_act::config::BaseDomain;
+use common_act::security::token::SecretToken;
+use http_body_util::BodyExt;
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+/// A response, read in full.
+pub struct Reply {
+    pub status: StatusCode,
+    pub location: Option<String>,
+    pub body: String,
+}
+
+/// The application served under `localhost`, for `{subdomain}.localhost`.
+pub fn app(db: &PgPool) -> Router {
+    router(AppState::new(
+        db.clone(),
+        BaseDomain::parse("localhost").expect("valid base domain"),
+    ))
+}
+
+/// Opens a session for the person behind `membership` and returns the
+/// `Cookie` header value to send.
+pub async fn sign_in(db: &PgPool, membership: Uuid) -> String {
+    let token = SecretToken::generate().expect("random token");
+    sqlx::query(
+        "insert into sessions (id_hash, user_id, community_id)
+         select $1, user_id, community_id from memberships where id = $2",
+    )
+    .bind(token.hash().as_bytes())
+    .bind(membership)
+    .execute(db)
+    .await
+    .expect("insert session");
+    format!("ca_session={}", token.expose())
+}
+
+/// A request to `{subdomain}.localhost`. A body is sent with the given
+/// content type and the same-site `Origin` a browser adds to a form.
+pub async fn send(
+    app: &Router,
+    method: &str,
+    subdomain: &str,
+    path: &str,
+    cookie: Option<&str>,
+    body: Option<(&str, Vec<u8>)>,
+) -> Reply {
+    let host = format!("{subdomain}.localhost");
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(HOST, &host);
+    if method != "GET" {
+        request = request.header(ORIGIN, format!("https://{host}"));
+    }
+    if let Some(cookie) = cookie {
+        request = request.header(COOKIE, cookie);
+    }
+    let body = match body {
+        Some((content_type, bytes)) => {
+            request = request.header(CONTENT_TYPE, content_type);
+            Body::from(bytes)
+        }
+        None => Body::empty(),
+    };
+    let response = app
+        .clone()
+        .oneshot(request.body(body).expect("valid request"))
+        .await
+        .expect("infallible router");
+    let status = response.status();
+    let location = response
+        .headers()
+        .get(LOCATION)
+        .map(|value| value.to_str().expect("ascii location").to_owned());
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("readable body")
+        .to_bytes();
+    Reply {
+        status,
+        location,
+        body: String::from_utf8(bytes.to_vec()).expect("utf-8 body"),
+    }
+}
+
+/// `GET` as the holder of `cookie`.
+pub async fn get(app: &Router, subdomain: &str, path: &str, cookie: Option<&str>) -> Reply {
+    send(app, "GET", subdomain, path, cookie, None).await
+}
+
+/// `POST` of an url-encoded form as the holder of `cookie`.
+pub async fn post_form(
+    app: &Router,
+    subdomain: &str,
+    path: &str,
+    cookie: &str,
+    form: &[(&str, &str)],
+) -> Reply {
+    let encoded = form
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&");
+    send(
+        app,
+        "POST",
+        subdomain,
+        path,
+        Some(cookie),
+        Some(("application/x-www-form-urlencoded", encoded.into_bytes())),
+    )
+    .await
+}
+
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            b' ' => "+".to_owned(),
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+/// `POST` of a form holding one file field named `file`.
+pub async fn post_file(
+    app: &Router,
+    subdomain: &str,
+    path: &str,
+    cookie: &str,
+    content: &[u8],
+) -> Reply {
+    let boundary = "test-boundary-7d1f";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"lots.csv\"\r\n\
+         Content-Type: text/csv\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(content);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    send(
+        app,
+        "POST",
+        subdomain,
+        path,
+        Some(cookie),
+        Some((&format!("multipart/form-data; boundary={boundary}"), body)),
+    )
+    .await
+}

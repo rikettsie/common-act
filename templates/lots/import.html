@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Importer les lots — {{ community_name }}</title>
+</head>
+<body>
+  <main>
+    <p><a href="/lots">Lots et tantièmes</a></p>
+    <h1>Importer les lots</h1>
+    {% if already_imported %}
+    <p role="alert">Les lots de la copropriété sont déjà enregistrés. Ajoutez ou modifiez-les depuis la <a href="/lots">liste des lots</a>.</p>
+    {% else %}
+    {% if !errors.is_empty() %}
+    <div role="alert">
+      <p>Le fichier n'a pas été importé :</p>
+      <ul>
+        {% for error in errors %}
+        <li>{% if let Some(line) = error.line %}Ligne {{ line }} : {% endif %}{{ error.message }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <p>Remplissez le <a href="/lots/import/template.csv">modèle CSV</a> à partir de la liste des lots fournie par le Syndic, une ligne par lot :</p>
+    <ul>
+      <li><code>lot</code> : le numéro du lot ;</li>
+      <li><code>description</code> : facultative (appartement, cave…) ;</li>
+      <li><code>tantiemes</code> : les tantièmes généraux, en nombre entier ;</li>
+      <li><code>nom</code>, <code>prenom</code>, <code>email</code> : le propriétaire. Laissez-les vides pour un lot dont vous ne connaissez pas encore le propriétaire.</li>
+    </ul>
+    <p>Un propriétaire de plusieurs lots apparaît sur chacune de leurs lignes, avec la même adresse. Aucun e-mail n'est envoyé à l'import.</p>
+    <form method="post" action="/lots/import" enctype="multipart/form-data">
+      <label for="file">Fichier CSV (UTF-8)</label>
+      <input id="file" name="file" type="file" accept=".csv,text/csv" required>
+      <button type="submit">Vérifier le fichier</button>
+    </form>
+    {% endif %}
+  </main>
+</body>
+</html>

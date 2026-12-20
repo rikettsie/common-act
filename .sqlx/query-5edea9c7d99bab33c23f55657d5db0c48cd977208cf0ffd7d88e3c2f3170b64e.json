@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n               select 1 from lot_ownerships\n               where lot_id = $1 and upper(valid_during) is not null\n                 and valid_during && tstzrange($2, null)\n           ) as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5edea9c7d99bab33c23f55657d5db0c48cd977208cf0ffd7d88e3c2f3170b64e"
+}

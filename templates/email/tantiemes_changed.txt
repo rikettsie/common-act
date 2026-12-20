@@ -1,0 +1,19 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour,
+
+{% match change.audience -%}
+{%- when TantiemesChangeAudience::Cs with { author, total, lots_url } -%}
+{{ author }} a modifié les tantièmes généraux du lot {{ change.lot_number }} : {{ change.old }} → {{ change.new }}.
+
+Le total de la copropriété est désormais de {{ total }} tantièmes.
+
+Voir les lots : {{ lots_url }}
+{%- when TantiemesChangeAudience::Owner with { weight, home_url } -%}
+Le conseil syndical a corrigé les tantièmes généraux de votre lot {{ change.lot_number }} : {{ change.old }} → {{ change.new }}.
+
+Votre poids de vote est désormais de {{ weight }} tantièmes. Les scrutins déjà ouverts ne changent pas.
+
+Si cette correction vous semble inexacte, signalez-le au conseil syndical depuis l'application.
+
+Ouvrir common act : {{ home_url }}
+{%- endmatch %}{% endblock %}

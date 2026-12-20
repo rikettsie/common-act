@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into lot_tantiemes (lot_id, key_id, community_id, amount) values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d1f1e613f9987d5f950878c9b40cbd96aadaaa9fa3b90101a3389d884aadcfd3"
+}
