@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tantieme_keys (community_id, code, label)\n         values ($1, 'general', 'Tantièmes généraux')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7806854868ca9e1abc303453e7024bf4006689c1a26181188a09cd426b11450"
+}

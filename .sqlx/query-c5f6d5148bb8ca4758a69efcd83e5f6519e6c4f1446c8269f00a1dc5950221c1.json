@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into memberships (community_id, user_id, role, status, invited_by, joined_at)\n           values ($1, $2, 'owner', 'active', $3, now())\n           returning id as \"id: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c5f6d5148bb8ca4758a69efcd83e5f6519e6c4f1446c8269f00a1dc5950221c1"
+}

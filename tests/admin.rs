@@ -179,3 +179,156 @@ mod subdomains {
         assert!(pick(&db, "Peu importe", Some("tilleuls")).await.is_err());
     }
 }
+
+mod communities {
+    use super::*;
+    use common_act::admin::community::{
+        CreationOutcome, FirstCsMember, NewCommunity, create_community,
+    };
+    use common_act::admin::subdomain::Location;
+    use time::{Date, Month};
+
+    const ADMIN: &str = "admin@example.org";
+
+    fn today() -> Date {
+        Date::from_calendar_date(2026, Month::December, 20).unwrap()
+    }
+
+    async fn platform_admin(db: &PgPool) {
+        admin::grant(db, &address(ADMIN), name().as_ref())
+            .await
+            .unwrap();
+    }
+
+    fn input() -> NewCommunity {
+        NewCommunity {
+            name: "Résidence Les Tilleuls".to_owned(),
+            street: "12 rue des Tilleuls".to_owned(),
+            location: Location {
+                city: "Paris".to_owned(),
+                postcode: "75018".to_owned(),
+            },
+            subdomain: None,
+            first_cs_member: FirstCsMember {
+                email: address("president@example.org"),
+                name: PersonName {
+                    first_name: "Paul".to_owned(),
+                    last_name: "Président".to_owned(),
+                },
+                ag_date: Date::from_calendar_date(2026, Month::June, 12).unwrap(),
+            },
+            acting_admin: address(ADMIN),
+        }
+    }
+
+    async fn count(db: &PgPool, table: &str) -> i64 {
+        let sql = match table {
+            "communities" => "select count(*) from communities",
+            "users" => "select count(*) from users",
+            "tantieme_keys" => "select count(*) from tantieme_keys",
+            "community_events" => "select count(*) from community_events",
+            other => panic!("no count query for {other}"),
+        };
+        sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
+    }
+
+    #[sqlx::test]
+    async fn preview_writes_nothing(db: PgPool) {
+        platform_admin(&db).await;
+        let outcome = create_community(&db, &input(), today(), false)
+            .await
+            .unwrap();
+        let CreationOutcome::Preview(plan) = outcome else {
+            panic!("expected a preview");
+        };
+        assert_eq!(plan.subdomain.as_str(), "tilleuls");
+        assert_eq!(plan.address, "12 rue des Tilleuls, 75018 Paris");
+        assert_eq!(count(&db, "communities").await, 0);
+        assert_eq!(count(&db, "users").await, 1, "only the admin exists");
+    }
+
+    #[sqlx::test]
+    async fn applying_creates_the_community_key_member_mandate_and_history(db: PgPool) {
+        platform_admin(&db).await;
+        let outcome = create_community(&db, &input(), today(), true)
+            .await
+            .unwrap();
+        let CreationOutcome::Created(created) = outcome else {
+            panic!("expected a creation");
+        };
+
+        let (role, status, ag_date): (String, String, Date) = sqlx::query_as(
+            "select m.role::text, m.status::text, c.ag_date
+             from memberships m join cs_mandates c on c.membership_id = m.id
+             where m.id = $1",
+        )
+        .bind(created.cs_membership)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!((role.as_str(), status.as_str()), ("owner", "active"));
+        assert_eq!(
+            ag_date,
+            Date::from_calendar_date(2026, Month::June, 12).unwrap()
+        );
+
+        let general_keys: i64 = sqlx::query_scalar(
+            "select count(*) from tantieme_keys where community_id = $1 and code = 'general'",
+        )
+        .bind(created.community)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(general_keys, 1);
+
+        let events: Vec<String> = sqlx::query_scalar(
+            "select kind from community_events where community_id = $1 order by id",
+        )
+        .bind(created.community)
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(
+            events,
+            vec!["created", "member_joined", "cs_mandate_started"]
+        );
+    }
+
+    #[sqlx::test]
+    async fn existing_account_is_reused_for_the_first_cs_member(db: PgPool) {
+        platform_admin(&db).await;
+        let mut input = input();
+        input.first_cs_member.email = address(ADMIN);
+        create_community(&db, &input, today(), true).await.unwrap();
+        assert_eq!(count(&db, "users").await, 1);
+    }
+
+    #[sqlx::test]
+    async fn acting_person_must_be_a_platform_admin(db: PgPool) {
+        let result = create_community(&db, &input(), today(), true).await;
+        assert!(matches!(result, Err(AdminError::NotPlatformAdmin(_))));
+        assert_eq!(count(&db, "communities").await, 0);
+    }
+
+    #[sqlx::test]
+    async fn future_general_assembly_date_is_refused(db: PgPool) {
+        platform_admin(&db).await;
+        let mut input = input();
+        input.first_cs_member.ag_date =
+            Date::from_calendar_date(2026, Month::December, 21).unwrap();
+        let result = create_community(&db, &input, today(), true).await;
+        assert!(matches!(result, Err(AdminError::InvalidInput(_))));
+    }
+
+    #[sqlx::test]
+    async fn failure_midway_leaves_no_trace(db: PgPool) {
+        platform_admin(&db).await;
+        // A first-name check failing in the database aborts after the community insert.
+        let mut input = input();
+        input.first_cs_member.name.first_name = "   ".to_owned();
+        assert!(create_community(&db, &input, today(), true).await.is_err());
+        assert_eq!(count(&db, "communities").await, 0);
+        assert_eq!(count(&db, "tantieme_keys").await, 0);
+        assert_eq!(count(&db, "community_events").await, 0);
+    }
+}

@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
+use common_act::admin::community::{CreationOutcome, FirstCsMember, NewCommunity};
+use common_act::admin::subdomain::Location;
 use common_act::admin::{self, GrantOutcome, PersonName, RevokeOutcome};
 use common_act::app;
 use common_act::config::Config;
@@ -61,6 +63,45 @@ enum AdminCommand {
         /// Their email address.
         email: String,
     },
+    /// Open a community with its first CS member. Shows a preview unless --yes is given.
+    CreateCommunity(Box<CreateCommunityArgs>),
+}
+
+#[derive(Debug, clap::Args)]
+struct CreateCommunityArgs {
+    /// Display name, e.g. "Résidence Les Tilleuls".
+    #[arg(long)]
+    name: String,
+    /// Street address, e.g. "12 rue des Tilleuls".
+    #[arg(long)]
+    address: String,
+    /// City.
+    #[arg(long)]
+    city: String,
+    /// Postcode.
+    #[arg(long)]
+    postcode: String,
+    /// Subdomain to use instead of the suggested one.
+    #[arg(long)]
+    subdomain: Option<String>,
+    /// Email address of the first CS member.
+    #[arg(long)]
+    cs_email: String,
+    /// First name of the first CS member.
+    #[arg(long)]
+    cs_first_name: String,
+    /// Last name of the first CS member.
+    #[arg(long)]
+    cs_last_name: String,
+    /// Date (YYYY-MM-DD) of the general assembly that designated them.
+    #[arg(long, value_parser = parse_date)]
+    cs_ag_date: time::Date,
+    /// Email address of the platform administrator doing it.
+    #[arg(long = "as")]
+    acting_admin: String,
+    /// Create it (without this flag, only a preview is shown).
+    #[arg(long)]
+    yes: bool,
 }
 
 #[tokio::main]
@@ -107,8 +148,68 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
             RevokeOutcome::Revoked => println!("{email} is no longer a platform administrator"),
             RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
         },
+        AdminCommand::CreateCommunity(args) => create_community(&db, &config, *args).await?,
     }
     Ok(())
+}
+
+async fn create_community(
+    db: &sqlx::PgPool,
+    config: &Config,
+    args: CreateCommunityArgs,
+) -> anyhow::Result<()> {
+    let input = NewCommunity {
+        name: args.name.clone(),
+        street: args.address,
+        location: Location {
+            city: args.city,
+            postcode: args.postcode,
+        },
+        subdomain: args.subdomain,
+        first_cs_member: FirstCsMember {
+            email: parse_email(&args.cs_email)?,
+            name: PersonName {
+                first_name: args.cs_first_name.clone(),
+                last_name: args.cs_last_name.clone(),
+            },
+            ag_date: args.cs_ag_date,
+        },
+        acting_admin: parse_email(&args.acting_admin)?,
+    };
+    let today = time::OffsetDateTime::now_utc().date();
+    let outcome = admin::community::create_community(db, &input, today, args.yes).await?;
+    let plan = match &outcome {
+        CreationOutcome::Preview(plan) => plan,
+        CreationOutcome::Created(created) => &created.plan,
+    };
+    let url = format!("https://{}.{}", plan.subdomain, config.base_domain.as_str());
+    println!("community:       {}", args.name);
+    println!("address:         {}", plan.address);
+    println!("subdomain:       {} ({url})", plan.subdomain);
+    println!(
+        "first CS member: {} {} <{}>, designated by the general assembly of {}",
+        args.cs_first_name, args.cs_last_name, args.cs_email, args.cs_ag_date
+    );
+    match outcome {
+        CreationOutcome::Preview(_) => {
+            println!("\nPreview only: nothing was written. Run again with --yes to create it.");
+        }
+        CreationOutcome::Created(created) => {
+            println!(
+                "\nCreated. Community id: {}, CS membership id: {}",
+                created.community, created.cs_membership
+            );
+        }
+    }
+    Ok(())
+}
+
+fn parse_date(date: &str) -> Result<time::Date, String> {
+    time::Date::parse(
+        date,
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .map_err(|_| format!("{date:?} is not a date in the YYYY-MM-DD format"))
 }
 
 fn parse_email(email: &str) -> anyhow::Result<lettre::Address> {

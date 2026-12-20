@@ -2,6 +2,7 @@
 //! platform admins and opening communities. Shell access to the server is
 //! the trust boundary: these commands are not reachable from the web.
 
+pub mod community;
 pub mod subdomain;
 
 use lettre::Address;
@@ -143,4 +144,19 @@ pub async fn revoke(db: &PgPool, email: &Address) -> Result<RevokeOutcome, Admin
     .await?;
     tx.commit().await?;
     Ok(RevokeOutcome::Revoked)
+}
+/// Checks that `email` belongs to a platform administrator, returning their account.
+pub(crate) async fn platform_admin(
+    conn: &mut PgConnection,
+    email: &Address,
+) -> Result<UserId, AdminError> {
+    sqlx::query_scalar!(
+        r#"select u.id as "id: UserId" from users u
+           join platform_admins a on a.user_id = u.id
+           where u.email = $1::text::citext"#,
+        email.to_string()
+    )
+    .fetch_optional(conn)
+    .await?
+    .ok_or_else(|| AdminError::NotPlatformAdmin(email.to_string()))
 }
