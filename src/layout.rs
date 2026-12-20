@@ -13,6 +13,7 @@ use crate::routing::CurrentCommunity;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
     Home,
+    Subjects,
     Household,
     Cs,
     Lots,
@@ -75,6 +76,7 @@ impl Layout {
     ) -> Self {
         let mut entries: Vec<(&'static str, &'static str, Section)> = Vec::new();
         if user.role != MembershipRole::Syndic {
+            entries.push(("/subjects", "Sujets", Section::Subjects));
             entries.push(("/household", "Mon foyer", Section::Household));
         }
         entries.push(("/cs", "Conseil syndical", Section::Cs));
@@ -170,8 +172,8 @@ mod tests {
             false,
             Section::Cs,
         );
-        assert_eq!(labels(&layout), ["Mon foyer", "Conseil syndical"]);
-        assert!(layout.links[1].current);
+        assert_eq!(labels(&layout), ["Sujets", "Mon foyer", "Conseil syndical"]);
+        assert!(layout.links[2].current);
     }
 
     #[test]
@@ -185,6 +187,7 @@ mod tests {
         assert_eq!(
             labels(&layout),
             [
+                "Sujets",
                 "Mon foyer",
                 "Conseil syndical",
                 "Lots",

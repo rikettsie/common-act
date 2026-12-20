@@ -231,6 +231,15 @@
   .badge.poll { background: var(--poll-bg); color: var(--poll-ink); }
   .badge.done { background: var(--done-bg); color: var(--done-ink); }
 
+  /* ——— Subjects ——— */
+  .subjects { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  main > ul.subjects { background: none; box-shadow: none; padding: 0; }
+  .subjects .card { margin: 0; }
+  .subjects .title { font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.05rem; }
+  .subjects .title:hover { text-decoration: underline; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--soft); font-size: .9rem; margin: 6px 0 14px; }
+  .prose p:last-child { margin-bottom: 0; }
+
   /* ——— Buttons ——— */
   button, .button {
     font: inherit;
