@@ -7,7 +7,7 @@ and the building the co-owners share.
 |---|---|
 | `logo.svg` | main logo, on light backgrounds: amber hands with a darker contour, an indigo roof, a white sticker rim following the silhouette and a soft shadow |
 | `logo-dark.svg` | the same on dark backgrounds: lighter indigo roof, no shadow |
-| `logo-line.svg` | line art, one colour: print, black-and-white documents, busy backgrounds, the email footer |
+| `logo-line.svg` | line art, one colour, with a white rim that keeps it readable on dark backgrounds: print, black-and-white documents, busy backgrounds |
 | `favicon.svg` | browser tab icon: the main logo with a thicker rim, no shadow |
 | `favicon-32.png` | tab icon for browsers without SVG icons |
 | `apple-touch-icon.png` | 180 px icon for a phone's home screen |
