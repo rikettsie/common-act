@@ -7,6 +7,8 @@
     <span class="badge {{ badge.style }}">{{ badge.label }}</span>
     {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
     <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
+    {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
+    {% if can_edit %}<a href="/subjects/{{ subject.id }}/edit">Modifier mon sujet</a>{% endif %}
   </p>
   <div class="card prose">
     {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}

@@ -10,6 +10,7 @@ use crate::app::AppState;
 
 pub(crate) mod comments;
 pub(crate) mod create;
+pub(crate) mod edit;
 pub(crate) mod history;
 pub mod notify;
 pub(crate) mod view;
@@ -39,6 +40,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/subjects/{subject_id}/comments/{comment_id}/hide",
             post(comments::hide_comment),
+        )
+        .route(
+            "/subjects/{subject_id}/edit",
+            get(edit::edit_subject_form).post(edit::edit_subject),
         )
         .route(
             "/subjects/{subject_id}/validate",

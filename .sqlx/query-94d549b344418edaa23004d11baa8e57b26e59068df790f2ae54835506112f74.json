@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5)) as \"overdue!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5)) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)",
   "describe": {
     "columns": [
       {
@@ -96,6 +96,12 @@
         "name": "overdue!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "edited_on",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -115,8 +121,9 @@
       true,
       true,
       null,
+      null,
       null
     ]
   },
-  "hash": "9aca07b6209b9cc24dc4ee96ef5d71db8e86ed5b11c62cb8e57e698ee18f49d5"
+  "hash": "94d549b344418edaa23004d11baa8e57b26e59068df790f2ae54835506112f74"
 }

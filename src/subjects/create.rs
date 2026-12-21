@@ -27,8 +27,8 @@ const MAX_DESCRIPTION_CHARS: usize = 20_000;
 /// The form, as typed.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct SubjectForm {
-    title: String,
-    description: String,
+    pub(crate) title: String,
+    pub(crate) description: String,
 }
 
 #[derive(Template)]
@@ -40,7 +40,7 @@ struct NewSubjectPage {
 }
 
 /// The form trimmed, with browsers' `\r\n` made `\n`, and its problems.
-fn checked(form: SubjectForm) -> (SubjectForm, Vec<String>) {
+pub(crate) fn checked(form: SubjectForm) -> (SubjectForm, Vec<String>) {
     let form = SubjectForm {
         title: form.title.trim().to_owned(),
         description: form.description.replace("\r\n", "\n").trim().to_owned(),

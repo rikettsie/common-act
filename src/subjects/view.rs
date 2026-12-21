@@ -21,6 +21,7 @@ use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, comments_of};
+use crate::subjects::edit::editable;
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -163,6 +164,8 @@ pub(crate) struct ShownSubject {
     pub(crate) created_on: String,
     pub(crate) status: SubjectStatus,
     pub(crate) overdue: bool,
+    /// When its author last corrected it.
+    pub(crate) edited_on: Option<String>,
 }
 
 /// The subject `id` of `community`, if `viewer` may see it.
@@ -183,7 +186,9 @@ pub(crate) async fn visible_subject(
                   u.first_name, u.last_name,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   (s.status = 'pending'
-                   and s.created_at < now() - make_interval(days => $5)) as "overdue!"
+                   and s.created_at < now() - make_interval(days => $5)) as "overdue!",
+                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
+                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -208,6 +213,7 @@ pub(crate) async fn visible_subject(
         created_on: row.created_on,
         status: row.status,
         overdue: row.overdue,
+        edited_on: row.edited_on,
     })
 }
 
@@ -219,6 +225,7 @@ struct SubjectPage {
     badge: Badge,
     can_validate: bool,
     can_withdraw: bool,
+    can_edit: bool,
     comments: Vec<CommentView>,
     extras: PageExtras,
     /// The viewer, to offer them their own comments' actions.
@@ -304,6 +311,7 @@ pub(crate) async fn render_subject_page(
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id).await?;
+    let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
     let status = if extras.comment_error.is_some() || extras.hide_error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -315,6 +323,7 @@ pub(crate) async fn render_subject_page(
         subject,
         can_validate,
         can_withdraw,
+        can_edit,
         comments,
         extras,
         viewer_id: viewer.membership_id,
