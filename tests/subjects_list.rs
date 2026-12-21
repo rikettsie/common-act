@@ -263,3 +263,32 @@ async fn a_hundred_subjects_then_more_without_gaps_or_repeats(db: PgPool) {
     assert!(!partial.contains("<html"), "htmx gets the items only");
     assert_eq!(partial.matches("class=\"subject card\"").count(), 5);
 }
+
+#[sqlx::test]
+async fn search_forgives_typos_missing_letters_and_case(db: PgPool) {
+    let building = building(&db).await;
+    building.subject(&db, "Ascenseur en panne", true).await;
+    building.subject(&db, "Interphone du hall", true).await;
+    for (typed, expected) in [
+        ("acsenseur", "Ascenseur en panne"),
+        ("ASCENSSEUR", "Ascenseur en panne"),
+        ("interfone", "Interphone du hall"),
+        ("asc", "Ascenseur en panne"),
+    ] {
+        let body = building
+            .list(&db, building.bob, &format!("?q={typed}"))
+            .await
+            .body;
+        assert!(body.contains(expected), "{typed} should find {expected}");
+    }
+    let nothing = building.list(&db, building.bob, "?q=zzz").await.body;
+    assert!(nothing.contains("Aucun sujet ne correspond"));
+}
+
+#[sqlx::test]
+async fn a_word_found_only_in_the_description_finds_the_subject(db: PgPool) {
+    let building = building(&db).await;
+    building.subject(&db, "Sous-sol", true).await;
+    let body = building.list(&db, building.bob, "?q=paragraphe").await.body;
+    assert!(body.contains("Sous-sol"), "the description is searched too");
+}

@@ -1,5 +1,7 @@
 //! `GET /subjects` (0023): the subjects the viewer may see, by status view,
-//! tag and French full-text search, 100 at a time.
+//! tag and search, 100 at a time. A search looks in titles and
+//! descriptions, by French full text (accents, plurals) or by trigram
+//! resemblance (typos, missing letters, word beginnings).
 //!
 //! The next ones come from a cursor, not a page number, so subjects created
 //! meanwhile are neither skipped nor repeated. With htmx (`HX-Request`),
@@ -38,6 +40,11 @@ const STATUSES: [SubjectStatus; 8] = [
     SubjectStatus::Withdrawn,
 ];
 const MAX_SEARCH_CHARS: usize = 200;
+/// How closely the typed words must resemble a passage of a subject
+/// (`word_similarity`, 0 to 1) for a search to find it despite typos:
+/// 0.5 lets « acsenseur », « interfone » or « electrisite » through, and
+/// nothing unrelated in the cases we tried.
+const FUZZY_MATCH: f32 = 0.5;
 
 /// The status views: which statuses each one shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -440,8 +447,11 @@ async fn page_of_subjects(
                       (case when s.status = 'pending' and $3 then 0 else 1 end) as grp,
                       (case
                            when $7::text is not null
-                               then ts_rank(s.search_vector,
-                                            websearch_to_tsquery('fr_unaccent', $7))::float8
+                               then greatest(
+                                   ts_rank(s.search_vector,
+                                           websearch_to_tsquery('fr_unaccent', $7)),
+                                   word_similarity(lower(immutable_unaccent($7)), s.search_text)
+                               )::float8
                            when $8 = 'closed'
                                then extract(epoch from coalesce(s.closed_at, s.created_at))::float8
                            else extract(epoch from s.created_at)::float8
@@ -459,7 +469,9 @@ async fn page_of_subjects(
                       or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id
                                  where st.subject_id = s.id and t.name = $6::text::citext))
                  and ($7::text is null
-                      or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $7))
+                      or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $7)
+                      or word_similarity(lower(immutable_unaccent($7)), s.search_text)
+                         >= $13)
            )
            select l.id as "id!: SubjectId", l.title as "title!",
                   l.status as "status!: SubjectStatus",
@@ -488,7 +500,8 @@ async fn page_of_subjects(
         after.map(|cursor| cursor.group),
         after.map(|cursor| cursor.key),
         after.map(|cursor| cursor.id) as Option<SubjectId>,
-        limit
+        limit,
+        FUZZY_MATCH
     )
     .fetch_all(conn)
     .await
