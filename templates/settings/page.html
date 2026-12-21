@@ -30,12 +30,15 @@
     {% for contact in contacts %}
     <li>
       {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
+      {% if !contact.phone_numbers.is_empty() %}<br>{% for (number, href) in contact.phone_links() %}<a href="{{ href }}">{{ number }}</a>{% if !loop.last %} · {% endif %}{% endfor %}{% endif %}
       {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
       <form method="post" action="/settings/syndic-contacts/{{ contact.id }}" data-track-changes>
         <label for="job_title-{{ contact.id }}">Fonction</label>
         <input id="job_title-{{ contact.id }}" name="job_title" maxlength="100" value="{% if let Some(job_title) = contact.job_title %}{{ job_title }}{% endif %}">
         <label for="description-{{ contact.id }}">Description</label>
         <input id="description-{{ contact.id }}" name="description" maxlength="500" value="{% if let Some(description) = contact.description %}{{ description }}{% endif %}">
+        <label for="phone_numbers-{{ contact.id }}">Téléphones (un par ligne)</label>
+        <textarea id="phone_numbers-{{ contact.id }}" name="phone_numbers" rows="2">{{ contact.phone_numbers.join("\n") }}</textarea>
         <button type="submit">Enregistrer</button>
       </form>
       <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit">Retirer</button></form>
@@ -53,6 +56,10 @@
     <p><label for="contact_last_name">Nom</label> <input id="contact_last_name" name="last_name" required maxlength="100" value="{{ contact_form.last_name }}"></p>
     <p><label for="contact_email">E-mail</label> <input id="contact_email" name="email" type="email" required value="{{ contact_form.email }}"></p>
     <p><label for="contact_job_title">Fonction (facultative)</label> <input id="contact_job_title" name="job_title" maxlength="100" value="{{ contact_form.job_title }}"></p>
+    <p>
+      <label for="contact_phone_numbers">Téléphones (facultatifs, un par ligne)</label>
+      <textarea id="contact_phone_numbers" name="phone_numbers" rows="2">{{ contact_form.phone_numbers }}</textarea>
+    </p>
     <p><label for="contact_description">Description (facultative)</label> <input id="contact_description" name="description" maxlength="500" value="{{ contact_form.description }}"></p>
     <p><small>Pour une adresse générique, indiquez par exemple « Service » et « Copropriété ».</small></p>
     <button type="submit">Ajouter le contact</button>

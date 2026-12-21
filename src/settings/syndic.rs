@@ -27,6 +27,17 @@ pub(crate) struct SyndicContact {
     pub(crate) email: String,
     pub(crate) job_title: Option<String>,
     pub(crate) description: Option<String>,
+    pub(crate) phone_numbers: Vec<String>,
+}
+
+impl SyndicContact {
+    /// Each phone number with its `tel:` address.
+    pub(crate) fn phone_links(&self) -> Vec<(&str, String)> {
+        self.phone_numbers
+            .iter()
+            .map(|number| (number.as_str(), tel_href(number)))
+            .collect()
+    }
 }
 
 /// The add-a-contact form, as typed.
@@ -39,19 +50,80 @@ pub(crate) struct ContactForm {
     pub(crate) job_title: String,
     #[serde(default)]
     pub(crate) description: String,
+    /// One number per line.
+    #[serde(default)]
+    pub(crate) phone_numbers: String,
 }
 
-/// A contact's job title and description, as typed in the edit form.
+/// A contact's details, as typed in the edit form.
 #[derive(Debug, Default, Clone, serde::Deserialize)]
 pub(crate) struct DetailsForm {
     #[serde(default)]
     job_title: String,
     #[serde(default)]
     description: String,
+    #[serde(default)]
+    phone_numbers: String,
 }
 
 const MAX_JOB_TITLE_CHARS: usize = 100;
 const MAX_DESCRIPTION_CHARS: usize = 500;
+const MAX_PHONE_NUMBERS: usize = 5;
+const MAX_PHONE_CHARS: usize = 30;
+/// ITU E.164 allows 15 digits; fewer than 4 is no phone number at all.
+const PHONE_DIGITS: std::ops::RangeInclusive<usize> = 4..=15;
+
+/// A contact's details for this community, checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ContactDetails {
+    job_title: Option<String>,
+    description: Option<String>,
+    phone_numbers: Option<Vec<String>>,
+}
+
+/// A phone number as people write it: digits, spaces, dots, dashes and
+/// brackets, with an optional leading `+`.
+fn phone_number(text: &str) -> Result<String, String> {
+    let invalid = || format!("Numéro de téléphone invalide « {text} ».");
+    let digits = text.chars().filter(char::is_ascii_digit).count();
+    let allowed = text
+        .char_indices()
+        .all(|(index, c)| c.is_ascii_digit() || " .-()".contains(c) || (c == '+' && index == 0));
+    if !allowed || !PHONE_DIGITS.contains(&digits) || text.chars().count() > MAX_PHONE_CHARS {
+        return Err(invalid());
+    }
+    Ok(text.to_owned())
+}
+
+/// One number per line; blank lines are skipped. `None` when there is none.
+fn phone_numbers(text: &str) -> Result<Option<Vec<String>>, Vec<String>> {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if lines.len() > MAX_PHONE_NUMBERS {
+        return Err(vec![format!(
+            "Téléphones : {MAX_PHONE_NUMBERS} numéros au plus."
+        )]);
+    }
+    let (numbers, errors): (Vec<_>, Vec<_>) =
+        lines.into_iter().map(phone_number).partition(Result::is_ok);
+    if !errors.is_empty() {
+        return Err(errors.into_iter().filter_map(Result::err).collect());
+    }
+    let numbers: Vec<String> = numbers.into_iter().filter_map(Result::ok).collect();
+    Ok((!numbers.is_empty()).then_some(numbers))
+}
+
+/// The `tel:` address of a checked number: its digits and leading `+`.
+fn tel_href(number: &str) -> String {
+    let dialable: String = number
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
+    format!("tel:{dialable}")
+}
 
 /// An optional text: empty means none.
 fn optional_text(text: &str, max: usize, label: &str) -> Result<Option<String>, String> {
@@ -63,19 +135,26 @@ fn optional_text(text: &str, max: usize, label: &str) -> Result<Option<String>, 
     Ok((!text.is_empty()).then(|| text.to_owned()))
 }
 
-/// The job title and description, checked.
+/// The job title, description and phone numbers, checked.
 fn details(
     job_title: &str,
     description: &str,
-) -> Result<(Option<String>, Option<String>), Vec<String>> {
+    phones: &str,
+) -> Result<ContactDetails, Vec<String>> {
     match (
         optional_text(job_title, MAX_JOB_TITLE_CHARS, "Fonction"),
         optional_text(description, MAX_DESCRIPTION_CHARS, "Description"),
+        phone_numbers(phones),
     ) {
-        (Ok(job_title), Ok(description)) => Ok((job_title, description)),
-        (job_title, description) => Err([job_title.err(), description.err()]
+        (Ok(job_title), Ok(description), Ok(phone_numbers)) => Ok(ContactDetails {
+            job_title,
+            description,
+            phone_numbers,
+        }),
+        (job_title, description, phone_numbers) => Err([job_title.err(), description.err()]
             .into_iter()
             .flatten()
+            .chain(phone_numbers.err().into_iter().flatten())
             .collect()),
     }
 }
@@ -91,7 +170,7 @@ pub(crate) async fn syndic_contacts(
 ) -> Result<Vec<SyndicContact>, AppError> {
     let rows = sqlx::query!(
         r#"select m.id as "id: MembershipId", u.first_name, u.last_name, u.email::text as email,
-                  m.contact_job_title, m.contact_description
+                  m.contact_job_title, m.contact_description, m.contact_phone_numbers
            from memberships m join users u on u.id = m.user_id
            where m.community_id = $1 and m.role = 'syndic'
              and m.status in ('listed', 'invited', 'active')
@@ -109,6 +188,7 @@ pub(crate) async fn syndic_contacts(
             email: row.email.unwrap_or_default(),
             job_title: row.contact_job_title,
             description: row.contact_description,
+            phone_numbers: row.contact_phone_numbers.unwrap_or_default(),
         })
         .collect())
 }
@@ -130,26 +210,25 @@ pub(crate) async fn add_contact(
     let first_name = fields::person_name(&form.first_name, "Prénom");
     let last_name = fields::person_name(&form.last_name, "Nom");
     let email = fields::email(&form.email);
-    let contact_details = details(&form.job_title, &form.description);
-    let (name, email, (job_title, description)) =
-        match (first_name, last_name, email, contact_details) {
-            (Ok(first_name), Ok(last_name), Ok(email), Ok(contact_details)) => (
-                PersonName {
-                    first_name,
-                    last_name,
-                },
-                email,
-                contact_details,
-            ),
-            (first_name, last_name, email, contact_details) => {
-                let errors = [first_name.err(), last_name.err(), email.err()]
-                    .into_iter()
-                    .flatten()
-                    .chain(contact_details.err().into_iter().flatten())
-                    .collect();
-                return render_settings(&state, cs, refused(form, errors)).await;
-            }
-        };
+    let contact_details = details(&form.job_title, &form.description, &form.phone_numbers);
+    let (name, email, contact_details) = match (first_name, last_name, email, contact_details) {
+        (Ok(first_name), Ok(last_name), Ok(email), Ok(contact_details)) => (
+            PersonName {
+                first_name,
+                last_name,
+            },
+            email,
+            contact_details,
+        ),
+        (first_name, last_name, email, contact_details) => {
+            let errors = [first_name.err(), last_name.err(), email.err()]
+                .into_iter()
+                .flatten()
+                .chain(contact_details.err().into_iter().flatten())
+                .collect();
+            return render_settings(&state, cs, refused(form, errors)).await;
+        }
+    };
 
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     sqlx::query!(
@@ -181,14 +260,7 @@ pub(crate) async fn add_contact(
     let user = find_or_create_user(&mut tx, &email, Some(&name))
         .await
         .map_err(AppError::internal)?;
-    let contact = listed_contact(
-        &mut tx,
-        cs.community.id,
-        user,
-        job_title.as_deref(),
-        description.as_deref(),
-    )
-    .await?;
+    let contact = listed_contact(&mut tx, cs.community.id, user, &contact_details).await?;
     record_member_event(
         &mut tx,
         cs.community.id,
@@ -209,23 +281,24 @@ async fn listed_contact(
     conn: &mut PgConnection,
     community: CommunityId,
     user: UserId,
-    job_title: Option<&str>,
-    description: Option<&str>,
+    contact_details: &ContactDetails,
 ) -> Result<MembershipId, AppError> {
     sqlx::query_scalar!(
         r#"insert into memberships (community_id, user_id, role, status, invited_at, digest_enabled,
-                                    contact_job_title, contact_description)
-           values ($1, $2, 'syndic', 'listed', null, false, $3, $4)
+                                    contact_job_title, contact_description, contact_phone_numbers)
+           values ($1, $2, 'syndic', 'listed', null, false, $3, $4, $5)
            on conflict (community_id, user_id) do update
                set status = 'listed', removed_at = null, invited_at = null, joined_at = null,
                    contact_job_title = excluded.contact_job_title,
-                   contact_description = excluded.contact_description
+                   contact_description = excluded.contact_description,
+                   contact_phone_numbers = excluded.contact_phone_numbers
                where memberships.role = 'syndic' and memberships.status = 'removed'
            returning id as "id: MembershipId""#,
         community as CommunityId,
         user as UserId,
-        job_title,
-        description
+        contact_details.job_title.as_deref(),
+        contact_details.description.as_deref(),
+        contact_details.phone_numbers.as_deref()
     )
     .fetch_one(conn)
     .await
@@ -240,7 +313,7 @@ pub(crate) async fn update_contact(
     Path(contact): Path<MembershipId>,
     Form(form): Form<DetailsForm>,
 ) -> Result<Response, AppError> {
-    let (job_title, description) = match details(&form.job_title, &form.description) {
+    let new = match details(&form.job_title, &form.description, &form.phone_numbers) {
         Ok(details) => details,
         Err(errors) => {
             let shown = SettingsState {
@@ -252,7 +325,7 @@ pub(crate) async fn update_contact(
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let current = sqlx::query!(
-        "select contact_job_title, contact_description from memberships
+        "select contact_job_title, contact_description, contact_phone_numbers from memberships
          where id = $1 and community_id = $2 and role = 'syndic'
            and status in ('listed', 'invited', 'active')
          for update",
@@ -263,14 +336,22 @@ pub(crate) async fn update_contact(
     .await
     .map_err(AppError::internal)?
     .ok_or(AppError::NotFound)?;
-    if current.contact_job_title == job_title && current.contact_description == description {
+    let old = ContactDetails {
+        job_title: current.contact_job_title,
+        description: current.contact_description,
+        phone_numbers: current.contact_phone_numbers,
+    };
+    if old == new {
         return Ok(Redirect::to("/settings").into_response());
     }
     sqlx::query!(
-        "update memberships set contact_job_title = $2, contact_description = $3 where id = $1",
+        "update memberships
+         set contact_job_title = $2, contact_description = $3, contact_phone_numbers = $4
+         where id = $1",
         contact as MembershipId,
-        job_title,
-        description
+        new.job_title.as_deref(),
+        new.description.as_deref(),
+        new.phone_numbers.as_deref()
     )
     .execute(&mut *tx)
     .await
@@ -321,4 +402,39 @@ pub(crate) async fn remove_contact(
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("syndic contact removed");
     Ok(Redirect::to("/settings").into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phone_numbers_are_read_one_per_line() {
+        assert_eq!(
+            phone_numbers(" 01 23 45 67 89 \r\n\n+33 (0)6.12.34.56.78"),
+            Ok(Some(vec![
+                "01 23 45 67 89".to_owned(),
+                "+33 (0)6.12.34.56.78".to_owned()
+            ]))
+        );
+        assert_eq!(phone_numbers(" \n "), Ok(None));
+    }
+
+    #[test]
+    fn a_plus_inside_letters_or_too_few_digits_make_a_number_invalid() {
+        for text in ["06 12 + 34", "appelez-moi", "12", "0612345678901234567"] {
+            assert!(phone_number(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn more_than_five_numbers_are_refused() {
+        let six = "0102030405\n".repeat(6);
+        assert!(phone_numbers(&six).is_err());
+    }
+
+    #[test]
+    fn tel_links_keep_digits_and_the_leading_plus() {
+        assert_eq!(tel_href("+33 (0)6.12-34"), "tel:+33061234");
+    }
 }

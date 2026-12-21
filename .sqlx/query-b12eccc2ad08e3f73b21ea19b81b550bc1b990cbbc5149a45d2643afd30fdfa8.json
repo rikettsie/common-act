@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select m.id as \"id: MembershipId\", u.first_name, u.last_name, u.email::text as email,\n                  m.contact_job_title, m.contact_description\n           from memberships m join users u on u.id = m.user_id\n           where m.community_id = $1 and m.role = 'syndic'\n             and m.status in ('listed', 'invited', 'active')\n           order by u.last_name, u.first_name",
+  "query": "select m.id as \"id: MembershipId\", u.first_name, u.last_name, u.email::text as email,\n                  m.contact_job_title, m.contact_description, m.contact_phone_numbers\n           from memberships m join users u on u.id = m.user_id\n           where m.community_id = $1 and m.role = 'syndic'\n             and m.status in ('listed', 'invited', 'active')\n           order by u.last_name, u.first_name",
   "describe": {
     "columns": [
       {
@@ -63,6 +63,17 @@
             "name": "contact_description"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
       }
     ],
     "parameters": {
@@ -76,8 +87,9 @@
       true,
       null,
       true,
+      true,
       true
     ]
   },
-  "hash": "6920ca8282e71d211afd7f4c587e4764e0c5a0c1b0e78979093749853424dd05"
+  "hash": "b12eccc2ad08e3f73b21ea19b81b550bc1b990cbbc5149a45d2643afd30fdfa8"
 }

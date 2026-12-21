@@ -420,6 +420,88 @@ mod syndic_contacts {
         assert!(page.body.contains("À contacter pour les travaux"));
     }
 
+    async fn add_with_phones(building: &Building, phones: &str) -> Reply {
+        post_form(
+            &building.app,
+            "demo",
+            "/settings/syndic-contacts",
+            &building.cs_cookie,
+            &[
+                ("first_name", "Gilles"),
+                ("last_name", "Gestion"),
+                ("email", "gilles@cabinet.test"),
+                ("phone_numbers", phones),
+            ],
+        )
+        .await
+    }
+
+    async fn phone_numbers(db: &PgPool) -> Option<Vec<String>> {
+        sqlx::query_scalar("select contact_phone_numbers from memberships where role = 'syndic'")
+            .fetch_one(db)
+            .await
+            .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn a_contact_can_have_several_phone_numbers(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add_with_phones(&building, " 01 23 45 67 89\r\n\r\n+33 6 12 34 56 78 ").await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+        assert_eq!(
+            phone_numbers(&db).await,
+            Some(vec![
+                "01 23 45 67 89".to_owned(),
+                "+33 6 12 34 56 78".to_owned()
+            ])
+        );
+        let page = get(
+            &building.app,
+            "demo",
+            "/settings",
+            Some(&building.cs_cookie),
+        )
+        .await;
+        assert!(
+            page.body
+                .contains("<a href=\"tel:0123456789\">01 23 45 67 89</a>"),
+            "{}",
+            page.body
+        );
+        assert!(
+            page.body
+                .contains("<a href=\"tel:+33612345678\">+33 6 12 34 56 78</a>")
+        );
+    }
+
+    #[sqlx::test]
+    async fn phone_numbers_are_optional(db: PgPool) {
+        let building = building(&db).await;
+        add_with_phones(&building, "  ").await;
+        assert_eq!(phone_numbers(&db).await, None);
+    }
+
+    #[sqlx::test]
+    async fn an_invalid_phone_number_is_refused(db: PgPool) {
+        let building = building(&db).await;
+        let reply = add_with_phones(&building, "01 23 45 67 89\nappelez-moi").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(
+            reply
+                .body
+                .contains("Numéro de téléphone invalide « appelez-moi »."),
+            "{}",
+            reply.body
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("select count(*) from memberships where role = 'syndic'")
+                .fetch_one(&db)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+
     #[sqlx::test]
     async fn both_details_are_optional(db: PgPool) {
         let building = building(&db).await;

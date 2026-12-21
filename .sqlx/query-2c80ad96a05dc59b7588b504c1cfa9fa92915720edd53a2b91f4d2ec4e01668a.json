@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select contact_job_title, contact_description from memberships\n         where id = $1 and community_id = $2 and role = 'syndic'\n           and status in ('listed', 'invited', 'active')\n         for update",
+  "query": "select contact_job_title, contact_description, contact_phone_numbers from memberships\n         where id = $1 and community_id = $2 and role = 'syndic'\n           and status in ('listed', 'invited', 'active')\n         for update",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "contact_description"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
       }
     ],
     "parameters": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       true,
+      true,
       true
     ]
   },
-  "hash": "97d723cc2c6c7dec027c7e62d5c76815a93d727068e6c9434e9f887611a6b3c5"
+  "hash": "2c80ad96a05dc59b7588b504c1cfa9fa92915720edd53a2b91f4d2ec4e01668a"
 }
