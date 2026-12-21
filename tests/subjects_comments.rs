@@ -509,3 +509,18 @@ mod syndic_response {
         assert_eq!(count(&db).await, 0);
     }
 }
+
+#[sqlx::test]
+async fn the_discussion_updates_in_place_with_htmx(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .comment(&db, building.neighbour, building.open, "Avis")
+        .await;
+    let page = building.page(&db, building.neighbour, building.open).await;
+    assert!(page.contains("id=\"discussion\""));
+    assert!(page.contains("hx-boost=\"true\" hx-target=\"#discussion\" hx-select=\"#discussion\""));
+    assert!(
+        page.contains("hx-select=\"#edit-comment-form\""),
+        "edit in place"
+    );
+}

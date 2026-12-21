@@ -85,7 +85,10 @@ fn no_page_template_has_inline_script_or_style() {
                 .is_some_and(|extension| extension == "html")
             {
                 let text = std::fs::read_to_string(&path).unwrap();
-                if text.contains("style=") || text.contains("<style") || text.contains("<script") {
+                let inline_script = text
+                    .match_indices("<script")
+                    .any(|(at, _)| !text[at..].split('>').next().unwrap_or("").contains(" src="));
+                if text.contains("style=") || text.contains("<style") || inline_script {
                     offenders.push(path.display().to_string());
                 }
             }

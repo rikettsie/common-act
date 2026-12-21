@@ -18,6 +18,8 @@
   <meta name="referrer" content="no-referrer">
   <title>{% block title %}{% endblock %} — {{ layout.site_name() }}</title>
   <link rel="stylesheet" href="{{ layout.stylesheet }}">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+  <script src="{{ layout.htmx }}" defer></script>
 </head>
 <body>
   <a class="skip" href="#content">Aller au contenu</a>

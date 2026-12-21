@@ -3,13 +3,16 @@
 {% block content %}
   <p><a href="/subjects/{{ subject }}#comment-{{ comment }}">Retour au sujet</a></p>
   <h1>Modifier mon commentaire</h1>
-  <form method="post" action="/subjects/{{ subject }}/comments/{{ comment }}/edit">
+  <form method="post" action="/subjects/{{ subject }}/comments/{{ comment }}/edit" id="edit-comment-form">
     {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
     <p>
       <label for="body">Commentaire</label>
       <textarea id="body" name="body" required rows="8" maxlength="10000">{{ body }}</textarea>
       <small>La mention « modifié » s'affichera à côté de la date.</small>
     </p>
-    <button type="submit">Enregistrer</button>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/subjects/{{ subject }}#comment-{{ comment }}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

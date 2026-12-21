@@ -29,7 +29,8 @@
   {% if can_validate %}<p><small>Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.</small></p>{% endif %}
   {% endif %}
 
-  <section class="discussion" aria-labelledby="discussion-title">
+  <section class="discussion" id="discussion" aria-labelledby="discussion-title"
+           hx-boost="true" hx-target="#discussion" hx-select="#discussion" hx-swap="outerHTML" hx-push-url="false">
     <h2 id="discussion-title">Discussion</h2>
     {% if comments.is_empty() %}
     <p>Aucun commentaire pour l'instant.</p>
@@ -50,7 +51,9 @@
         <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
         {% if comment.author_id == viewer_id %}
         <div class="comment-actions">
-          <a href="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit">Modifier</a>
+          <a href="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit"
+             hx-boost="false" hx-get="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit"
+             hx-target="closest li" hx-select="#edit-comment-form" hx-swap="innerHTML">Modifier</a>
           <form method="post" action="/subjects/{{ subject.id }}/comments/{{ comment.id }}/delete">
             <button type="submit" class="link">Supprimer</button>
           </form>

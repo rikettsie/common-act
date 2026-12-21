@@ -75,3 +75,14 @@ async fn community_pages_name_the_community_and_link_the_privacy_notice(db: PgPo
     assert!(body.contains("href=\"/privacy\""));
     assert!(body.contains("<title>Connexion — demo</title>"), "{body}");
 }
+
+#[sqlx::test]
+async fn every_page_loads_htmx_without_eval_or_inline_styles(db: PgPool) {
+    support::community(&db, "demo").await;
+    let body = get(&app(&db), "demo", "/login", None).await.body;
+    assert!(body.contains(&format!(
+        "<script src=\"/static/{APP_VERSION}/js/htmx.min.js\" defer></script>"
+    )));
+    assert!(body.contains("\"allowEval\":false"));
+    assert!(body.contains("includeIndicatorStyles"));
+}
