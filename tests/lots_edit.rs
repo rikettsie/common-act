@@ -309,3 +309,22 @@ async fn owner_outside_the_cs_cannot_correct_tantiemes(db: PgPool) {
     .await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
 }
+
+#[sqlx::test]
+async fn the_lot_edit_pages_offer_to_cancel_back_to_the_lots(db: PgPool) {
+    let building = building(&db).await;
+    for page in ["tantiemes", "owner"] {
+        let body = get(
+            &building.app,
+            "demo",
+            &format!("/lots/{}/{page}", building.flat),
+            Some(&building.cookie),
+        )
+        .await
+        .body;
+        assert!(
+            body.contains("<a class=\"button secondary\" href=\"/lots\">Annuler</a>"),
+            "{page}"
+        );
+    }
+}

@@ -127,3 +127,19 @@ async fn an_empty_title_is_refused(db: PgPool) {
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(reply.body.contains("Donnez un titre au sujet."));
 }
+
+#[sqlx::test]
+async fn the_edit_page_offers_to_cancel_back_to_the_subject(db: PgPool) {
+    let (author, _, subject) = setup(&db, true).await;
+    let body = get(
+        &app(&db),
+        "demo",
+        &format!("/subjects/{subject}/edit"),
+        Some(&sign_in(&db, author).await),
+    )
+    .await
+    .body;
+    assert!(body.contains(&format!(
+        "<a class=\"button secondary\" href=\"/subjects/{subject}\">Annuler</a>"
+    )));
+}

@@ -18,6 +18,9 @@
       <label for="description">Description</label>
       <textarea id="description" name="description" required rows="10" maxlength="20000">{{ form.description }}</textarea>
     </p>
-    <button type="submit">Enregistrer</button>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/subjects/{{ subject }}">Annuler</a>
+    </div>
   </form>
 {% endblock %}
