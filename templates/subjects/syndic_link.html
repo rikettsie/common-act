@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Décision à exécuter : {{ dossier.title }}{% endblock %}
+{% block content %}
+  <p class="meta">Conseil syndical de {{ community_name }}</p>
+  <h1>{{ dossier.title }}</h1>
+  <section class="card" aria-labelledby="request-title">
+    <h2 id="request-title">Demande du conseil syndical</h2>
+    <div class="prose">{% for paragraph in dossier.request %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    <p>{% if dossier.acknowledged %}Vous avez accusé réception de cette demande. Signalez-nous la fin des travaux quand elle sera faite.{% else %}Merci de nous indiquer la prise en charge, puis la réalisation.{% endif %}</p>
+    <form method="post">
+      <label for="comment">Un commentaire pour les copropriétaires (facultatif), publié sur la page du sujet</label>
+      <textarea id="comment" name="comment" rows="3" maxlength="10000"{% if error.is_some() %} aria-invalid="true" aria-describedby="comment-error"{% endif %}>{{ comment }}</textarea>
+      {% if let Some(error) = error %}<p role="alert" id="comment-error">{{ error }}</p>{% endif %}
+      <div class="actions-row">
+        {% if !dossier.acknowledged %}<button type="submit" name="action" value="acknowledge">Accuser réception</button>{% endif %}
+        <button type="submit" name="action" value="done"{% if !dossier.acknowledged %} class="secondary"{% endif %}>Signaler comme terminé</button>
+      </div>
+    </form>
+    <p><small>Vous pouvez aussi répondre directement à l'e-mail : votre réponse parviendra à tous les membres du conseil syndical.</small></p>
+  </section>
+{% endblock %}

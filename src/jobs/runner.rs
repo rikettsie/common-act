@@ -19,6 +19,7 @@ use crate::polls::results::{
 use crate::subjects::notify::{
     send_subject_abandoned, send_subject_opened, send_subject_pending, send_subject_reminder,
 };
+use crate::subjects::syndic_notify::{send_handoff, send_syndic_acknowledged, send_syndic_done};
 
 /// Runs the application's jobs, with what their handlers need.
 pub struct AppJobRunner<M: Mailer> {
@@ -58,6 +59,15 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::SubjectAbandonedEmail(payload) => {
                 send_subject_abandoned(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::HandoffEmail(payload) => {
+                send_handoff(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::SyndicAcknowledgedEmail(payload) => {
+                send_syndic_acknowledged(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::SyndicDoneEmail(payload) => {
+                send_syndic_done(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
             Job::SubjectReminderEmail(payload) => {
                 send_subject_reminder(&self.db, self.mailer.as_ref(), &self.links, payload).await

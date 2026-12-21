@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects\n         set status = 'handed_to_syndic', syndic_visible_at = coalesce(syndic_visible_at, now()),\n             updated_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07fff131122c9e0d3618f11e821f78910a3322c4e139fbfcdcc344c656839d41"
+}

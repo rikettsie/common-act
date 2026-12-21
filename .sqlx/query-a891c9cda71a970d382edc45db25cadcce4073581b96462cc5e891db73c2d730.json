@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tokens set revoked_at = now()\n             where handoff_id = $1 and used_at is null and revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a891c9cda71a970d382edc45db25cadcce4073581b96462cc5e891db73c2d730"
+}

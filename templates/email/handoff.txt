@@ -1,0 +1,23 @@
+{% extends "email/layout.txt" %}
+{% block content %}Madame, Monsieur,
+
+Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ handoff.certified_on }}.
+
+Objet : {{ handoff.title }}
+
+{% for paragraph in handoff.proposal %}> {{ paragraph }}
+{% endfor %}
+Résultat : adoptée par {{ handoff.yes }} tantièmes contre {{ handoff.no }} ({{ handoff.abstain }} en abstention) ; participation de {{ handoff.turnout_percent }} % des tantièmes.
+
+Demande :
+{% for paragraph in handoff.request %}{{ paragraph }}
+{% endfor %}
+Merci de nous indiquer la prise en charge, puis la réalisation :
+
+Accuser réception : {{ handoff.acknowledge_url }}
+Signaler comme terminé : {{ handoff.done_url }}
+
+Ces liens sont propres à votre cabinet et ne demandent pas de connexion. Vous pouvez aussi répondre directement à cet e-mail : votre réponse parviendra à tous les membres du conseil syndical.
+
+Cordialement,
+Le conseil syndical de {{ handoff.community_name }}{% endblock %}

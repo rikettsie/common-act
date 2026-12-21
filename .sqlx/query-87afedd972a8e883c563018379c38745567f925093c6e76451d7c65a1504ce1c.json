@@ -1,0 +1,111 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.membership_id as \"member!: MembershipId\",\n                  (t.revoked_at is not null or t.expires_at <= now()) as \"dead!\",\n                  m.status as \"member_status: MembershipStatus\",\n                  h.subject_id as \"subject: SubjectId\", h.request_text,\n                  h.acknowledged_at is not null as \"acknowledged!\",\n                  h.done_at is not null as \"done!\", s.title\n           from tokens t\n           join syndic_handoffs h on h.id = t.handoff_id\n           join subjects s on s.id = h.subject_id\n           join memberships m on m.id = t.membership_id\n           where t.token_hash = $1 and t.purpose = 'syndic_action' and t.community_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member!: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tokens",
+            "name": "membership_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "dead!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "member_status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "syndic_handoffs",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "request_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "syndic_handoffs",
+            "name": "request_text"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "acknowledged!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "done!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "87afedd972a8e883c563018379c38745567f925093c6e76451d7c65a1504ce1c"
+}

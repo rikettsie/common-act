@@ -1,0 +1,245 @@
+//! The handoff emails, sent by jobs (0032): email 12 to each Syndic
+//! contact, with personal links created just before sending, and email 13
+//! when the Syndic, or the CS for them, records a step.
+
+use sqlx::PgPool;
+
+use crate::domain::enums::MembershipStatus;
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
+use crate::domain::subdomain::Subdomain;
+use crate::jobs::JobError;
+use crate::jobs::job::SubjectEmail;
+use crate::links::Links;
+use crate::mail::Mailer;
+use crate::mail::templates::{
+    HandoffMention, SyndicUpdateMention, handoff_email, syndic_update_email,
+};
+use crate::polls::notify::percent;
+use crate::security::token::SecretToken;
+use crate::settings::identity::paragraphs;
+use crate::subjects::syndic_link::SYNDIC_LINK_PATH;
+
+/// How long a Syndic link works, if the work is never reported done.
+const SYNDIC_LINK_DAYS: i32 = 365;
+
+fn retryable(error: impl std::fmt::Display) -> JobError {
+    JobError::Retryable(format!("handoff email: {error}"))
+}
+
+fn permanent(reason: &str) -> JobError {
+    JobError::Permanent(format!("handoff email: {reason}"))
+}
+
+/// Runs the `email.handoff` job (email 12), unless the work was reported
+/// done or the contact left meanwhile.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_handoff<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    let row = sqlx::query!(
+        r#"select r.email::text as "email?", r.id as "user: UserId",
+                  rm.status as "recipient_status: MembershipStatus",
+                  h.id as handoff, h.request_text, h.done_at is not null as "done!",
+                  s.title, c.name as community_name, c.subdomain,
+                  p.question as "question?", p.yes_weight, p.no_weight, p.abstain_weight,
+                  p.total_weight,
+                  to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as certified_on,
+                  array(select u.email::text from cs_mandates cm
+                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'
+                        join users u on u.id = mm.user_id
+                        where cm.community_id = s.community_id and cm.ended_on is null
+                        order by u.email) as "cs_emails!: Vec<String>"
+           from syndic_handoffs h
+           join subjects s on s.id = h.subject_id
+           join communities c on c.id = s.community_id
+           join memberships rm on rm.id = $3 and rm.community_id = s.community_id
+           join users r on r.id = rm.user_id
+           left join lateral (
+               select * from polls where subject_id = s.id and status = 'certified'
+               order by certified_at desc limit 1
+           ) p on true
+           where s.id = $1 and s.community_id = $2"#,
+        job.subject_id as SubjectId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(retryable)?
+    .ok_or_else(|| permanent("no such handoff or recipient"))?;
+    let Some(email) = row.email else {
+        return Err(permanent("recipient without an address"));
+    };
+    if row.done || row.recipient_status != MembershipStatus::Active {
+        tracing::info!("handoff email not sent: done, or contact left");
+        return Ok(());
+    }
+    let token = syndic_link(db, &job, row.handoff, row.user).await?;
+    let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
+    let link = links.community_url(&subdomain, &format!("{SYNDIC_LINK_PATH}{}", token.expose()));
+    let acknowledge_url = format!("{link}?action=acknowledge");
+    let done_url = format!("{link}?action=done");
+    let (yes, no, abstain, total) = (
+        row.yes_weight.unwrap_or(0),
+        row.no_weight.unwrap_or(0),
+        row.abstain_weight.unwrap_or(0),
+        row.total_weight.unwrap_or(0),
+    );
+    let proposal = row.question.as_deref().map(paragraphs).unwrap_or_default();
+    let request = paragraphs(&row.request_text);
+    let mention = HandoffMention {
+        community_name: &row.community_name,
+        title: &row.title,
+        proposal: &proposal,
+        certified_on: row.certified_on.as_deref().unwrap_or("?"),
+        yes,
+        no,
+        abstain,
+        turnout_percent: percent(yes.saturating_add(no).saturating_add(abstain), total),
+        request: &request,
+        acknowledge_url: &acknowledge_url,
+        done_url: &done_url,
+    };
+    let reply_to = row
+        .cs_emails
+        .iter()
+        .filter_map(|address| address.parse().ok())
+        .collect();
+    let to = email.parse().map_err(|_| permanent("invalid address"))?;
+    let message = handoff_email(to, reply_to, &mention).map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// A new personal link for the contact of `job` on `handoff`; the one sent
+/// before, if still valid, stops working.
+async fn syndic_link(
+    db: &PgPool,
+    job: &SubjectEmail,
+    handoff: uuid::Uuid,
+    user: UserId,
+) -> Result<SecretToken, JobError> {
+    let token = SecretToken::generate().map_err(retryable)?;
+    let token_hash = token.hash();
+    let mut tx = db.begin().await.map_err(retryable)?;
+    sqlx::query!(
+        "update tokens set revoked_at = now()
+         where purpose = 'syndic_action' and handoff_id = $1 and membership_id = $2
+           and used_at is null and revoked_at is null",
+        handoff,
+        job.recipient as MembershipId
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(retryable)?;
+    sqlx::query!(
+        "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, handoff_id,
+                             expires_at)
+         values ($1, 'syndic_action', $2, $3, $4, $5, now() + make_interval(days => $6))",
+        token_hash.as_bytes(),
+        user as UserId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId,
+        handoff,
+        SYNDIC_LINK_DAYS
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(retryable)?;
+    tx.commit().await.map_err(retryable)?;
+    Ok(token)
+}
+
+/// Runs the `email.syndic_acknowledged` job (email 13).
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_syndic_acknowledged<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    send_update(db, mailer, links, job, "syndic_acknowledged").await
+}
+
+/// Runs the `email.syndic_done` job (email 13, to every member).
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_syndic_done<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    send_update(db, mailer, links, job, "syndic_done").await
+}
+
+async fn send_update<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+    kind: &str,
+) -> Result<(), JobError> {
+    let row = sqlx::query!(
+        r#"select r.email::text as "email?", r.first_name as "first_name?",
+                  rm.status as "recipient_status: MembershipStatus",
+                  s.title, c.name as community_name, c.subdomain,
+                  to_char(e.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "date!",
+                  coalesce((e.data ->> 'comment')::boolean, false) as "with_comment!",
+                  coalesce((e.data ->> 'recorded_by_cs')::boolean, false) as "recorded_by_cs!"
+           from subjects s
+           join communities c on c.id = s.community_id
+           join memberships rm on rm.id = $3 and rm.community_id = s.community_id
+           join users r on r.id = rm.user_id
+           join lateral (
+               select created_at, data from subject_events
+               where subject_id = s.id and kind = $4
+               order by id desc limit 1
+           ) e on true
+           where s.id = $1 and s.community_id = $2"#,
+        job.subject_id as SubjectId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId,
+        kind
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(retryable)?
+    .ok_or_else(|| permanent("no such step or recipient"))?;
+    let (Some(email), Some(first_name)) = (row.email, row.first_name) else {
+        return Err(permanent("recipient without an address or a name"));
+    };
+    if row.recipient_status != MembershipStatus::Active {
+        tracing::info!("Syndic update email not sent: recipient left");
+        return Ok(());
+    }
+    let done = kind == "syndic_done";
+    let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
+    let url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
+    let privacy_url = links.community_url(&subdomain, "/privacy");
+    let mention = SyndicUpdateMention {
+        recipient_first_name: &first_name,
+        title: &row.title,
+        date: &row.date,
+        done,
+        with_comment: row.with_comment,
+        recorded_by_cs: row.recorded_by_cs,
+        url: &url,
+    };
+    let to = email.parse().map_err(|_| permanent("invalid address"))?;
+    let message =
+        syndic_update_email(to, &row.community_name, &privacy_url, &mention).map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}

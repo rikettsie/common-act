@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tokens set revoked_at = now()\n         where purpose = 'syndic_action' and handoff_id = $1 and membership_id = $2\n           and used_at is null and revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "939967c64d51d8ff67c878cf27b7507b14c3784b87eba46e9a68f4484df8803e"
+}

@@ -12,10 +12,13 @@ pub(crate) mod comments;
 pub(crate) mod create;
 pub(crate) mod edit;
 pub(crate) mod ending;
+pub(crate) mod handoff;
 pub(crate) mod history;
 pub(crate) mod list;
 pub mod notify;
 pub(crate) mod participants;
+pub(crate) mod syndic_link;
+pub mod syndic_notify;
 pub(crate) mod tags;
 pub(crate) mod timeline;
 pub(crate) mod view;
@@ -63,6 +66,15 @@ pub(crate) fn routes() -> Router<AppState> {
             post(workflow::withdraw_subject),
         )
         .route("/subjects/{subject_id}/close", post(ending::close_subject))
+        .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
+        .route(
+            "/subjects/{subject_id}/syndic-status",
+            post(handoff::record_for_syndic),
+        )
+        .route(
+            "/syndic/{token}",
+            get(syndic_link::syndic_link_page).post(syndic_link::syndic_link_step),
+        )
         .route(
             "/subjects/{subject_id}/reopen",
             post(ending::reopen_subject),

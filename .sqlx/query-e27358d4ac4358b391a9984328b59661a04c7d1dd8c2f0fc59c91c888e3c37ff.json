@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update syndic_handoffs\n         set acknowledged_at = coalesce(acknowledged_at, now()),\n             done_at = case when $2 then now() else done_at end\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e27358d4ac4358b391a9984328b59661a04c7d1dd8c2f0fc59c91c888e3c37ff"
+}
