@@ -5,7 +5,7 @@
 
 use sqlx::{PgConnection, PgPool};
 
-use crate::domain::enums::{MembershipStatus, PollStatus};
+use crate::domain::enums::{CsMotionStatus, MembershipStatus, PollOutcome, PollStatus};
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
@@ -14,8 +14,10 @@ use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
 use crate::mail::templates::{
-    PollOpenedMention, PollReminderMention, poll_opened_email, poll_reminder_email,
+    PollClosedMention, PollOpenedMention, PollReminderMention, poll_closed_email,
+    poll_opened_email, poll_reminder_email,
 };
+use crate::polls::close::outcome_label;
 use crate::polls::email_vote::VOTE_LINK_PATH;
 use crate::security::token::SecretToken;
 use crate::settings::identity::paragraphs;
@@ -307,6 +309,103 @@ pub async fn send_poll_reminder<M: Mailer>(
         &mention,
     )
     .map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// Runs the `email.poll_closed` job (email 08) for one CS member, unless
+/// they left or the motion was settled meanwhile.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_poll_closed<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: PollEmail,
+) -> Result<(), JobError> {
+    let row = sqlx::query!(
+        r#"select r.email::text as "email?", r.first_name as "first_name?",
+                  rm.status as "recipient_status: MembershipStatus",
+                  s.id as "subject: SubjectId", s.title, c.name as community_name, c.subdomain,
+                  p.outcome as "outcome: PollOutcome", p.yes_weight, p.no_weight,
+                  p.abstain_weight, p.total_weight, p.households_voted, p.households_total,
+                  m.status as "motion_status: CsMotionStatus", m.cs_size, m.majority_required,
+                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',
+                          'DD/MM/YYYY') as "last_day!"
+           from polls p
+           join subjects s on s.id = p.subject_id
+           join communities c on c.id = p.community_id
+           join cs_motions m on m.poll_id = p.id and m.kind = 'poll_certification'
+           join memberships rm on rm.id = $3 and rm.community_id = p.community_id
+           join users r on r.id = rm.user_id
+           where p.id = $1 and p.community_id = $2
+           order by m.created_at desc
+           limit 1"#,
+        job.poll_id as PollId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(retryable)?
+    .ok_or_else(|| JobError::Permanent("poll closed email: no such poll or motion".to_owned()))?;
+    let (
+        Some(email),
+        Some(first_name),
+        Some(outcome),
+        Some(yes),
+        Some(no),
+        Some(abstain),
+        Some(total),
+        Some(voters),
+        Some(electors),
+    ) = (
+        row.email,
+        row.first_name,
+        row.outcome,
+        row.yes_weight,
+        row.no_weight,
+        row.abstain_weight,
+        row.total_weight,
+        row.households_voted,
+        row.households_total,
+    )
+    else {
+        return Err(JobError::Permanent(
+            "poll closed email: results or recipient missing".to_owned(),
+        ));
+    };
+    if row.recipient_status != MembershipStatus::Active
+        || row.motion_status != CsMotionStatus::Pending
+    {
+        tracing::info!("poll closed email not sent: recipient left or motion settled");
+        return Ok(());
+    }
+    let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
+    let url = links.community_url(&subdomain, &format!("/subjects/{}#poll", row.subject));
+    let privacy_url = links.community_url(&subdomain, "/privacy");
+    let mention = PollClosedMention {
+        recipient_first_name: &first_name,
+        title: &row.title,
+        yes,
+        no,
+        abstain,
+        outcome: outcome_label(outcome),
+        voters: i64::from(voters),
+        electors: i64::from(electors),
+        turnout_percent: percent(yes.saturating_add(no).saturating_add(abstain), total),
+        cs_majority: i64::from(row.majority_required),
+        cs_size: i64::from(row.cs_size),
+        last_day: &row.last_day,
+        url: &url,
+    };
+    let to = email
+        .parse()
+        .map_err(|_| JobError::Permanent("poll closed email: invalid address".to_owned()))?;
+    let message =
+        poll_closed_email(to, &row.community_name, &privacy_url, &mention).map_err(retryable)?;
     mailer.send(&message).await?;
     Ok(())
 }

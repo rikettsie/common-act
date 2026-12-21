@@ -1,0 +1,259 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.email::text as \"email?\", r.first_name as \"first_name?\",\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  s.id as \"subject: SubjectId\", s.title, c.name as community_name, c.subdomain,\n                  p.outcome as \"outcome: PollOutcome\", p.yes_weight, p.no_weight,\n                  p.abstain_weight, p.total_weight, p.households_voted, p.households_total,\n                  m.status as \"motion_status: CsMotionStatus\", m.cs_size, m.majority_required,\n                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\"\n           from polls p\n           join subjects s on s.id = p.subject_id\n           join communities c on c.id = p.community_id\n           join cs_motions m on m.poll_id = p.id and m.kind = 'poll_certification'\n           join memberships rm on rm.id = $3 and rm.community_id = p.community_id\n           join users r on r.id = rm.user_id\n           where p.id = $1 and p.community_id = $2\n           order by m.created_at desc\n           limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient_status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "outcome: PollOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "poll_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected",
+                "rejected_no_votes"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "yes_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "yes_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "no_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "no_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "abstain_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "abstain_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "total_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "total_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "households_voted",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_voted"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "households_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_total"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "motion_status: CsMotionStatus",
+        "type_info": {
+          "Custom": {
+            "name": "cs_motion_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "cs_size",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "cs_size"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "majority_required",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "majority_required"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "last_day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1407fdbc5332cfac69e63b998e57e0d00d5b4406d8bf92c3ed983baedde4d334"
+}

@@ -690,6 +690,107 @@ pub fn poll_reminder_email(
     })
 }
 
+/// A closed poll as email 08 shows it (`trmails/08-certification-requise.md`):
+/// totals and participation, never the voters' names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollClosedMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// Tantièmes that voted yes.
+    pub yes: i64,
+    /// Tantièmes that voted no.
+    pub no: i64,
+    /// Tantièmes that abstained.
+    pub abstain: i64,
+    /// The provisional outcome, as « proposition adoptée ».
+    pub outcome: &'a str,
+    /// Households that voted.
+    pub voters: i64,
+    /// Households called to vote.
+    pub electors: i64,
+    /// The tantièmes of the households that voted, in whole percent.
+    pub turnout_percent: i64,
+    /// CS members needed to certify.
+    pub cs_majority: i64,
+    /// CS members in office when the poll closed.
+    pub cs_size: i64,
+    /// The last day to certify, as « 12/01/2027 ».
+    pub last_day: &'a str,
+    /// The subject's page, with the results (sign-in required).
+    pub url: &'a str,
+}
+
+impl PollClosedMention<'_> {
+    /// « 1 foyer sur 2 a voté », « 3 foyers sur 4 ont voté ».
+    pub fn turnout(&self) -> String {
+        if self.voters == 1 {
+            format!("1 foyer sur {} a voté", self.electors)
+        } else {
+            format!("{} foyers sur {} ont voté", self.voters, self.electors)
+        }
+    }
+
+    /// « 1 membre du conseil syndical sur 1 », « 3 membres … sur 5 ».
+    pub fn majority(&self) -> String {
+        let members = if self.cs_majority == 1 {
+            "membre"
+        } else {
+            "membres"
+        };
+        format!(
+            "{} {members} du conseil syndical sur {}",
+            self.cs_majority, self.cs_size
+        )
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_closed.html")]
+struct PollClosedHtml<'a> {
+    poll: &'a PollClosedMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_closed.txt")]
+struct PollClosedText<'a> {
+    poll: &'a PollClosedMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 08 (`trmails/08-certification-requise.md`): a poll closed, the CS
+/// has to certify its result.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn poll_closed_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &PollClosedMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("À certifier : résultat du vote « {} »", poll.title),
+        text: PollClosedText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: PollClosedHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

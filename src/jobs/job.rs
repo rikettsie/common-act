@@ -31,6 +31,8 @@ pub enum Job {
     /// Send email 07: two days left, to one member of a household that has
     /// not voted.
     PollReminderEmail(PollEmail),
+    /// Send email 08: a poll closed, to one CS member, who certifies it.
+    PollClosedEmail(PollEmail),
 }
 
 /// Payload of the poll emails: which poll, to whom.
@@ -125,6 +127,7 @@ const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
 const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
 const POLL_OPENED_EMAIL: &str = "email.poll_opened";
 const POLL_REMINDER_EMAIL: &str = "email.poll_reminder";
+const POLL_CLOSED_EMAIL: &str = "email.poll_closed";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -144,6 +147,7 @@ impl Job {
             Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
             Self::PollOpenedEmail(_) => POLL_OPENED_EMAIL,
             Self::PollReminderEmail(_) => POLL_REMINDER_EMAIL,
+            Self::PollClosedEmail(_) => POLL_CLOSED_EMAIL,
         }
     }
 
@@ -154,9 +158,9 @@ impl Job {
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
             Self::SubjectReminderEmail(payload) => serde_json::to_value(payload),
-            Self::PollOpenedEmail(payload) | Self::PollReminderEmail(payload) => {
-                serde_json::to_value(payload)
-            }
+            Self::PollOpenedEmail(payload)
+            | Self::PollReminderEmail(payload)
+            | Self::PollClosedEmail(payload) => serde_json::to_value(payload),
             Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
                 serde_json::to_value(payload)
             }
@@ -200,6 +204,9 @@ impl Job {
                 .map_err(malformed),
             POLL_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::PollReminderEmail)
+                .map_err(malformed),
+            POLL_CLOSED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::PollClosedEmail)
                 .map_err(malformed),
             // Another instance of the application, newer than this one, may
             // know this kind (during a deployment): leave it for it to run.

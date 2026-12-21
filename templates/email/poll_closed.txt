@@ -1,0 +1,15 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Le vote sur « {{ poll.title }} » est terminé.
+
+Oui : {{ poll.yes }} tantièmes
+Non : {{ poll.no }} tantièmes
+Abstention : {{ poll.abstain }} tantièmes
+
+Résultat provisoire : {{ poll.outcome }}.
+Participation : {{ poll.turnout() }} ({{ poll.turnout_percent }} % des tantièmes).
+
+La certification demande l'accord de {{ poll.majority() }}, jusqu'au {{ poll.last_day }} inclus. Vous pouvez aussi refuser de certifier, par exemple si la participation est trop faible : un motif sera demandé.
+
+Voir le résultat : {{ poll.url }}{% endblock %}

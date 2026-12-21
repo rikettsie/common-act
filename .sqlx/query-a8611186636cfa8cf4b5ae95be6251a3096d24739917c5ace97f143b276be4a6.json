@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into cs_motions (community_id, subject_id, poll_id, kind, cs_size,\n                                 majority_required, created_at, deadline)\n         values ($1, $2, $3, 'poll_certification', $4::smallint, $4::smallint / 2 + 1, $5,\n                 ((($5::timestamptz at time zone 'Europe/Paris')::date + $6::int + 1)::timestamp\n                  at time zone 'Europe/Paris'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8611186636cfa8cf4b5ae95be6251a3096d24739917c5ace97f143b276be4a6"
+}
