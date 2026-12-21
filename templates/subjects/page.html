@@ -53,6 +53,17 @@
   <div class="card prose">
     {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
   </div>
+  {% if let Some(poll) = poll %}
+  <section class="card poll" id="poll" aria-labelledby="poll-title">
+    <h2 id="poll-title">{{ poll.heading() }}</h2>
+    <div class="prose proposal">{% for paragraph in poll.question %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    <p><strong>Vote jusqu'au {{ poll.last_day }} inclus.</strong>{% if poll.anonymous %} Noms masqués : seuls les résultats seront visibles.{% endif %}</p>
+    <p class="meta">{{ poll.electorate() }}. Seuls les foyers dont le propriétaire a rejoint l'espace votent.</p>
+    {% if can_edit_poll %}<p><a href="/subjects/{{ subject.id }}/poll/edit">Modifier le scrutin</a></p>{% endif %}
+  </section>
+  {% else if can_open_poll %}
+  <p><a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a></p>
+  {% endif %}
   {% if can_validate || can_withdraw %}
   <div class="actions-row">
     {% if can_validate %}

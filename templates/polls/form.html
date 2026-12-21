@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if editing.is_some() %}Modifier le scrutin{% else %}Ouvrir un scrutin{% endif %}{% endblock %}
+{% block content %}
+  <p><a href="/subjects/{{ subject }}">{{ subject_title }}</a></p>
+  <h1>{% if editing.is_some() %}Modifier le scrutin{% else %}Ouvrir un scrutin{% endif %}</h1>
+  {% if editing.is_none() %}
+  <p class="lede">Les foyers dont le propriétaire a rejoint l'espace votent Oui, Non ou Abstention, chacun avec ses tantièmes généraux. La proposition est adoptée à la majorité des tantièmes exprimés (les abstentions ne comptent pas, l'égalité vaut rejet), puis le conseil syndical certifie le résultat.</p>
+  {% endif %}
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/subjects/{{ subject }}/{% if editing.is_some() %}poll/edit{% else %}poll{% endif %}"{% if editing.is_some() %} data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}{% endif %}>
+    {% let frozen = is_frozen() %}
+    <p>
+      <label for="question">Proposition soumise au vote</label>
+      <textarea id="question" name="question" required rows="6" maxlength="5000"{% if frozen %} readonly{% endif %}>{{ form.question }}</textarea>
+      <small>{% if frozen %}Quelqu'un a déjà voté : la proposition ne peut plus changer.{% else %}Formulez-la pour qu'on puisse y répondre par oui ou par non.{% endif %}</small>
+    </p>
+    <p>
+      <label for="last_day">Dernier jour pour voter (inclus)</label>
+      <input id="last_day" name="last_day" type="date" required value="{{ form.last_day }}">
+      <small>{% if editing.is_some() %}Chaque changement est inscrit dans l'historique du sujet.{% else %}Entre 3 et 60 jours à partir d'aujourd'hui ; le vote se termine à minuit.{% endif %}</small>
+    </p>
+    <p>
+      <input type="checkbox" id="anonymous" name="anonymous" value="yes"{% if form.is_anonymous() %} checked{% endif %}{% if frozen %} disabled{% endif %}>
+      <label for="anonymous">Noms masqués : seuls les résultats seront visibles, pas qui a voté quoi</label>
+      {% if frozen && form.is_anonymous() %}<input type="hidden" name="anonymous" value="yes">{% endif %}
+    </p>
+    <div class="actions-row">
+      <button type="submit">{% if editing.is_some() %}Enregistrer{% else %}Ouvrir le scrutin{% endif %}</button>
+      <a class="button secondary" href="/subjects/{{ subject }}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

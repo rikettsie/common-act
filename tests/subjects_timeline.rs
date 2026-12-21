@@ -226,7 +226,7 @@ async fn an_event_without_its_sentence_yet_does_not_break_the_page(db: PgPool) {
         support::public_subject(&db, building.community.id, building.alice, "Hall", 1, true).await;
     sqlx::query(
         "insert into subject_events (community_id, subject_id, actor_kind, actor_membership_id, kind)
-         values ($1, $2, 'member', $3, 'poll_opened')",
+         values ($1, $2, 'member', $3, 'certified')",
     )
     .bind(building.community.id)
     .bind(subject)

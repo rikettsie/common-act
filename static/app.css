@@ -306,6 +306,11 @@
     ol.progress .step.ending { border-left-color: var(--no); }
   }
 
+  /* ——— Poll on a subject ——— */
+  .poll { border-left: 4px solid var(--accent); }
+  .poll h2 { margin-top: 0; }
+  .poll .proposal { border-left: 3px solid var(--line); padding-left: 12px; margin: 8px 0 12px; }
+
   /* ——— Subject history ——— */
   .history summary { cursor: pointer; font-weight: 700; }
   ol.timeline { margin: 10px 0 0; padding-left: 1.2em; }

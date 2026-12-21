@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into poll_electors (poll_id, owner_membership_id, community_id, weight)\n         select $1, o.owner_membership_id, $2, sum(lt.amount)::integer\n         from lot_ownerships o\n         join lot_tantiemes lt on lt.lot_id = o.lot_id\n         join tantieme_keys k on k.id = lt.key_id and k.code = 'general'\n         join memberships m on m.id = o.owner_membership_id\n         where o.community_id = $2 and o.valid_during @> now() and m.status = 'active'\n         group by o.owner_membership_id\n         having sum(lt.amount) > 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a2dce94a2cd4ee1068523f9a3986c2ca80ae468b2d3c2ff3c23fbdb4b601ebc"
+}

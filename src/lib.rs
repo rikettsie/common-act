@@ -19,6 +19,7 @@ pub(crate) mod layout;
 pub mod links;
 pub mod lots;
 pub mod mail;
+pub(crate) mod polls;
 pub(crate) mod privacy;
 pub mod routing;
 pub mod security;

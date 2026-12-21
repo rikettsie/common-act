@@ -20,6 +20,8 @@ use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
+use crate::polls::config::{may_edit, may_open};
+use crate::polls::view::{PollView, running_poll};
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
@@ -195,6 +197,9 @@ struct SubjectPage {
     tag_suggestions: Vec<String>,
     progress: Vec<Step>,
     history: Vec<HistoryEntry>,
+    poll: Option<PollView>,
+    can_open_poll: bool,
+    can_edit_poll: bool,
 }
 
 impl SubjectPage {
@@ -305,6 +310,11 @@ pub(crate) async fn render_subject_page(
     let (outcome, milestones) = milestones_of(&mut conn, id).await?;
     let progress = progress(subject.status, subject.visibility, outcome, &milestones);
     let history = history_of(&mut conn, id).await?;
+    let poll = running_poll(&mut conn, community.id, id).await?;
+    let can_open_poll = may_open(viewer, &subject, poll.is_some());
+    let can_edit_poll = poll
+        .as_ref()
+        .is_some_and(|poll| may_edit(viewer, &subject, poll.status));
     let tags = tags_of(&mut conn, id).await?;
     let can_tag = may_tag(viewer, &subject);
     let tag_suggestions = if can_tag {
@@ -344,6 +354,9 @@ pub(crate) async fn render_subject_page(
         tag_suggestions,
         progress,
         history,
+        poll,
+        can_open_poll,
+        can_edit_poll,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
