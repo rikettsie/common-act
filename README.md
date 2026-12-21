@@ -1,5 +1,10 @@
 # common act
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="static/brand/logo-dark.svg">
+  <img src="static/brand/logo.svg" alt="common act logo: two raised hands under a roof" width="140" align="right">
+</picture>
+
 **A web app that helps the co-owners of a building decide together, and see their decisions through.**
 
 *« Décider ensemble, agir en commun »*: decide together, act together.
@@ -120,3 +125,7 @@ just admin set-data-controller --community tilleuls-paris \
 ## License
 
 To be decided.
+
+## Credits
+
+The logo's hands come from the « raising hands » emoji of [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), © Microsoft, MIT licence ([`static/brand/`](static/brand/)). Headings use [Lexend](https://www.lexend.com/) (SIL Open Font License); partial page updates use [htmx](https://htmx.org/) (Zero-Clause BSD).
