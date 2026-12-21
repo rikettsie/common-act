@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/rikettsie/common-act/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* implement owner invitations ([d771b6b](https://github.com/rikettsie/common-act/commit/d771b6bda18931b6c2d6b69d27b7dbccb4bf2fae))
+* lay out and style every page in indigo and amber ([22cd6ef](https://github.com/rikettsie/common-act/commit/22cd6ef512c3f699eea7e245d7a0be74f8655406))
+* let owners invite a co-member who shares the household vote ([178b1b2](https://github.com/rikettsie/common-act/commit/178b1b290ec3e18446b7a6adc215a22d39daac27))
+* let the CS edit community settings and read its history ([aaab5df](https://github.com/rikettsie/common-act/commit/aaab5df6df5796b59f005b7d2226578df47713c6))
+* propose, validate and withdraw subjects ([c3d75ba](https://github.com/rikettsie/common-act/commit/c3d75ba5f9b796776c7c0e154af0914932a243d4))
+* record cs mandates from general assembly results ([2b7f15c](https://github.com/rikettsie/common-act/commit/2b7f15c37c0638b0d6f9b32fc8bdae802db250a4))
+* warm up the dark theme ([0d44f5c](https://github.com/rikettsie/common-act/commit/0d44f5cc3dfeae9e4c10208aa37cdca8fdcd4b8b))
+
 ## [0.2.0](https://github.com/rikettsie/common-act/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
