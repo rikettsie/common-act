@@ -361,6 +361,8 @@ pub struct SubjectMention<'a> {
     pub title: Option<&'a str>,
     /// Its page in the application (sign-in required).
     pub url: &'a str,
+    /// Its tags, shown with a public subject only.
+    pub tags: &'a [String],
 }
 
 #[derive(Template)]
@@ -752,6 +754,7 @@ mod tests {
             date: "20/12/2026",
             title: Some("Remplacer l'interphone"),
             url: "https://demo.commonact.fr/subjects/abc",
+            tags: &[],
         }
     }
 

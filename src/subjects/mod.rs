@@ -14,6 +14,7 @@ pub(crate) mod edit;
 pub(crate) mod history;
 pub mod notify;
 pub(crate) mod participants;
+pub(crate) mod tags;
 pub(crate) mod view;
 pub(crate) mod workflow;
 
@@ -61,5 +62,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/subjects/{subject_id}/participants",
             post(participants::add_participants),
+        )
+        .route("/subjects/{subject_id}/tags", post(tags::add_tag))
+        .route(
+            "/subjects/{subject_id}/tags/{tag_id}/remove",
+            post(tags::remove_tag),
         )
 }

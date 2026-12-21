@@ -24,6 +24,10 @@ pub(crate) enum SubjectEvent {
     SyndicResponseRecorded,
     /// Someone was let into a private subject: `{membership_id}`.
     ParticipantAdded,
+    /// A tag was put on it: `{tag_id}`.
+    TagAdded,
+    /// A tag was taken off it: `{tag_id}`.
+    TagRemoved,
 }
 
 impl SubjectEvent {
@@ -36,6 +40,8 @@ impl SubjectEvent {
             Self::CommentHidden => "comment_hidden",
             Self::SyndicResponseRecorded => "syndic_response_recorded",
             Self::ParticipantAdded => "participant_added",
+            Self::TagAdded => "tag_added",
+            Self::TagRemoved => "tag_removed",
         }
     }
 }

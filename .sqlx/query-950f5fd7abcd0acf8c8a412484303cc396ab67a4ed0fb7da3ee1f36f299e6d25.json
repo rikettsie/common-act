@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.id as \"id: TagId\", t.name::text as \"name!\"\n           from subject_tags st join tags t on t.id = st.tag_id\n           where st.subject_id = $1\n           order by t.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TagId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "950f5fd7abcd0acf8c8a412484303cc396ab67a4ed0fb7da3ee1f36f299e6d25"
+}

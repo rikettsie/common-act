@@ -19,6 +19,11 @@
       <textarea id="description" name="description" required rows="10" maxlength="20000">{{ input.form.description }}</textarea>
       <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
     </p>
+    <p>
+      <label for="tags">Étiquettes (facultatives, séparées par des virgules)</label>
+      <input id="tags" name="tags" maxlength="250" value="{{ input.tags }}">
+      <small>5 au plus, par exemple « Travaux, Parties communes ».</small>
+    </p>
     <fieldset>
       <legend>Visibilité</legend>
       <p>

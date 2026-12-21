@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct t.name::text as \"name!\"\n           from tags t\n           join subject_tags st on st.tag_id = t.id\n           join subjects s on s.id = st.subject_id\n           where t.community_id = $1\n             and (s.opened_at is not null or s.author_membership_id = $2 or $3)\n             and (s.visibility = 'public' or s.author_membership_id = $2 or $3\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $2))\n           order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3ca755f2ceee9ab92609e8169dd19f0cdc1629a977ed12daff95b69745cd0b99"
+}

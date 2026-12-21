@@ -11,6 +11,36 @@
     {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
     {% if can_edit %}<a href="/subjects/{{ subject.id }}/edit">Modifier mon sujet</a>{% endif %}
   </p>
+  {% if !tags.is_empty() || can_tag %}
+  <div class="tags" id="tags">
+    {% if !tags.is_empty() %}
+    <ul class="tag-list" aria-label="Étiquettes">
+      {% for tag in tags %}
+      <li>
+        <span class="tag">{{ tag.name }}</span>
+        {% if can_tag %}<form method="post" action="/subjects/{{ subject.id }}/tags/{{ tag.id }}/remove"><button type="submit" class="link" aria-label="Retirer l'étiquette {{ tag.name }}">×</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if let Some(error) = extras.tag_error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if may_add_a_tag() %}
+    <details class="tag-add"{% if extras.tag_error.is_some() %} open{% endif %}>
+    <summary>Ajouter une étiquette</summary>
+    <form method="post" action="/subjects/{{ subject.id }}/tags" class="tag-form">
+      <label for="tag_name">Nom de l'étiquette</label>
+      <div class="actions-row">
+        <input id="tag_name" name="name" maxlength="40" list="tag-suggestions" value="{{ extras.tag_draft }}">
+        <button type="submit" class="secondary">Ajouter</button>
+      </div>
+      <datalist id="tag-suggestions">
+        {% for name in tag_suggestions %}<option value="{{ name }}">{% endfor %}
+      </datalist>
+    </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="card prose">
     {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
   </div>

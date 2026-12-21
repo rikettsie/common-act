@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  a.first_name as author_first, a.last_name as author_last,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"date!\",\n                  s.title, s.status as \"status: SubjectStatus\",\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  (s.author_membership_id = rm.id) as \"recipient_is_author!\",\n                  c.name as community_name, c.subdomain\n           from subjects s\n           join communities c on c.id = s.community_id\n           join memberships am on am.id = s.author_membership_id\n           join users a on a.id = am.user_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           where s.id = $1 and s.community_id = $2",
+  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  a.first_name as author_first, a.last_name as author_last,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"date!\",\n                  s.title, s.status as \"status: SubjectStatus\",\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id\n                        where st.subject_id = s.id order by t.name) as \"tags!\",\n                  (s.author_membership_id = rm.id) as \"recipient_is_author!\",\n                  c.name as community_name, c.subdomain\n           from subjects s\n           join communities c on c.id = s.community_id\n           join memberships am on am.id = s.author_membership_id\n           join users a on a.id = am.user_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           where s.id = $1 and s.community_id = $2",
   "describe": {
     "columns": [
       {
@@ -133,12 +133,18 @@
       },
       {
         "ordinal": 9,
+        "name": "tags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
         "name": "recipient_is_author!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "community_name",
         "type_info": "Text",
         "origin": {
@@ -149,7 +155,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "subdomain",
         "type_info": "Text",
         "origin": {
@@ -178,9 +184,10 @@
       false,
       false,
       null,
+      null,
       false,
       false
     ]
   },
-  "hash": "061301d65b3e35581537caef06ac7248b3dacff93a5a8f4d5685a0989e8d654d"
+  "hash": "f6f9179249510c4b6dbb21067ebfe548ab45dabc4292dc0b11600f16c4c2959c"
 }

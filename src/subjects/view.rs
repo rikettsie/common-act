@@ -27,6 +27,7 @@ use crate::subjects::edit::editable;
 use crate::subjects::participants::{
     ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
 };
+use crate::subjects::tags::{MAX_TAGS_PER_SUBJECT, TagView, may_tag, suggestions, tags_of};
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -102,6 +103,7 @@ struct ListedSubject {
     badge: Badge,
     overdue: bool,
     private: bool,
+    tags: Vec<String>,
 }
 
 #[derive(Template)]
@@ -128,7 +130,9 @@ pub(crate) async fn subject_list(
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   (s.status = 'pending'
                    and s.created_at < now() - make_interval(days => $4)) as "overdue!",
-                  s.visibility as "visibility: SubjectVisibility"
+                  s.visibility as "visibility: SubjectVisibility",
+                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id
+                        where st.subject_id = s.id order by t.name) as "tags!"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -156,6 +160,7 @@ pub(crate) async fn subject_list(
             badge: status_badge(row.status),
             overdue: row.overdue,
             private: row.visibility == SubjectVisibility::Private,
+            tags: row.tags,
         })
         .collect();
     let page = ListPage {
@@ -259,6 +264,16 @@ struct SubjectPage {
     participants: Vec<String>,
     /// Who may still be added, when the viewer may add people.
     participant_choices: Vec<ParticipantChoice>,
+    tags: Vec<TagView>,
+    can_tag: bool,
+    /// Tags the viewer may pick, those already on the subject left out.
+    tag_suggestions: Vec<String>,
+}
+
+impl SubjectPage {
+    fn may_add_a_tag(&self) -> bool {
+        self.can_tag && self.tags.len() < MAX_TAGS_PER_SUBJECT
+    }
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -310,6 +325,9 @@ pub(crate) struct PageExtras {
     pub(crate) syndic_error: Option<String>,
     /// Why adding participants was refused.
     pub(crate) participant_error: Option<String>,
+    /// A refused tag, as typed, and why.
+    pub(crate) tag_draft: String,
+    pub(crate) tag_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -357,10 +375,22 @@ pub(crate) async fn render_subject_page(
     } else {
         (Vec::new(), Vec::new())
     };
+    let tags = tags_of(&mut conn, id).await?;
+    let can_tag = may_tag(viewer, &subject);
+    let tag_suggestions = if can_tag {
+        suggestions(&mut conn, community.id, viewer)
+            .await?
+            .into_iter()
+            .filter(|name| !tags.iter().any(|tag| &tag.name == name))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let status = if extras.comment_error.is_some()
         || extras.hide_error.is_some()
         || extras.syndic_error.is_some()
         || extras.participant_error.is_some()
+        || extras.tag_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -379,6 +409,9 @@ pub(crate) async fn render_subject_page(
         viewer_is_cs: viewer.is_cs,
         participants,
         participant_choices,
+        tags,
+        can_tag,
+        tag_suggestions,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

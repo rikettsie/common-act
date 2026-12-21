@@ -240,6 +240,25 @@
   .badge.poll { background: var(--poll-bg); color: var(--poll-ink); }
   .badge.done { background: var(--done-bg); color: var(--done-ink); }
   .badge.private { background: var(--ink); color: var(--bg); }
+  /* A rectangle framed in the text colour, unlike the pill-shaped status
+     badges, so a tag reads clearly as a label. */
+  .tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 3px;
+    border: 1.5px solid currentColor;
+    background: var(--card);
+    color: var(--ink);
+    font-size: .85rem;
+  }
+  .tags { margin: 0 0 14px; }
+  .tag-list { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag-list li { display: inline-flex; align-items: center; gap: 2px; }
+  .tag-list form { margin: 0; }
+  .tag-list .link { min-height: 32px; padding: 0 6px; font-size: 1.1rem; text-decoration: none; }
+  .tag-add summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+  .tag-add form { margin-top: 8px; }
+  .tag-form input { max-width: 20rem; }
 
   /* ——— Subjects ——— */
   .subjects { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
