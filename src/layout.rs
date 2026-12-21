@@ -133,6 +133,11 @@ impl Layout {
     pub(crate) fn site_name(&self) -> &str {
         self.community_name.as_deref().unwrap_or("common act")
     }
+
+    /// Where this release serves the static file `path`, e.g. `brand/logo.svg`.
+    pub(crate) fn asset(&self, path: &str) -> String {
+        format!("/static/{APP_VERSION}/{path}")
+    }
 }
 
 /// Where this release's stylesheet is served.

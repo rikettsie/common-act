@@ -1,4 +1,4 @@
-//! Static files (stylesheet, fonts), built into the binary so a release is
+//! Static files (stylesheet, script, fonts, logo), built into the binary so a release is
 //! one image. They are served under `/static/<version>/…`: the path changes
 //! with each release, so browsers may cache them for a year.
 
@@ -15,7 +15,7 @@ struct Asset {
     bytes: &'static [u8],
 }
 
-const ASSETS: [Asset; 3] = [
+const ASSETS: [Asset; 9] = [
     Asset {
         path: "app.css",
         content_type: "text/css; charset=utf-8",
@@ -30,6 +30,36 @@ const ASSETS: [Asset; 3] = [
         path: "fonts/lexend-600.woff2",
         content_type: "font/woff2",
         bytes: include_bytes!("../static/fonts/lexend-600.woff2"),
+    },
+    Asset {
+        path: "brand/logo.svg",
+        content_type: "image/svg+xml",
+        bytes: include_bytes!("../static/brand/logo.svg"),
+    },
+    Asset {
+        path: "brand/logo-dark.svg",
+        content_type: "image/svg+xml",
+        bytes: include_bytes!("../static/brand/logo-dark.svg"),
+    },
+    Asset {
+        path: "brand/logo-line.svg",
+        content_type: "image/svg+xml",
+        bytes: include_bytes!("../static/brand/logo-line.svg"),
+    },
+    Asset {
+        path: "brand/favicon.svg",
+        content_type: "image/svg+xml",
+        bytes: include_bytes!("../static/brand/favicon.svg"),
+    },
+    Asset {
+        path: "brand/favicon-32.png",
+        content_type: "image/png",
+        bytes: include_bytes!("../static/brand/favicon-32.png"),
+    },
+    Asset {
+        path: "brand/apple-touch-icon.png",
+        content_type: "image/png",
+        bytes: include_bytes!("../static/brand/apple-touch-icon.png"),
     },
 ];
 
@@ -58,6 +88,33 @@ pub(crate) async fn static_file(
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+
+    use super::ASSETS;
+
+    /// Paths passed to `layout.asset("…")` in the templates.
+    fn asset_paths_in(template: &str) -> Vec<&str> {
+        template
+            .split("asset(\"")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('"').map(|(path, _)| path))
+            .collect()
+    }
+
+    #[test]
+    fn every_asset_a_template_asks_for_is_served() {
+        let templates = [
+            include_str!("../templates/base.html"),
+            include_str!("../templates/brand.html"),
+        ];
+        let asked: Vec<&str> = templates.iter().flat_map(|t| asset_paths_in(t)).collect();
+        assert_ne!(asked, Vec::<&str>::new());
+        for path in asked {
+            assert!(
+                ASSETS.iter().any(|asset| asset.path == path),
+                "{path} is not served"
+            );
+        }
+    }
 
     const STYLESHEET: &str = include_str!("../static/app.css");
 

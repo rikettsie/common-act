@@ -68,6 +68,43 @@ async fn every_page_links_the_stylesheet_and_shows_the_version(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn every_page_has_the_tab_icon_and_the_logo_in_its_footer(db: PgPool) {
+    support::community(&db, "demo").await;
+    let app = app(&db);
+    for path in ["/", "/login", "/privacy", "/nothing-here"] {
+        let body = get(&app, "demo", path, None).await.body;
+        assert!(
+            body.contains(&format!(
+                "rel=\"icon\" href=\"/static/{APP_VERSION}/brand/favicon.svg\""
+            )),
+            "{path}"
+        );
+        let footer = &body[body.find("<footer").unwrap()..];
+        assert!(
+            footer.contains(&format!("src=\"/static/{APP_VERSION}/brand/logo.svg\"")),
+            "{path}"
+        );
+        assert!(
+            footer.contains(&format!(
+                "src=\"/static/{APP_VERSION}/brand/logo-line.svg\""
+            )),
+            "{path}: line art for print"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn the_login_page_shows_the_logo_above_its_heading(db: PgPool) {
+    support::community(&db, "demo").await;
+    let body = get(&app(&db), "demo", "/login", None).await.body;
+    let main = &body[body.find("<main").unwrap()..body.find("</main>").unwrap()];
+    let logo = main
+        .find("class=\"logo login-logo\"")
+        .expect("logo in the page");
+    assert!(logo < main.find("<h1>").unwrap());
+}
+
+#[sqlx::test]
 async fn community_pages_name_the_community_and_link_the_privacy_notice(db: PgPool) {
     support::community(&db, "demo").await;
     let body = get(&app(&db), "demo", "/login", None).await.body;

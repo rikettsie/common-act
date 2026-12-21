@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% import "brand.html" as brand %}
 {% block title %}Connexion{% endblock %}
 {% block content %}
+  {% call brand::logo(layout, 72, "login-logo") %}{% endcall %}
   <h1>{{ community_name }}</h1>
   <h2>Connexion</h2>
   <p>Saisissez votre adresse e-mail : vous recevrez un lien pour vous connecter, sans mot de passe.</p>

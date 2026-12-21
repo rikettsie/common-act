@@ -1,0 +1,10 @@
+{#- The logo: colour on screen (light or dark), line art when printed. -#}
+{%- macro logo(layout, size, class) -%}
+<span class="logo {{ class }}">
+  <picture class="logo-screen">
+    <source media="(prefers-color-scheme: dark)" srcset="{{ layout.asset("brand/logo-dark.svg") }}">
+    <img src="{{ layout.asset("brand/logo.svg") }}" alt="" width="{{ size }}" height="{{ size }}">
+  </picture>
+  <img class="logo-print" src="{{ layout.asset("brand/logo-line.svg") }}" alt="" width="{{ size }}" height="{{ size }}">
+</span>
+{%- endmacro -%}
