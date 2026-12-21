@@ -155,3 +155,18 @@ async fn a_co_member_can_propose(db: PgPool) {
     let reply = propose(&building, &db, partner, "Vélos", "Un local à vélos ?").await;
     assert_eq!(reply.status, StatusCode::SEE_OTHER);
 }
+
+#[sqlx::test]
+async fn the_form_says_the_cs_helps_then_validates_and_the_author_can_edit(db: PgPool) {
+    let building = building(&db).await;
+    let cookie = sign_in(&db, building.author).await;
+    let page = get(&building.app, "demo", "/subjects/new", Some(&cookie)).await;
+    assert_eq!(page.status, StatusCode::OK);
+    for words in [
+        "pourra en discuter avec vous pour le préciser",
+        "le validera pour",
+        "vous pouvez le modifier ou le retirer",
+    ] {
+        assert!(page.body.contains(words), "{words}");
+    }
+}
