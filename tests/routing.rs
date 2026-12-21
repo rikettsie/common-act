@@ -141,6 +141,16 @@ async fn bare_domain_serves_the_platform_page_only(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn bare_domain_home_shows_the_logo_above_the_name(db: PgPool) {
+    let home = get(&db, Some("localhost"), "/").await.body;
+    let main = &home[home.find("<main").unwrap()..home.find("</main>").unwrap()];
+    let logo = main
+        .find("class=\"logo landing-logo\"")
+        .expect("logo in the page");
+    assert!(logo < main.find("<h1>").unwrap(), "{main}");
+}
+
+#[sqlx::test]
 async fn www_redirects_permanently_to_the_bare_domain(db: PgPool) {
     let page = get(&db, Some("www.localhost:8443"), "/sujets?statut=ouvert").await;
     assert_eq!(page.status, StatusCode::MOVED_PERMANENTLY);
