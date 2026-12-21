@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/rikettsie/common-act/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* forgive typos when searching subjects ([988f8be](https://github.com/rikettsie/common-act/commit/988f8befd10c40511e36f4aca3d1699120f91c9b))
+* open a poll on a subject ([762c67e](https://github.com/rikettsie/common-act/commit/762c67e72f3530275b65b362501cbeb298d897c9))
+* private subjects with chosen participants ([cf25137](https://github.com/rikettsie/common-act/commit/cf25137f737a15b5768aeecebd73aa6a964bb259))
+* record co-owners' phone numbers to reach them in an emergency ([bbc06d6](https://github.com/rikettsie/common-act/commit/bbc06d6fffe5c32c44338127f9653fc9f0c0216c))
+* search and filter the subject list ([2080460](https://github.com/rikettsie/common-act/commit/20804608b889bf8d504b219fa87c6cae8f29bdf9))
+* show a subject's progress and history ([1816894](https://github.com/rikettsie/common-act/commit/1816894dd2ce76588f60db46dd8e669d3f477493))
+* show who declined and let them come back ([ea7f119](https://github.com/rikettsie/common-act/commit/ea7f1190503c4de89936d36a8703683cafcb40b1))
+* tag subjects ([#41](https://github.com/rikettsie/common-act/issues/41)) ([7720f09](https://github.com/rikettsie/common-act/commit/7720f099a51b4cfd8cb592d1de855e23b8f1ac36))
+
+
+### Bug Fixes
+
+* sign the footer with the line-art logo ([865c456](https://github.com/rikettsie/common-act/commit/865c456b6e65d1846162328ec8a3bfed5824486a))
+
 ## [0.4.0](https://github.com/rikettsie/common-act/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 
