@@ -200,8 +200,7 @@
 
   /* ——— Logo ——— */
   .logo { display: inline-flex; flex: none; }
-  .logo img { display: block; height: auto; }
-  .logo .logo-print { display: none; }
+  .logo img:not([hidden]) { display: block; height: auto; }
   .login-logo { margin: 8px 0 4px; }
 
   /* ——— Text ——— */
@@ -427,5 +426,5 @@
 
 @media print {
   .logo-screen { display: none; }
-  .logo .logo-print { display: block; }
+  .logo .logo-print { display: block; height: auto; }
 }

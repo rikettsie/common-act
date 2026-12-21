@@ -86,9 +86,9 @@ async fn every_page_has_the_tab_icon_and_the_logo_in_its_footer(db: PgPool) {
         );
         assert!(
             footer.contains(&format!(
-                "src=\"/static/{APP_VERSION}/brand/logo-line.svg\""
+                "class=\"logo-print\" hidden src=\"/static/{APP_VERSION}/brand/logo-line.svg\""
             )),
-            "{path}: line art for print"
+            "{path}: line art for print, hidden on screen even without the stylesheet"
         );
     }
 }
