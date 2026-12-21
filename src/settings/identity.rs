@@ -4,7 +4,7 @@
 
 use askama::Template;
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
@@ -46,6 +46,7 @@ struct SettingsPage {
     contacts: Vec<SyndicContact>,
     contact_form: ContactForm,
     contact_errors: Vec<String>,
+    notice: Option<&'static str>,
 }
 
 /// What the settings page shows besides the stored values: a form as
@@ -56,6 +57,8 @@ pub(crate) struct SettingsState {
     pub(crate) errors: Vec<String>,
     pub(crate) contact_form: ContactForm,
     pub(crate) contact_errors: Vec<String>,
+    /// A word about the last save, which went through.
+    pub(crate) notice: Option<&'static str>,
 }
 
 async fn stored_identity(
@@ -102,16 +105,35 @@ pub(crate) async fn render_settings(
         contacts,
         contact_form: shown.contact_form,
         contact_errors: shown.contact_errors,
+        notice: shown.notice,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
+
+/// `GET /settings` query: which notice to show after a save.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct SettingsQuery {
+    notice: Option<String>,
+}
+
+/// Shown when a contact's address belonged to an account under another name.
+const KNOWN_PERSON_NOTICE: &str = "Cette adresse correspond à une personne déjà inscrite sur Common Act : le nom affiché est celui de son compte.";
 
 /// `GET /settings`.
 pub(crate) async fn settings_page(
     State(state): State<AppState>,
     cs: CsMember,
+    Query(query): Query<SettingsQuery>,
 ) -> Result<Response, AppError> {
-    render_settings(&state, cs, SettingsState::default()).await
+    let notice = match query.notice.as_deref() {
+        Some("known-person") => Some(KNOWN_PERSON_NOTICE),
+        Some(_) | None => None,
+    };
+    let shown = SettingsState {
+        notice,
+        ..SettingsState::default()
+    };
+    render_settings(&state, cs, shown).await
 }
 
 /// The form, trimmed, with browsers' `\r\n` made `\n`, and every problem.

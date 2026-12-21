@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.user_id as \"user_id: UserId\", u.email::text as \"email!\",\n                  u.first_name, u.last_name,\n                  m.contact_job_title, m.contact_description, m.contact_phone_numbers\n           from memberships m join users u on u.id = m.user_id\n           where m.id = $1 and m.community_id = $2 and m.role = 'syndic'\n             and m.status in ('listed', 'invited', 'active')\n           for update of m",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "contact_job_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_job_title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "contact_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ab4beb021d7208ddf76083b2b5d5f98a3d14aa40f8ebf7cfc4e1c981d477f515"
+}

@@ -5,6 +5,7 @@
 use axum::Form;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
+use lettre::Address;
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -55,17 +56,6 @@ pub(crate) struct ContactForm {
     pub(crate) phone_numbers: String,
 }
 
-/// A contact's details, as typed in the edit form.
-#[derive(Debug, Default, Clone, serde::Deserialize)]
-pub(crate) struct DetailsForm {
-    #[serde(default)]
-    job_title: String,
-    #[serde(default)]
-    description: String,
-    #[serde(default)]
-    phone_numbers: String,
-}
-
 const MAX_JOB_TITLE_CHARS: usize = 100;
 const MAX_DESCRIPTION_CHARS: usize = 500;
 const MAX_PHONE_NUMBERS: usize = 5;
@@ -75,10 +65,10 @@ const PHONE_DIGITS: std::ops::RangeInclusive<usize> = 4..=15;
 
 /// A contact's details for this community, checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct ContactDetails {
-    job_title: Option<String>,
-    description: Option<String>,
-    phone_numbers: Option<Vec<String>>,
+pub(super) struct ContactDetails {
+    pub(super) job_title: Option<String>,
+    pub(super) description: Option<String>,
+    pub(super) phone_numbers: Option<Vec<String>>,
 }
 
 /// A phone number as people write it: digits, spaces, dots, dashes and
@@ -136,7 +126,7 @@ fn optional_text(text: &str, max: usize, label: &str) -> Result<Option<String>, 
 }
 
 /// The job title, description and phone numbers, checked.
-fn details(
+pub(super) fn details(
     job_title: &str,
     description: &str,
     phones: &str,
@@ -257,6 +247,7 @@ pub(crate) async fn add_contact(
         let error = "Cette adresse est déjà celle d'un membre de la copropriété.".to_owned();
         return render_settings(&state, cs, refused(form, vec![error])).await;
     }
+    let known_as = account_names(&mut tx, &email).await?;
     let user = find_or_create_user(&mut tx, &email, Some(&name))
         .await
         .map_err(AppError::internal)?;
@@ -272,7 +263,37 @@ pub(crate) async fn add_contact(
     .map_err(AppError::internal)?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("syndic contact added");
-    Ok(Redirect::to("/settings").into_response())
+    Ok(Redirect::to(settings_after_saving(known_as.as_ref(), &name)).into_response())
+}
+
+/// Where to go once a contact is saved: the settings, saying so when the
+/// address belonged to an account under another name, which is kept.
+pub(super) fn settings_after_saving(
+    known_as: Option<&PersonName>,
+    typed: &PersonName,
+) -> &'static str {
+    match known_as {
+        Some(account) if account != typed => "/settings?notice=known-person",
+        Some(_) | None => "/settings",
+    }
+}
+
+/// The names of the account `email` already belongs to, if any.
+pub(super) async fn account_names(
+    conn: &mut PgConnection,
+    email: &Address,
+) -> Result<Option<PersonName>, AppError> {
+    let row = sqlx::query!(
+        "select first_name, last_name from users where email = $1::text::citext",
+        email.to_string()
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(row.map(|row| PersonName {
+        first_name: row.first_name.unwrap_or_default(),
+        last_name: row.last_name.unwrap_or_default(),
+    }))
 }
 
 /// A `listed` Syndic membership for `user`: a removed one is reused, as a
@@ -303,71 +324,6 @@ async fn listed_contact(
     .fetch_one(conn)
     .await
     .map_err(AppError::internal)
-}
-
-/// `POST /settings/syndic-contacts/{membership_id}`: changes a contact's
-/// job title and description.
-pub(crate) async fn update_contact(
-    State(state): State<AppState>,
-    cs: CsMember,
-    Path(contact): Path<MembershipId>,
-    Form(form): Form<DetailsForm>,
-) -> Result<Response, AppError> {
-    let new = match details(&form.job_title, &form.description, &form.phone_numbers) {
-        Ok(details) => details,
-        Err(errors) => {
-            let shown = SettingsState {
-                contact_errors: errors,
-                ..SettingsState::default()
-            };
-            return render_settings(&state, cs, shown).await;
-        }
-    };
-    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
-    let current = sqlx::query!(
-        "select contact_job_title, contact_description, contact_phone_numbers from memberships
-         where id = $1 and community_id = $2 and role = 'syndic'
-           and status in ('listed', 'invited', 'active')
-         for update",
-        contact as MembershipId,
-        cs.community.id as CommunityId
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(AppError::internal)?
-    .ok_or(AppError::NotFound)?;
-    let old = ContactDetails {
-        job_title: current.contact_job_title,
-        description: current.contact_description,
-        phone_numbers: current.contact_phone_numbers,
-    };
-    if old == new {
-        return Ok(Redirect::to("/settings").into_response());
-    }
-    sqlx::query!(
-        "update memberships
-         set contact_job_title = $2, contact_description = $3, contact_phone_numbers = $4
-         where id = $1",
-        contact as MembershipId,
-        new.job_title.as_deref(),
-        new.description.as_deref(),
-        new.phone_numbers.as_deref()
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(AppError::internal)?;
-    record_member_event(
-        &mut tx,
-        cs.community.id,
-        cs.user.user_id,
-        CommunityEvent::SyndicChanged,
-        json!({ "action": "contact_updated", "membership_id": contact }),
-    )
-    .await
-    .map_err(AppError::internal)?;
-    tx.commit().await.map_err(AppError::internal)?;
-    tracing::info!("syndic contact updated");
-    Ok(Redirect::to("/settings").into_response())
 }
 
 /// `POST /settings/syndic-contacts/{membership_id}/remove`.

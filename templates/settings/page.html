@@ -24,24 +24,21 @@
   </form>
 
   <h2>Contacts du Syndic</h2>
+  {% if let Some(notice) = notice %}<p role="status" class="card">{{ notice }}</p>{% endif %}
   <p>Ces adresses recevront les décisions transmises au Syndic. Rien ne leur est envoyé pour l'instant.</p>
   {% if !contacts.is_empty() %}
-  <ul>
+  <ul class="contacts">
     {% for contact in contacts %}
     <li>
       {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
       {% if !contact.phone_numbers.is_empty() %}<br>{% for (number, href) in contact.phone_links() %}<a href="{{ href }}">{{ number }}</a>{% if !loop.last %} · {% endif %}{% endfor %}{% endif %}
       {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
-      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}" data-track-changes>
-        <label for="job_title-{{ contact.id }}">Fonction</label>
-        <input id="job_title-{{ contact.id }}" name="job_title" maxlength="100" value="{% if let Some(job_title) = contact.job_title %}{{ job_title }}{% endif %}">
-        <label for="description-{{ contact.id }}">Description</label>
-        <input id="description-{{ contact.id }}" name="description" maxlength="500" value="{% if let Some(description) = contact.description %}{{ description }}{% endif %}">
-        <label for="phone_numbers-{{ contact.id }}">Téléphones (un par ligne)</label>
-        <textarea id="phone_numbers-{{ contact.id }}" name="phone_numbers" rows="2">{{ contact.phone_numbers.join("\n") }}</textarea>
-        <button type="submit">Enregistrer</button>
-      </form>
-      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit">Retirer</button></form>
+      <div class="actions-row">
+        <a class="button secondary" href="/settings/syndic-contacts/{{ contact.id }}/edit"
+           hx-get="/settings/syndic-contacts/{{ contact.id }}/edit"
+           hx-target="closest li" hx-select="#edit-contact-form" hx-swap="innerHTML">Modifier</a>
+        <form method="post" action="/settings/syndic-contacts/{{ contact.id }}/remove"><button type="submit" class="secondary">Retirer</button></form>
+      </div>
     </li>
     {% endfor %}
   </ul>

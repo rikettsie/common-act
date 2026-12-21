@@ -264,6 +264,10 @@
   .comment.syndic { border-left: 4px solid var(--accent); }
   .syndic-form { margin-top: 16px; }
   .actions-row form { margin: 0; }
+  ul.contacts { list-style: none; padding: 0; }
+  ul.contacts > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  ul.contacts > li:last-child { border-bottom: 0; }
+  ul.contacts .actions-row { margin-top: 8px; }
 
   /* ——— Buttons ——— */
   button, .button {
