@@ -127,7 +127,3 @@ Being a platform administrator gives access to no community: it only lets you ru
 ## License
 
 To be decided.
-
-## Credits
-
-The logo's hands come from the « raising hands » emoji of [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), © Microsoft, MIT licence ([`static/brand/`](static/brand/)). Headings use [Lexend](https://www.lexend.com/) (SIL Open Font License); partial page updates use [htmx](https://htmx.org/) (Zero-Clause BSD).
