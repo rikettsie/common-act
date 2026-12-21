@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.first_name, u.last_name\n           from subject_participants p\n           join memberships m on m.id = p.membership_id\n           join users u on u.id = m.user_id\n           where p.subject_id = $1\n           order by u.last_name, u.first_name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "60f3de546b084244e6a247c69678c9c489d5e827c18fdcd299b5dcb31983e42a"
+}

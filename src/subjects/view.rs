@@ -24,6 +24,9 @@ use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
+use crate::subjects::participants::{
+    ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
+};
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -252,6 +255,10 @@ struct SubjectPage {
     viewer_id: MembershipId,
     /// CS members may hide other members' comments.
     viewer_is_cs: bool,
+    /// For a private subject: its participants, by name.
+    participants: Vec<String>,
+    /// Who may still be added, when the viewer may add people.
+    participant_choices: Vec<ParticipantChoice>,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -301,6 +308,8 @@ pub(crate) struct PageExtras {
     /// A refused Syndic response, as typed, and why.
     pub(crate) syndic_draft: SyndicResponseForm,
     pub(crate) syndic_error: Option<String>,
+    /// Why adding participants was refused.
+    pub(crate) participant_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -335,9 +344,23 @@ pub(crate) async fn render_subject_page(
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id).await?;
     let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
+    let (participants, participant_choices) = if subject.is_private() {
+        let may_add = (subject.author_id == viewer.membership_id || viewer.is_cs)
+            && open_to_new_participants(subject.status);
+        let offered = if may_add {
+            let excluded = already_in(&mut conn, id).await?;
+            choices(&mut conn, community.id, &excluded).await?
+        } else {
+            Vec::new()
+        };
+        (names_of(&mut conn, id).await?, offered)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let status = if extras.comment_error.is_some()
         || extras.hide_error.is_some()
         || extras.syndic_error.is_some()
+        || extras.participant_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -354,6 +377,8 @@ pub(crate) async fn render_subject_page(
         extras,
         viewer_id: viewer.membership_id,
         viewer_is_cs: viewer.is_cs,
+        participants,
+        participant_choices,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

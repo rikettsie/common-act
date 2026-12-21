@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select membership_id as \"id: MembershipId\" from cs_mandates\n           where community_id = $1 and ended_on is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_mandates",
+            "name": "membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dd3290a6e1ebc1b6e31c37c01ce350e0247484bd22772923b82b7194eba67e52"
+}

@@ -3,7 +3,7 @@
 {% block content %}
   <p><a href="/subjects">Sujets</a></p>
   <h1>Proposer un sujet</h1>
-  <p class="lede">Un membre du conseil syndical pourra en discuter avec vous pour le préciser, puis le validera pour l'ouvrir à tous. En attendant, seuls vous et le conseil syndical le voyez ; vous pouvez le modifier ou le retirer.</p>
+  <p class="lede">Un membre du conseil syndical pourra en discuter avec vous pour le préciser, puis le validera pour l'ouvrir. En attendant, seuls vous et le conseil syndical le voyez ; vous pouvez le modifier ou le retirer.</p>
   {% if !errors.is_empty() %}
   <ul role="alert">
     {% for error in errors %}<li>{{ error }}</li>{% endfor %}
@@ -12,13 +12,40 @@
   <form method="post" action="/subjects/new">
     <p>
       <label for="title">Titre</label>
-      <input id="title" name="title" required maxlength="200" value="{{ form.title }}">
+      <input id="title" name="title" required maxlength="200" value="{{ input.form.title }}">
     </p>
     <p>
       <label for="description">Description</label>
-      <textarea id="description" name="description" required rows="10" maxlength="20000">{{ form.description }}</textarea>
+      <textarea id="description" name="description" required rows="10" maxlength="20000">{{ input.form.description }}</textarea>
       <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
     </p>
+    <fieldset>
+      <legend>Visibilité</legend>
+      <p>
+        <input type="radio" id="visibility_public" name="visibility" value="public"{% if !input.is_private() %} checked{% endif %}>
+        <label for="visibility_public">Public : visible de tous les membres une fois validé</label>
+      </p>
+      <p>
+        <input type="radio" id="visibility_private" name="visibility" value="private"{% if input.is_private() %} checked{% endif %}>
+        <label for="visibility_private">Privé : visible seulement des participants que vous choisissez et du conseil syndical</label>
+      </p>
+      <p><small>Un sujet privé sert à discuter : il n'aura pas de scrutin et ne deviendra jamais public. Pour décider, on ouvre ensuite un sujet public. Ce choix ne peut plus changer.</small></p>
+    </fieldset>
+    {% if !participant_choices.is_empty() %}
+    <details{% if input.is_private() %} open{% endif %}>
+      <summary>Participants d'un sujet privé</summary>
+      <fieldset>
+        <legend>Personnes invitées</legend>
+        {% for choice in participant_choices %}
+        <p>
+          <input type="checkbox" id="participant-{{ choice.membership_id }}" name="participant" value="{{ choice.membership_id }}"{% if input.is_ticked(choice) %} checked{% endif %}>
+          <label for="participant-{{ choice.membership_id }}">{{ choice.label }}</label>
+        </p>
+        {% endfor %}
+      </fieldset>
+      <p><small>Vous pourrez en ajouter d'autres ensuite, depuis la page du sujet.</small></p>
+    </details>
+    {% endif %}
     <button type="submit">Proposer le sujet</button>
   </form>
 {% endblock %}

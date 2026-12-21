@@ -188,3 +188,168 @@ async fn validating_a_private_subject_tells_its_people_without_its_title(db: PgP
         assert!(!email.html.contains("Titre confidentiel"));
     }
 }
+
+async fn propose(building: &Building, db: &PgPool, form: &[(&str, &str)]) -> Reply {
+    post_form(
+        &building.app,
+        "demo",
+        "/subjects/new",
+        &sign_in(db, building.alice).await,
+        form,
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn proposing_a_private_subject_records_its_participants_and_hides_its_title(db: PgPool) {
+    let building = building(&db).await;
+    let bob = building.bob.to_string();
+    let reply = propose(
+        &building,
+        &db,
+        &[
+            ("title", "Titre confidentiel"),
+            ("description", "Entre nous."),
+            ("visibility", "private"),
+            ("participant", &bob),
+        ],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+    let (visibility, participants): (String, i64) = sqlx::query_as(
+        "select s.visibility::text,
+                (select count(*) from subject_participants p where p.subject_id = s.id)
+         from subjects s",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!((visibility.as_str(), participants), ("private", 1));
+    let added: i64 =
+        sqlx::query_scalar("select count(*) from subject_events where kind = 'participant_added'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(added, 1);
+
+    let emails = send_queued_emails(&db).await;
+    assert_eq!(emails.len(), 1, "the CS is told");
+    assert_eq!(emails[0].subject, "À valider : un nouveau sujet privé");
+    assert!(!emails[0].text.contains("Titre confidentiel"));
+}
+
+#[sqlx::test]
+async fn participants_are_refused_on_a_public_subject(db: PgPool) {
+    let building = building(&db).await;
+    let bob = building.bob.to_string();
+    let reply = propose(
+        &building,
+        &db,
+        &[
+            ("title", "Titre"),
+            ("description", "Texte"),
+            ("visibility", "public"),
+            ("participant", &bob),
+        ],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("concernent qu"), "{}", reply.body);
+}
+
+async fn add(building: &Building, db: &PgPool, who: Uuid, subject: Uuid, person: Uuid) -> Reply {
+    post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{subject}/participants"),
+        &sign_in(db, who).await,
+        &[("participant", &person.to_string())],
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn someone_added_to_an_open_private_subject_sees_it_and_is_told(db: PgPool) {
+    let building = building(&db).await;
+    let subject = support::private_subject(
+        &db,
+        building.community.id,
+        building.alice,
+        "Titre confidentiel",
+        &[building.bob],
+        true,
+    )
+    .await;
+    let reply = add(&building, &db, building.alice, subject, building.carla).await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+    let page = building
+        .page(&db, building.carla, &format!("/subjects/{subject}"))
+        .await;
+    assert_eq!(page.status, StatusCode::OK);
+    let emails = send_queued_emails(&db).await;
+    let to: Vec<String> = emails
+        .iter()
+        .map(|email| email.to.email.to_string())
+        .collect();
+    assert_eq!(to, ["carla@example.test"]);
+    assert_eq!(emails[0].subject, "Un sujet privé vous est ouvert");
+}
+
+#[sqlx::test]
+async fn the_cs_may_add_participants_but_a_participant_may_not(db: PgPool) {
+    let building = building(&db).await;
+    let subject = support::private_subject(
+        &db,
+        building.community.id,
+        building.alice,
+        "Sujet",
+        &[building.bob],
+        true,
+    )
+    .await;
+    let by_participant = add(&building, &db, building.bob, subject, building.carla).await;
+    assert_eq!(by_participant.status, StatusCode::FORBIDDEN);
+    let by_cs = add(&building, &db, building.paul, subject, building.carla).await;
+    assert_eq!(by_cs.status, StatusCode::SEE_OTHER);
+}
+
+#[sqlx::test]
+async fn the_syndic_cannot_be_added_nor_a_stranger_to_the_subject(db: PgPool) {
+    let building = building(&db).await;
+    let subject = support::private_subject(
+        &db,
+        building.community.id,
+        building.alice,
+        "Sujet",
+        &[],
+        true,
+    )
+    .await;
+    let reply = add(&building, &db, building.alice, subject, building.syndic).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let outsider = add(&building, &db, building.carla, subject, building.bob).await;
+    assert_eq!(outsider.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn no_syndic_response_is_recorded_on_a_private_subject(db: PgPool) {
+    let building = building(&db).await;
+    let subject = support::private_subject(
+        &db,
+        building.community.id,
+        building.alice,
+        "Sujet",
+        &[],
+        true,
+    )
+    .await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{subject}/syndic-response"),
+        &sign_in(&db, building.paul).await,
+        &[("body", "Réponse."), ("received_on", "2026-12-01")],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+}

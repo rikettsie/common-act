@@ -417,8 +417,9 @@ pub(crate) async fn record_syndic_response(
     let viewer = Viewer::of(&mut tx, community.id, &user)
         .await?
         .ok_or(AppError::NotFound)?;
-    visible_subject(&mut tx, community.id, viewer, subject).await?;
-    if !viewer.is_cs {
+    let shown = visible_subject(&mut tx, community.id, viewer, subject).await?;
+    // The Syndic never takes part in a private subject (decisions.md).
+    if !viewer.is_cs || shown.is_private() {
         return Err(AppError::Forbidden);
     }
     let body = checked_body(&form.body);
