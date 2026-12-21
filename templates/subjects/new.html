@@ -3,7 +3,7 @@
 {% block content %}
   <p><a href="/subjects">Sujets</a></p>
   <h1>Proposer un sujet</h1>
-  <p class="lede">Un membre du conseil syndical le validera avant qu'il soit ouvert à tous. En attendant, vous seul et le conseil syndical le voyez, et vous pouvez le retirer.</p>
+  <p class="lede">Un membre du conseil syndical pourra en discuter avec vous pour le préciser, puis le validera pour l'ouvrir à tous. En attendant, seuls vous et le conseil syndical le voyez ; vous pouvez le modifier ou le retirer.</p>
   {% if !errors.is_empty() %}
   <ul role="alert">
     {% for error in errors %}<li>{{ error }}</li>{% endfor %}
