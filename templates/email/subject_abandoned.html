@@ -1,0 +1,9 @@
+{% extends "email/layout.html" %}
+{% block title %}{% if let Some(title) = subject.title %}Sujet abandonné : « {{ title }} »{% else %}Votre sujet privé a été abandonné{% endif %}{% endblock %}
+{% block content %}
+    <p>Bonjour {{ subject.recipient_first_name }},</p>
+    <p>Le conseil syndical a abandonné {% if let Some(title) = subject.title %}votre sujet <strong>{{ title }}</strong>{% else %}votre sujet privé{% endif %}, à la majorité de ses membres.</p>
+    <p><strong>Motif :</strong> {{ subject.reason }}</p>
+    <p>Le sujet reste consultable, et vous pouvez toujours y commenter.</p>
+    <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir le sujet</a></p>
+{% endblock %}

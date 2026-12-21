@@ -11,6 +11,7 @@ use crate::app::AppState;
 pub(crate) mod comments;
 pub(crate) mod create;
 pub(crate) mod edit;
+pub(crate) mod ending;
 pub(crate) mod history;
 pub(crate) mod list;
 pub mod notify;
@@ -60,6 +61,19 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/subjects/{subject_id}/withdraw",
             post(workflow::withdraw_subject),
+        )
+        .route("/subjects/{subject_id}/close", post(ending::close_subject))
+        .route(
+            "/subjects/{subject_id}/reopen",
+            post(ending::reopen_subject),
+        )
+        .route(
+            "/subjects/{subject_id}/abandon",
+            post(ending::propose_abandonment),
+        )
+        .route(
+            "/subjects/{subject_id}/abandon/vote",
+            post(ending::decide_abandonment),
         )
         .route(
             "/subjects/{subject_id}/participants",

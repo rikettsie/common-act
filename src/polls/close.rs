@@ -5,14 +5,12 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::cs::motions::MOTION_DAYS;
 use crate::domain::enums::PollOutcome;
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
 use crate::domain::poll_outcome::Tally;
 use crate::domain::tantiemes::TantiemesTotal;
 use crate::jobs::job::{Job, PollEmail, enqueue_job};
-
-/// Days the CS has to certify, after the closing day (`decisions.md`).
-const CERTIFICATION_DAYS: i32 = 7;
 
 /// How an outcome reads, in emails, on the subject page and in its
 /// history.
@@ -154,7 +152,7 @@ async fn open_certification(
         poll as PollId,
         cs_size,
         now,
-        CERTIFICATION_DAYS
+        MOTION_DAYS
     )
     .execute(&mut *conn)
     .await?;

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects\n           set status = 'abandoned', closed_at = now(), updated_at = now(),\n               abandon_reason = (select proposal_reason from cs_motions where id = $2)\n           where id = $1\n           returning author_membership_id as \"author: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "author: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "author_membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b635bf75f82d6a7507dbb5ed677e59ce487cfdbb9bce66d9fee0414932310222"
+}

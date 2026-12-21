@@ -96,6 +96,7 @@ fn is_closed(status: SubjectStatus) -> bool {
         | SubjectStatus::HandedToSyndic
         | SubjectStatus::Acknowledged
         | SubjectStatus::Done
+        | SubjectStatus::Closed
         | SubjectStatus::Abandoned
         | SubjectStatus::Withdrawn => true,
     }

@@ -14,6 +14,7 @@ use sqlx::PgConnection;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
+use crate::cs::motions::{Resolution, already_decided, record_decision, resolution, settle, tally};
 use crate::domain::enums::{DecisionOutcome, PollOutcome};
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
 use crate::error::AppError;
@@ -42,26 +43,6 @@ struct PendingMotion {
     poll: PollId,
     cs_size: i16,
     majority: i16,
-}
-
-/// How the motion stands after a decision.
-enum Resolution {
-    Certified,
-    NotCertified,
-    Pending,
-}
-
-/// Certified at the majority; not certified once refusals leave too few
-/// CS members to reach it.
-fn resolution(cs_size: i16, majority: i16, approvals: i64, refusals: i64) -> Resolution {
-    let majority = i64::from(majority);
-    if approvals >= majority {
-        Resolution::Certified
-    } else if refusals > i64::from(cs_size) - majority {
-        Resolution::NotCertified
-    } else {
-        Resolution::Pending
-    }
 }
 
 /// `POST /subjects/{subject_id}/poll/certification`.
@@ -126,7 +107,7 @@ pub(crate) async fn decide_certification(
     record_decision(
         &mut tx,
         community.id,
-        &motion,
+        motion.id,
         viewer.membership_id,
         approve,
         reason,
@@ -138,14 +119,15 @@ pub(crate) async fn decide_certification(
         subject,
         viewer.membership_id,
         SubjectEvent::CsMotionVote,
-        json!({ "motion_id": motion.id, "approve": approve, "reason": reason }),
+        json!({ "motion_id": motion.id, "kind": "poll_certification", "approve": approve,
+                "reason": reason }),
     )
     .await
     .map_err(AppError::internal)?;
     let (approvals, refusals) = tally(&mut tx, motion.id).await?;
     match resolution(motion.cs_size, motion.majority, approvals, refusals) {
-        Resolution::Certified => certify(&mut tx, community.id, subject, &motion).await?,
-        Resolution::NotCertified => refuse(&mut tx, community.id, subject, &motion).await?,
+        Resolution::Approved => certify(&mut tx, community.id, subject, &motion).await?,
+        Resolution::Rejected => refuse(&mut tx, community.id, subject, &motion).await?,
         Resolution::Pending => {}
     }
     tx.commit().await.map_err(AppError::internal)?;
@@ -177,58 +159,6 @@ async fn pending_motion(
     }))
 }
 
-async fn already_decided(
-    conn: &mut PgConnection,
-    motion: uuid::Uuid,
-    member: MembershipId,
-) -> Result<bool, AppError> {
-    sqlx::query_scalar!(
-        r#"select exists (select 1 from cs_motion_votes
-                          where motion_id = $1 and membership_id = $2) as "exists!""#,
-        motion,
-        member as MembershipId
-    )
-    .fetch_one(conn)
-    .await
-    .map_err(AppError::internal)
-}
-
-async fn record_decision(
-    conn: &mut PgConnection,
-    community: CommunityId,
-    motion: &PendingMotion,
-    member: MembershipId,
-    approve: bool,
-    reason: Option<&str>,
-) -> Result<(), AppError> {
-    sqlx::query!(
-        "insert into cs_motion_votes (motion_id, membership_id, community_id, approve, reason)
-         values ($1, $2, $3, $4, $5)",
-        motion.id,
-        member as MembershipId,
-        community as CommunityId,
-        approve,
-        reason
-    )
-    .execute(conn)
-    .await
-    .map_err(AppError::internal)?;
-    Ok(())
-}
-
-async fn tally(conn: &mut PgConnection, motion: uuid::Uuid) -> Result<(i64, i64), AppError> {
-    let row = sqlx::query!(
-        r#"select count(*) filter (where approve) as "approvals!",
-                  count(*) filter (where not approve) as "refusals!"
-           from cs_motion_votes where motion_id = $1"#,
-        motion
-    )
-    .fetch_one(conn)
-    .await
-    .map_err(AppError::internal)?;
-    Ok((row.approvals, row.refusals))
-}
-
 /// The motion passed: the poll is certified and the subject decided.
 async fn certify(
     conn: &mut PgConnection,
@@ -236,7 +166,7 @@ async fn certify(
     subject: SubjectId,
     motion: &PendingMotion,
 ) -> Result<(), AppError> {
-    settle_motion(&mut *conn, motion, "approved").await?;
+    settle(&mut *conn, motion.id, true).await?;
     let outcome = sqlx::query_scalar!(
         r#"update polls set status = 'certified', certified_at = now() where id = $1
            returning outcome as "outcome!: PollOutcome""#,
@@ -276,7 +206,7 @@ async fn refuse(
     subject: SubjectId,
     motion: &PendingMotion,
 ) -> Result<(), AppError> {
-    settle_motion(&mut *conn, motion, "rejected").await?;
+    settle(&mut *conn, motion.id, false).await?;
     sqlx::query!(
         "update polls set status = 'not_certified' where id = $1",
         motion.poll as PollId
@@ -293,23 +223,6 @@ async fn refuse(
         "poll_not_certified",
     )
     .await
-}
-
-async fn settle_motion(
-    conn: &mut PgConnection,
-    motion: &PendingMotion,
-    status: &str,
-) -> Result<(), AppError> {
-    sqlx::query!(
-        "update cs_motions set status = $2::text::cs_motion_status, resolved_at = now()
-         where id = $1",
-        motion.id,
-        status
-    )
-    .execute(conn)
-    .await
-    .map_err(AppError::internal)?;
-    Ok(())
 }
 
 async fn system_event(
@@ -416,24 +329,4 @@ pub async fn queue_certification_reminders(
         }
     }
     Ok(queued)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn decide(cs_size: i16, approvals: i64, refusals: i64) -> Resolution {
-        resolution(cs_size, cs_size / 2 + 1, approvals, refusals)
-    }
-
-    #[test]
-    fn a_motion_passes_at_the_majority_and_fails_once_it_is_out_of_reach() {
-        assert!(matches!(decide(5, 3, 0), Resolution::Certified));
-        assert!(matches!(decide(5, 2, 2), Resolution::Pending));
-        assert!(matches!(decide(5, 0, 3), Resolution::NotCertified));
-        assert!(matches!(decide(4, 1, 1), Resolution::Pending));
-        assert!(matches!(decide(4, 0, 2), Resolution::NotCertified));
-        assert!(matches!(decide(1, 1, 0), Resolution::Certified));
-        assert!(matches!(decide(1, 0, 1), Resolution::NotCertified));
-    }
 }

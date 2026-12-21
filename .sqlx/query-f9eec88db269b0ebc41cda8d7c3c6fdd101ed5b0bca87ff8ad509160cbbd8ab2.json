@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select 1 from polls\n                          where subject_id = $1 and status in ('open', 'closed'))\n                  or exists (select 1 from cs_motions\n                             where subject_id = $1 and status = 'pending') as \"busy!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "busy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f9eec88db269b0ebc41cda8d7c3c6fdd101ed5b0bca87ff8ad509160cbbd8ab2"
+}

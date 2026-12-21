@@ -143,6 +143,7 @@ pub(crate) fn progress(
         SubjectStatus::HandedToSyndic => 3,
         SubjectStatus::Acknowledged => 4,
         SubjectStatus::Done => 5,
+        SubjectStatus::Closed => return ending(reached(2), "Clos"),
         SubjectStatus::Abandoned => {
             let before = if milestones.opened_on.is_some() { 2 } else { 1 };
             return ending(reached(before), "Abandonné");
@@ -305,6 +306,27 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             }
             _ => "Le vote s'est terminé".to_owned(),
         },
+        "cs_motion_vote" if text(data, "kind") == Some("subject_abandonment") => {
+            let approve = data
+                .get("approve")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            match (approve, text(data, "reason")) {
+                (true, _) => "A approuvé l'abandon du sujet".to_owned(),
+                (false, Some(reason)) => format!("S'est opposé à l'abandon : « {reason} »"),
+                (false, None) => "S'est opposé à l'abandon".to_owned(),
+            }
+        }
+        "cs_motion_opened" => match text(data, "reason") {
+            Some(reason) => format!("A proposé d'abandonner le sujet : « {reason} »"),
+            None => "A proposé d'abandonner le sujet".to_owned(),
+        },
+        "abandoned" => "Sujet abandonné par le conseil syndical".to_owned(),
+        "closed" => match text(data, "note") {
+            Some(note) => format!("Sujet clos : « {note} »"),
+            None => "Sujet clos".to_owned(),
+        },
+        "reopened" => "Sujet rouvert".to_owned(),
         "cs_motion_vote" => {
             let approve = data
                 .get("approve")

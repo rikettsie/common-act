@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set status = 'closed', closed_at = now(), closing_note = $2,\n                             updated_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ffb11def3991c93b5b9ea2831c78f0aa16b73d65b343099f454093ccff65d85"
+}

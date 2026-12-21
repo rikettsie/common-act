@@ -61,6 +61,8 @@ pub enum SubjectStatus {
     Acknowledged,
     /// The property manager reported the work as done.
     Done,
+    /// Ended without a decision, by its author or a CS member; may reopen.
+    Closed,
     /// Abandoned by a CS majority, with a reason.
     Abandoned,
     /// Withdrawn by its author while still pending.

@@ -9,6 +9,7 @@ use crate::app::AppState;
 
 pub(crate) mod assembly;
 pub(crate) mod end;
+pub(crate) mod motions;
 pub(crate) mod page;
 
 /// The CS routes.

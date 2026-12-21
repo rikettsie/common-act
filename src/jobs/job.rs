@@ -24,6 +24,8 @@ pub enum Job {
     SubjectPendingEmail(SubjectEmail),
     /// Send email 05: a subject was opened.
     SubjectOpenedEmail(SubjectEmail),
+    /// Send email 17: the CS abandoned a subject, to its author.
+    SubjectAbandonedEmail(SubjectEmail),
     /// Send email 09: a subject still waits for the CS.
     SubjectReminderEmail(SubjectReminderEmail),
     /// Send email 06: a poll opened, to one member of a household called.
@@ -130,6 +132,7 @@ pub struct SubjectReminderEmail {
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
 const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
+const SUBJECT_ABANDONED_EMAIL: &str = "email.subject_abandoned";
 const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
 const POLL_OPENED_EMAIL: &str = "email.poll_opened";
 const POLL_REMINDER_EMAIL: &str = "email.poll_reminder";
@@ -153,6 +156,7 @@ impl Job {
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
             Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
             Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
+            Self::SubjectAbandonedEmail(_) => SUBJECT_ABANDONED_EMAIL,
             Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
             Self::PollOpenedEmail(_) => POLL_OPENED_EMAIL,
             Self::PollReminderEmail(_) => POLL_REMINDER_EMAIL,
@@ -176,9 +180,9 @@ impl Job {
             | Self::CertificationReminderEmail(payload)
             | Self::PollCertifiedEmail(payload)
             | Self::PollNotCertifiedEmail(payload) => serde_json::to_value(payload),
-            Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
-                serde_json::to_value(payload)
-            }
+            Self::SubjectPendingEmail(payload)
+            | Self::SubjectOpenedEmail(payload)
+            | Self::SubjectAbandonedEmail(payload) => serde_json::to_value(payload),
         }
     }
 
@@ -210,6 +214,9 @@ impl Job {
                 .map_err(malformed),
             SUBJECT_OPENED_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectOpenedEmail)
+                .map_err(malformed),
+            SUBJECT_ABANDONED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectAbandonedEmail)
                 .map_err(malformed),
             SUBJECT_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectReminderEmail)

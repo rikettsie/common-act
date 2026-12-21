@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cs_motions\n         set status = case when $2 then 'approved'::cs_motion_status\n                           else 'rejected'::cs_motion_status end,\n             resolved_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e6dee3932e30b9d96055ff7a2fd163a308380db73aecc2c35411ab21a008206"
+}
