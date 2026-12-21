@@ -293,6 +293,30 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
         "participant_added" => format!("{} rejoint les participants", names.member(data)),
         "tag_added" => format!("Étiquette « {} » ajoutée", names.tag(data)),
         "tag_removed" => format!("Étiquette « {} » retirée", names.tag(data)),
+        "poll_opened" => match text(data, "last_day") {
+            Some(day) => format!("Scrutin ouvert, jusqu'au {} inclus", french_date(day)),
+            None => "Scrutin ouvert".to_owned(),
+        },
+        "poll_question_edited" => {
+            let fields: Vec<&str> = data
+                .get("fields")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|field| match field {
+                    "question" => "proposition",
+                    "anonymous" => "noms masqués",
+                    _ => "autre réglage",
+                })
+                .collect();
+            format!("Scrutin modifié ({})", fields.join(", "))
+        }
+        "poll_deadline_changed" => format!(
+            "Échéance du scrutin : {} → {} inclus",
+            french_date(text(data, "old").unwrap_or("?")),
+            french_date(text(data, "new").unwrap_or("?"))
+        ),
         _ => "Autre événement".to_owned(),
     }
 }
@@ -440,7 +464,7 @@ mod tests {
     fn an_unknown_event_reads_neutrally_and_dates_read_in_french() {
         let names = Names::default();
         assert_eq!(
-            sentence("poll_opened", &Value::Null, &names),
+            sentence("certified", &Value::Null, &names),
             "Autre événement"
         );
         assert_eq!(french_date("2026-12-01"), "01/12/2026");

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select ((now() at time zone 'Europe/Paris')::date + $1::int)::text as \"day!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b75e94535fb8d7085e874c29b6aedd1dbc6ab8fea6c0b4fb2779e5f7eb8d5e7f"
+}

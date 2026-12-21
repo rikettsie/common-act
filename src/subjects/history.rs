@@ -28,6 +28,12 @@ pub(crate) enum SubjectEvent {
     TagAdded,
     /// A tag was taken off it: `{tag_id}`.
     TagRemoved,
+    /// A poll was opened: `{poll_id, last_day}`.
+    PollOpened,
+    /// A poll's text or anonymity changed: `{poll_id, fields}`.
+    PollQuestionEdited,
+    /// A poll's last day changed: `{poll_id, old, new}`.
+    PollDeadlineChanged,
 }
 
 impl SubjectEvent {
@@ -42,6 +48,9 @@ impl SubjectEvent {
             Self::ParticipantAdded => "participant_added",
             Self::TagAdded => "tag_added",
             Self::TagRemoved => "tag_removed",
+            Self::PollOpened => "poll_opened",
+            Self::PollQuestionEdited => "poll_question_edited",
+            Self::PollDeadlineChanged => "poll_deadline_changed",
         }
     }
 }
