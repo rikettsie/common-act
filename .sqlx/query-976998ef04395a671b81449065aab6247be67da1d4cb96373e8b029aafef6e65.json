@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update cs_mandates set ended_on = $2\n           where community_id = $1 and ended_on is null\n           returning membership_id as \"membership_id: MembershipId\"",
+  "query": "update cs_mandates set ended_on = $2\n           where community_id = $1 and ended_on is null\n             and not (ag_date = $2 and membership_id = any($3))\n           returning membership_id as \"membership_id: MembershipId\"",
   "describe": {
     "columns": [
       {
@@ -18,12 +18,13 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Date"
+        "Date",
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "f3ebcedd80b9474114678dcbb415160357cf6f950a70c512666a87c1cebdec3d"
+  "hash": "976998ef04395a671b81449065aab6247be67da1d4cb96373e8b029aafef6e65"
 }

@@ -20,6 +20,7 @@
   {% if viewer_is_cs %}
   <h2>Enregistrer le résultat d'une AG</h2>
   <p>Cochez toutes les personnes que l'AG a désignées, y compris les membres reconduits. Les mandats en cours se terminent à la date de l'AG, et un nouveau mandat commence à cette date pour chaque personne cochée.</p>
+  <p>Pour ajouter une personne désignée par la même AG que les mandats en cours, indiquez la même date : les mandats des personnes de nouveau cochées sont conservés.</p>
   {% if !errors.is_empty() %}
   <ul role="alert">
     {% for error in errors %}<li>{{ error }}</li>{% endfor %}
