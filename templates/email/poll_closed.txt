@@ -12,4 +12,4 @@ Participation : {{ poll.turnout() }} ({{ poll.turnout_percent }} % des tantième
 
 La certification demande l'accord de {{ poll.majority() }}, jusqu'au {{ poll.last_day }} inclus. Vous pouvez aussi refuser de certifier, par exemple si la participation est trop faible : un motif sera demandé.
 
-Voir le résultat : {{ poll.url }}{% endblock %}
+Certifier ou refuser : {{ poll.url }}{% endblock %}

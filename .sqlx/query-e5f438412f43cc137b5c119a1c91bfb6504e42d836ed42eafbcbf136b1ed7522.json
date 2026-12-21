@@ -1,0 +1,39 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update polls set status = 'certified', certified_at = now() where id = $1\n           returning outcome as \"outcome!: PollOutcome\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "outcome!: PollOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "poll_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected",
+                "rejected_no_votes"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "outcome"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e5f438412f43cc137b5c119a1c91bfb6504e42d836ed42eafbcbf136b1ed7522"
+}

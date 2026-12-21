@@ -305,6 +305,21 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             }
             _ => "Le vote s'est terminé".to_owned(),
         },
+        "cs_motion_vote" => {
+            let approve = data
+                .get("approve")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            match (approve, text(data, "reason")) {
+                (true, _) => "A certifié le résultat du vote".to_owned(),
+                (false, Some(reason)) => {
+                    format!("A refusé de certifier le résultat : « {reason} »")
+                }
+                (false, None) => "A refusé de certifier le résultat".to_owned(),
+            }
+        }
+        "certified" => "Résultat du vote certifié par le conseil syndical".to_owned(),
+        "not_certified" => "Résultat du vote non certifié par le conseil syndical".to_owned(),
         "poll_question_edited" => {
             let fields: Vec<&str> = data
                 .get("fields")
@@ -472,7 +487,7 @@ mod tests {
     fn an_unknown_event_reads_neutrally_and_dates_read_in_french() {
         let names = Names::default();
         assert_eq!(
-            sentence("certified", &Value::Null, &names),
+            sentence("permalink_enabled", &Value::Null, &names),
             "Autre événement"
         );
         assert_eq!(french_date("2026-12-01"), "01/12/2026");

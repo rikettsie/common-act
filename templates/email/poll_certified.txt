@@ -1,0 +1,19 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Le conseil syndical a certifié le résultat du vote :
+
+{{ poll.title }}
+
+{% for paragraph in poll.proposal %}> {{ paragraph }}
+{% endfor %}
+Résultat : {{ poll.outcome }}.
+
+Oui : {{ poll.results.yes }} tantièmes
+Non : {{ poll.results.no }} tantièmes
+Abstention : {{ poll.results.abstain }} tantièmes
+Participation : {{ poll.results.turnout() }} ({{ poll.results.turnout_percent }} % des tantièmes).
+
+{% if poll.adopted %}Suite : la décision va être transmise au Syndic pour exécution. Vous pourrez suivre son avancement sur la page du sujet.{% else %}Suite : la proposition n'est pas retenue. La décision reste consignée sur la page du sujet.{% endif %}
+
+Voir le sujet : {{ poll.url }}{% endblock %}

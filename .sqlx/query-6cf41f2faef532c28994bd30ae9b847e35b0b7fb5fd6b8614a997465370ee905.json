@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, poll_id as \"poll!: PollId\", cs_size, majority_required\n           from cs_motions\n           where subject_id = $1 and community_id = $2 and kind = 'poll_certification'\n             and status = 'pending'\n           for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "poll!: PollId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "poll_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "cs_size",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "cs_size"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "majority_required",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "majority_required"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "6cf41f2faef532c28994bd30ae9b847e35b0b7fb5fd6b8614a997465370ee905"
+}

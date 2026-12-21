@@ -1,0 +1,217 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.email::text as \"email?\", r.first_name as \"first_name?\",\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  s.id as \"subject: SubjectId\", s.title, p.question,\n                  c.name as community_name, c.subdomain,\n                  p.outcome as \"outcome: PollOutcome\", p.yes_weight, p.no_weight,\n                  p.abstain_weight, p.total_weight, p.households_voted, p.households_total\n           from polls p\n           join subjects s on s.id = p.subject_id\n           join communities c on c.id = p.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = p.community_id\n           join users r on r.id = rm.user_id\n           where p.id = $1 and p.community_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient_status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "question",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "outcome: PollOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "poll_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected",
+                "rejected_no_votes"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "yes_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "yes_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "no_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "no_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "abstain_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "abstain_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "total_weight",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "total_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "households_voted",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_voted"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "households_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_total"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "d659d184ec82ea26adba83f3482451c5869ba74f9413319fe5baa8ac984fe154"
+}

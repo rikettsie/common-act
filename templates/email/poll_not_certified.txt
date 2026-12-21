@@ -1,0 +1,17 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Le conseil syndical n'a pas certifié le résultat du vote sur « {{ poll.title }} ».
+
+{% if poll.reasons.len() == 1 %}Motif :{% else %}Motifs :{% endif %}
+{% for reason in poll.reasons %}- {{ reason }}
+{% endfor %}
+Pour information, le résultat était :
+Oui : {{ poll.results.yes }} tantièmes
+Non : {{ poll.results.no }} tantièmes
+Abstention : {{ poll.results.abstain }} tantièmes
+Participation : {{ poll.results.turnout() }} ({{ poll.results.turnout_percent }} % des tantièmes).
+
+Le sujet reste ouvert. Un nouveau vote pourra être lancé par l'auteur du sujet ou par le conseil syndical.
+
+Voir le sujet : {{ poll.url }}{% endblock %}

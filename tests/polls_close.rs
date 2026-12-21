@@ -146,7 +146,7 @@ async fn the_cs_is_told_the_results_without_the_voters_names(db: PgPool) {
         "3 foyers sur 4 ont voté",
         "92 % des tantièmes",
         "2 membres du conseil syndical sur 2",
-        "Voir le résultat",
+        "Certifier ou refuser",
         &format!("/subjects/{}#poll", building.subject),
     ] {
         assert!(
@@ -156,7 +156,7 @@ async fn the_cs_is_told_the_results_without_the_voters_names(db: PgPool) {
         );
     }
     assert!(!email.text.contains("Test User"), "no voter names");
-    assert!(email.html.contains("Voir le résultat"));
+    assert!(email.html.contains("Certifier ou refuser"));
 }
 
 #[sqlx::test]

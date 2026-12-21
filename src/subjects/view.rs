@@ -15,14 +15,16 @@ use sqlx::PgConnection;
 use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
-use crate::domain::enums::{MembershipRole, SubjectStatus, SubjectVisibility};
+use crate::domain::enums::{
+    DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
+};
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::household::page::Household;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::polls::config::{may_edit, may_open};
-use crate::polls::view::{PollView, running_poll};
+use crate::polls::view::{PollView, latest_poll};
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
@@ -84,11 +86,14 @@ pub(crate) struct Badge {
     pub(crate) style: &'static str,
 }
 
-pub(crate) fn status_badge(status: SubjectStatus) -> Badge {
+pub(crate) fn status_badge(status: SubjectStatus, outcome: Option<DecisionOutcome>) -> Badge {
     let (label, style) = match status {
         SubjectStatus::Pending => ("En attente de validation", "wait"),
         SubjectStatus::Open => ("Ouvert", "open"),
-        SubjectStatus::Decided => ("Décidé", "done"),
+        SubjectStatus::Decided => match outcome {
+            Some(DecisionOutcome::Rejected) => ("Décidé : rejeté", "wait"),
+            Some(DecisionOutcome::Adopted) | None => ("Décidé : adopté", "done"),
+        },
         SubjectStatus::HandedToSyndic => ("Transmis au Syndic", "poll"),
         SubjectStatus::Acknowledged => ("Pris en compte par le Syndic", "poll"),
         SubjectStatus::Done => ("Réalisé", "done"),
@@ -108,6 +113,8 @@ pub(crate) struct ShownSubject {
     pub(crate) created_on: String,
     pub(crate) status: SubjectStatus,
     pub(crate) overdue: bool,
+    /// Adopted or rejected, once decided.
+    pub(crate) outcome: Option<DecisionOutcome>,
     /// When its author last corrected it.
     pub(crate) edited_on: Option<String>,
     pub(crate) visibility: SubjectVisibility,
@@ -136,11 +143,15 @@ pub(crate) async fn visible_subject(
                   s.author_membership_id as "author_id: MembershipId",
                   u.first_name, u.last_name,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
-                  (s.status = 'pending'
-                   and s.created_at < now() - make_interval(days => $5)) as "overdue!",
+                  ((s.status = 'pending'
+                   and s.created_at < now() - make_interval(days => $5))
+                   or exists (select 1 from cs_motions cm
+                              where cm.subject_id = s.id and cm.status = 'pending'
+                                and cm.deadline < now())) as "overdue!",
                   (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
                    from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,
-                  s.visibility as "visibility: SubjectVisibility"
+                  s.visibility as "visibility: SubjectVisibility",
+                  s.decision_outcome as "outcome: DecisionOutcome"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -170,6 +181,7 @@ pub(crate) async fn visible_subject(
         overdue: row.overdue,
         edited_on: row.edited_on,
         visibility: row.visibility,
+        outcome: row.outcome,
     })
 }
 
@@ -261,6 +273,9 @@ pub(crate) struct PageExtras {
     /// A refused tag, as typed, and why.
     pub(crate) tag_draft: String,
     pub(crate) tag_error: Option<String>,
+    /// A refused certification decision: the reason as typed, and why.
+    pub(crate) certification_draft: String,
+    pub(crate) certification_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -314,8 +329,13 @@ pub(crate) async fn render_subject_page(
     let household = Household::of(&mut conn, &user)
         .await?
         .map(|household| household.owner);
-    let poll = running_poll(&mut conn, community.id, id, household).await?;
-    let can_open_poll = may_open(viewer, &subject, poll.is_some());
+    let cs_member = viewer.is_cs.then_some(viewer.membership_id);
+    let poll = latest_poll(&mut conn, community.id, id, household, cs_member).await?;
+    let can_open_poll = may_open(
+        viewer,
+        &subject,
+        poll.as_ref().is_some_and(PollView::is_running),
+    );
     let can_edit_poll = poll
         .as_ref()
         .is_some_and(|poll| may_edit(viewer, &subject, poll.status));
@@ -335,6 +355,7 @@ pub(crate) async fn render_subject_page(
         || extras.syndic_error.is_some()
         || extras.participant_error.is_some()
         || extras.tag_error.is_some()
+        || extras.certification_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -342,7 +363,7 @@ pub(crate) async fn render_subject_page(
     };
     let page = SubjectPage {
         layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
-        badge: status_badge(subject.status),
+        badge: status_badge(subject.status, subject.outcome),
         subject,
         can_validate,
         can_withdraw,

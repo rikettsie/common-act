@@ -33,6 +33,12 @@ pub enum Job {
     PollReminderEmail(PollEmail),
     /// Send email 08: a poll closed, to one CS member, who certifies it.
     PollClosedEmail(PollEmail),
+    /// Send email 09 (certification): to one CS member who has not decided.
+    CertificationReminderEmail(PollEmail),
+    /// Send email 10: the CS certified a result, to one member.
+    PollCertifiedEmail(PollEmail),
+    /// Send email 11: the CS refused to certify a result, to one member.
+    PollNotCertifiedEmail(PollEmail),
 }
 
 /// Payload of the poll emails: which poll, to whom.
@@ -128,6 +134,9 @@ const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
 const POLL_OPENED_EMAIL: &str = "email.poll_opened";
 const POLL_REMINDER_EMAIL: &str = "email.poll_reminder";
 const POLL_CLOSED_EMAIL: &str = "email.poll_closed";
+const CERTIFICATION_REMINDER_EMAIL: &str = "email.certification_reminder";
+const POLL_CERTIFIED_EMAIL: &str = "email.poll_certified";
+const POLL_NOT_CERTIFIED_EMAIL: &str = "email.poll_not_certified";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -148,6 +157,9 @@ impl Job {
             Self::PollOpenedEmail(_) => POLL_OPENED_EMAIL,
             Self::PollReminderEmail(_) => POLL_REMINDER_EMAIL,
             Self::PollClosedEmail(_) => POLL_CLOSED_EMAIL,
+            Self::CertificationReminderEmail(_) => CERTIFICATION_REMINDER_EMAIL,
+            Self::PollCertifiedEmail(_) => POLL_CERTIFIED_EMAIL,
+            Self::PollNotCertifiedEmail(_) => POLL_NOT_CERTIFIED_EMAIL,
         }
     }
 
@@ -160,7 +172,10 @@ impl Job {
             Self::SubjectReminderEmail(payload) => serde_json::to_value(payload),
             Self::PollOpenedEmail(payload)
             | Self::PollReminderEmail(payload)
-            | Self::PollClosedEmail(payload) => serde_json::to_value(payload),
+            | Self::PollClosedEmail(payload)
+            | Self::CertificationReminderEmail(payload)
+            | Self::PollCertifiedEmail(payload)
+            | Self::PollNotCertifiedEmail(payload) => serde_json::to_value(payload),
             Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
                 serde_json::to_value(payload)
             }
@@ -207,6 +222,15 @@ impl Job {
                 .map_err(malformed),
             POLL_CLOSED_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::PollClosedEmail)
+                .map_err(malformed),
+            CERTIFICATION_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::CertificationReminderEmail)
+                .map_err(malformed),
+            POLL_CERTIFIED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::PollCertifiedEmail)
+                .map_err(malformed),
+            POLL_NOT_CERTIFIED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::PollNotCertifiedEmail)
                 .map_err(malformed),
             // Another instance of the application, newer than this one, may
             // know this kind (during a deployment): leave it for it to run.

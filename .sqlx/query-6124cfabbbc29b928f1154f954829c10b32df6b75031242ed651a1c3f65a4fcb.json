@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.status as \"status: CsMotionStatus\", m.majority_required,\n                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  (select count(*) from cs_motion_votes v\n                   where v.motion_id = m.id and v.approve) as \"approvals!\",\n                  exists (select 1 from cs_motion_votes v\n                          where v.motion_id = m.id and v.membership_id = $2) as \"decided!\",\n                  exists (select 1 from cs_mandates c\n                          where c.membership_id = $2 and c.ended_on is null) as \"on_cs!\"\n           from cs_motions m\n           where m.poll_id = $1 and m.kind = 'poll_certification'\n           order by m.created_at desc\n           limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: CsMotionStatus",
+        "type_info": {
+          "Custom": {
+            "name": "cs_motion_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "majority_required",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "majority_required"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "approvals!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "decided!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "on_cs!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6124cfabbbc29b928f1154f954829c10b32df6b75031242ed651a1c3f65a4fcb"
+}

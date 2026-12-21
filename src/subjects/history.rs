@@ -34,6 +34,8 @@ pub(crate) enum SubjectEvent {
     PollQuestionEdited,
     /// A poll's last day changed: `{poll_id, old, new}`.
     PollDeadlineChanged,
+    /// A CS member decided on a motion: `{motion_id, approve, reason}`.
+    CsMotionVote,
 }
 
 impl SubjectEvent {
@@ -51,6 +53,7 @@ impl SubjectEvent {
             Self::PollOpened => "poll_opened",
             Self::PollQuestionEdited => "poll_question_edited",
             Self::PollDeadlineChanged => "poll_deadline_changed",
+            Self::CsMotionVote => "cs_motion_vote",
         }
     }
 }

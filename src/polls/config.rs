@@ -192,7 +192,7 @@ pub(crate) async fn new_poll_form(
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let (viewer, shown) = configurable_subject(&mut conn, community.id, &user, subject).await?;
-    if running_poll(&mut conn, community.id, subject, None)
+    if running_poll(&mut conn, community.id, subject)
         .await?
         .is_some()
     {
@@ -236,7 +236,7 @@ pub(crate) async fn open_poll(
     .await
     .map_err(AppError::internal)?;
     let (viewer, shown) = configurable_subject(&mut tx, community.id, &user, subject).await?;
-    if running_poll(&mut tx, community.id, subject, None)
+    if running_poll(&mut tx, community.id, subject)
         .await?
         .is_some()
     {

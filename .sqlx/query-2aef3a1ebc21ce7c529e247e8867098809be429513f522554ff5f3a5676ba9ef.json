@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update polls set status = 'not_certified' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2aef3a1ebc21ce7c529e247e8867098809be429513f522554ff5f3a5676ba9ef"
+}

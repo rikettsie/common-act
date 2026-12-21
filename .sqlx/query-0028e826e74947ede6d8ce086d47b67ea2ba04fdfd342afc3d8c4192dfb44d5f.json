@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set status = 'decided', decision_outcome = $2, closed_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0028e826e74947ede6d8ce086d47b67ea2ba04fdfd342afc3d8c4192dfb44d5f"
+}
