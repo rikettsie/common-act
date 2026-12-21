@@ -27,11 +27,16 @@ pub(crate) async fn reject_cross_origin(request: Request, next: Next) -> Respons
 
 /// `Origin` first; without it, `Referer`; without either,
 /// `Sec-Fetch-Site: same-origin`. Anything else is refused.
+///
+/// `Origin: null` is not an origin: browsers send it for a form when the
+/// page's referrer policy hides where requests come from. It then falls
+/// through to `Sec-Fetch-Site`, which the browser sets itself and no page
+/// can forge.
 fn comes_from_same_origin(headers: &HeaderMap) -> bool {
     let Some(host) = header_text(headers, HOST.as_str()) else {
         return false;
     };
-    if let Some(origin) = header_text(headers, ORIGIN.as_str()) {
+    if let Some(origin) = header_text(headers, ORIGIN.as_str()).filter(|origin| *origin != "null") {
         return authority(origin).is_some_and(|authority| authority.eq_ignore_ascii_case(host));
     }
     if let Some(referer) = header_text(headers, REFERER.as_str()) {
@@ -125,5 +130,27 @@ mod tests {
     #[test]
     fn request_without_any_signal_is_refused() {
         assert!(!comes_from_same_origin(&headers(&[("host", HOST_VALUE)])));
+    }
+
+    #[test]
+    fn a_null_origin_from_the_same_site_is_accepted() {
+        assert!(comes_from_same_origin(&headers(&[
+            ("host", HOST_VALUE),
+            ("origin", "null"),
+            ("sec-fetch-site", "same-origin")
+        ])));
+    }
+
+    #[test]
+    fn a_null_origin_from_elsewhere_is_refused() {
+        assert!(!comes_from_same_origin(&headers(&[
+            ("host", HOST_VALUE),
+            ("origin", "null"),
+            ("sec-fetch-site", "cross-site")
+        ])));
+        assert!(!comes_from_same_origin(&headers(&[
+            ("host", HOST_VALUE),
+            ("origin", "null")
+        ])));
     }
 }
