@@ -6,6 +6,7 @@
 
 use askama::Template;
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use sqlx::PgConnection;
 
@@ -13,12 +14,14 @@ use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{MembershipRole, SubjectStatus};
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
+use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
+use crate::subjects::edit::editable;
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -28,6 +31,16 @@ pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
 pub(crate) struct Viewer {
     pub(crate) membership_id: MembershipId,
     pub(crate) is_cs: bool,
+}
+
+impl PageExtras {
+    /// Why hiding `comment` was refused, if it was.
+    pub(crate) fn hide_error_for(&self, comment: &CommentId) -> Option<&str> {
+        self.hide_error
+            .as_ref()
+            .filter(|(id, _)| id == comment)
+            .map(|(_, error)| error.as_str())
+    }
 }
 
 impl Viewer {
@@ -151,6 +164,8 @@ pub(crate) struct ShownSubject {
     pub(crate) created_on: String,
     pub(crate) status: SubjectStatus,
     pub(crate) overdue: bool,
+    /// When its author last corrected it.
+    pub(crate) edited_on: Option<String>,
 }
 
 /// The subject `id` of `community`, if `viewer` may see it.
@@ -171,7 +186,9 @@ pub(crate) async fn visible_subject(
                   u.first_name, u.last_name,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   (s.status = 'pending'
-                   and s.created_at < now() - make_interval(days => $5)) as "overdue!"
+                   and s.created_at < now() - make_interval(days => $5)) as "overdue!",
+                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
+                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -196,6 +213,7 @@ pub(crate) async fn visible_subject(
         created_on: row.created_on,
         status: row.status,
         overdue: row.overdue,
+        edited_on: row.edited_on,
     })
 }
 
@@ -207,6 +225,13 @@ struct SubjectPage {
     badge: Badge,
     can_validate: bool,
     can_withdraw: bool,
+    can_edit: bool,
+    comments: Vec<CommentView>,
+    extras: PageExtras,
+    /// The viewer, to offer them their own comments' actions.
+    viewer_id: MembershipId,
+    /// CS members may hide other members' comments.
+    viewer_is_cs: bool,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -245,12 +270,41 @@ pub(crate) async fn cs_size(
     .map_err(AppError::internal)
 }
 
+/// What the subject page shows besides the subject: a comment being
+/// written, and why it was refused.
+#[derive(Debug, Default)]
+pub(crate) struct PageExtras {
+    pub(crate) comment_draft: String,
+    pub(crate) comment_error: Option<String>,
+    /// A refused hiding: which comment, and why.
+    pub(crate) hide_error: Option<(CommentId, String)>,
+    /// A refused Syndic response, as typed, and why.
+    pub(crate) syndic_draft: SyndicResponseForm,
+    pub(crate) syndic_error: Option<String>,
+}
+
 /// `GET /subjects/{subject_id}`.
 pub(crate) async fn subject_page(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
     Path(id): Path<SubjectId>,
+) -> Result<Response, AppError> {
+    render_subject_page(&state, community, user, id, PageExtras::default()).await
+}
+
+/// The subject page, with `extras` (a refused comment, for instance).
+///
+/// # Errors
+///
+/// Returns [`AppError::NotFound`] when the viewer may not see the subject,
+/// or the database error.
+pub(crate) async fn render_subject_page(
+    state: &AppState,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    id: SubjectId,
+    extras: PageExtras,
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let Some(viewer) = Viewer::of(&mut conn, community.id, &user).await? else {
@@ -259,12 +313,27 @@ pub(crate) async fn subject_page(
     let subject = visible_subject(&mut conn, community.id, viewer, id).await?;
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
+    let comments = comments_of(&mut conn, id).await?;
+    let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
+    let status = if extras.comment_error.is_some()
+        || extras.hide_error.is_some()
+        || extras.syndic_error.is_some()
+    {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
     let page = SubjectPage {
         layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
         badge: status_badge(subject.status),
         subject,
         can_validate,
         can_withdraw,
+        can_edit,
+        comments,
+        extras,
+        viewer_id: viewer.membership_id,
+        viewer_is_cs: viewer.is_cs,
     };
-    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

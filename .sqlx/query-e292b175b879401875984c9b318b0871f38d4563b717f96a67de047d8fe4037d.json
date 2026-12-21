@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update comments set body = $2, edited_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e292b175b879401875984c9b318b0871f38d4563b717f96a67de047d8fe4037d"
+}

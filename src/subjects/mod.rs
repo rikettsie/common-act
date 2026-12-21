@@ -8,7 +8,9 @@ use axum::routing::{get, post};
 
 use crate::app::AppState;
 
+pub(crate) mod comments;
 pub(crate) mod create;
+pub(crate) mod edit;
 pub(crate) mod history;
 pub mod notify;
 pub(crate) mod view;
@@ -23,6 +25,30 @@ pub(crate) fn routes() -> Router<AppState> {
             get(create::new_subject_form).post(create::create_subject),
         )
         .route("/subjects/{subject_id}", get(view::subject_page))
+        .route(
+            "/subjects/{subject_id}/comments",
+            post(comments::add_comment),
+        )
+        .route(
+            "/subjects/{subject_id}/comments/{comment_id}/edit",
+            get(comments::edit_comment_form).post(comments::edit_comment),
+        )
+        .route(
+            "/subjects/{subject_id}/comments/{comment_id}/delete",
+            post(comments::delete_comment),
+        )
+        .route(
+            "/subjects/{subject_id}/comments/{comment_id}/hide",
+            post(comments::hide_comment),
+        )
+        .route(
+            "/subjects/{subject_id}/syndic-response",
+            post(comments::record_syndic_response),
+        )
+        .route(
+            "/subjects/{subject_id}/edit",
+            get(edit::edit_subject_form).post(edit::edit_subject),
+        )
         .route(
             "/subjects/{subject_id}/validate",
             post(workflow::validate_subject),

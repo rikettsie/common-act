@@ -42,6 +42,7 @@ pub(crate) struct Layout {
     /// Whether to offer the login link (a visitor on a community).
     pub(crate) offer_login: bool,
     pub(crate) stylesheet: String,
+    pub(crate) htmx: String,
     pub(crate) version: &'static str,
 }
 
@@ -54,6 +55,7 @@ impl Layout {
             signed_in_as: None,
             offer_login: false,
             stylesheet: stylesheet_url(),
+            htmx: htmx_url(),
             version: APP_VERSION,
         }
     }
@@ -136,6 +138,11 @@ impl Layout {
 /// Where this release's stylesheet is served.
 pub(crate) fn stylesheet_url() -> String {
     format!("/static/{APP_VERSION}/app.css")
+}
+
+/// Where this release's htmx is served.
+pub(crate) fn htmx_url() -> String {
+    format!("/static/{APP_VERSION}/js/htmx.min.js")
 }
 
 #[cfg(test)]

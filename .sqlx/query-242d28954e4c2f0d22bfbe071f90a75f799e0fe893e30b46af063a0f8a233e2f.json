@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set title = $2, description = $3, updated_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "242d28954e4c2f0d22bfbe071f90a75f799e0fe893e30b46af063a0f8a233e2f"
+}

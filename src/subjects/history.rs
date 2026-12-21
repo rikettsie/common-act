@@ -12,18 +12,27 @@ use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 pub(crate) enum SubjectEvent {
     /// Proposed by a member.
     Created,
+    /// Its author corrected it: `{fields}`.
+    Edited,
     /// Validated by a CS member: now open.
     Validated,
     /// Withdrawn by its author while pending.
     Withdrawn,
+    /// A CS member hid a comment: `{comment_id, reason}`.
+    CommentHidden,
+    /// A CS member recorded the Syndic's answer: `{comment_id, received_on}`.
+    SyndicResponseRecorded,
 }
 
 impl SubjectEvent {
     fn kind(self) -> &'static str {
         match self {
             Self::Created => "created",
+            Self::Edited => "edited",
             Self::Validated => "validated",
             Self::Withdrawn => "withdrawn",
+            Self::CommentHidden => "comment_hidden",
+            Self::SyndicResponseRecorded => "syndic_response_recorded",
         }
     }
 }

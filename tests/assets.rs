@@ -105,3 +105,23 @@ async fn another_version_or_an_unknown_file_is_not_found(db: PgPool) {
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 }
+
+#[sqlx::test]
+async fn htmx_is_served_from_our_own_domain(db: PgPool) {
+    let (status, content_type, cache, size) = fetch(
+        &db,
+        "localhost",
+        &format!("/static/{APP_VERSION}/js/htmx.min.js"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        content_type.as_deref(),
+        Some("text/javascript; charset=utf-8")
+    );
+    assert_eq!(
+        cache.as_deref(),
+        Some("public, max-age=31536000, immutable")
+    );
+    assert!(size > 10_000);
+}

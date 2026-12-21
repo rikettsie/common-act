@@ -580,3 +580,19 @@ async fn only_a_syndic_contact_has_a_job_title(db: PgPool) {
         Some("memberships_contact_details_syndic_only")
     );
 }
+
+#[sqlx::test]
+async fn a_hidden_comment_carries_who_hid_it_and_why(db: PgPool) {
+    let community = community(&db, "demo").await;
+    let owner = owner(&db, community.id, "owner@demo.test").await;
+    let subject = subject(&db, community.id, owner, "public").await;
+    let comment = comment(&db, community.id, subject, owner).await;
+    let result = sqlx::query("update comments set hidden_at = now() where id = $1")
+        .bind(comment)
+        .execute(&db)
+        .await;
+    assert_eq!(
+        violated_constraint(result).as_deref(),
+        Some("comments_hidden_complete")
+    );
+}

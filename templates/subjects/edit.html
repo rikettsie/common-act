@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Modifier mon sujet{% endblock %}
+{% block content %}
+  <p><a href="/subjects/{{ subject }}">Retour au sujet</a></p>
+  <h1>Modifier mon sujet</h1>
+  <p class="lede">La mention « modifié » s'affichera sur le sujet. Quand des scrutins existeront, la correction ne sera plus possible après le premier vote.</p>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/subjects/{{ subject }}/edit">
+    <p>
+      <label for="title">Titre</label>
+      <input id="title" name="title" required maxlength="200" value="{{ form.title }}">
+    </p>
+    <p>
+      <label for="description">Description</label>
+      <textarea id="description" name="description" required rows="10" maxlength="20000">{{ form.description }}</textarea>
+    </p>
+    <button type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

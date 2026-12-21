@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update comments set deleted_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7b66a3e5a648e362097196a8afe6db467b72ea71f8f1e5444758952ee756e76"
+}

@@ -7,6 +7,8 @@
     <span class="badge {{ badge.style }}">{{ badge.label }}</span>
     {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
     <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
+    {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
+    {% if can_edit %}<a href="/subjects/{{ subject.id }}/edit">Modifier mon sujet</a>{% endif %}
   </p>
   <div class="card prose">
     {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
@@ -26,4 +28,80 @@
   </div>
   {% if can_validate %}<p><small>Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.</small></p>{% endif %}
   {% endif %}
+
+  <section class="discussion" id="discussion" aria-labelledby="discussion-title"
+           hx-boost="true" hx-target="#discussion" hx-select="#discussion" hx-swap="outerHTML" hx-push-url="false">
+    <h2 id="discussion-title">Discussion</h2>
+    {% if comments.is_empty() %}
+    <p>Aucun commentaire pour l'instant.</p>
+    {% else %}
+    <ol class="comments">
+      {% for comment in comments %}
+      <li class="comment card{% if comment.syndic_response_on.is_some() %} syndic{% endif %}" id="comment-{{ comment.id }}">
+        {% if let Some(date) = comment.syndic_response_on %}
+        <p class="meta"><span class="badge poll">Réponse du Syndic</span> <span>du {{ date }}, transmise par {{ comment.author }}</span></p>
+        {% else %}
+        <p class="meta"><strong>{{ comment.author }}</strong> <span>le {{ comment.written }}</span>{% if let Some(date) = comment.edited_on %}<span>modifié le {{ date }}</span>{% endif %}</p>
+        {% endif %}
+        {% if let Some(reason) = comment.hidden_reason %}
+        <p><em>Masqué par le conseil syndical : {{ reason }}</em></p>
+        {% else if comment.deleted %}
+        <p><em>Commentaire supprimé par son auteur.</em></p>
+        {% else %}
+        <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% if comment.author_id == viewer_id %}
+        <div class="comment-actions">
+          <a href="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit"
+             hx-boost="false" hx-get="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit"
+             hx-target="closest li" hx-select="#edit-comment-form" hx-swap="innerHTML">Modifier</a>
+          <form method="post" action="/subjects/{{ subject.id }}/comments/{{ comment.id }}/delete">
+            <button type="submit" class="link">Supprimer</button>
+          </form>
+        </div>
+        {% else if viewer_is_cs %}
+        <details class="moderate"{% if extras.hide_error_for(comment.id).is_some() %} open{% endif %}>
+          <summary>Masquer ce commentaire</summary>
+          <form method="post" action="/subjects/{{ subject.id }}/comments/{{ comment.id }}/hide">
+            {% if let Some(error) = extras.hide_error_for(comment.id) %}<p role="alert">{{ error }}</p>{% endif %}
+            <p>
+              <label for="reason-{{ comment.id }}">Motif, affiché à la place du commentaire</label>
+              <input id="reason-{{ comment.id }}" name="reason" required maxlength="500">
+            </p>
+            <button type="submit" class="secondary">Masquer</button>
+          </form>
+        </details>
+        {% endif %}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <form method="post" action="/subjects/{{ subject.id }}/comments" id="comment-form">
+      {% if let Some(error) = extras.comment_error %}<p role="alert">{{ error }}</p>{% endif %}
+      <p>
+        <label for="body">Ajouter un commentaire</label>
+        <textarea id="body" name="body" required rows="5" maxlength="10000">{{ extras.comment_draft }}</textarea>
+        <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
+      </p>
+      <button type="submit">Publier</button>
+    </form>
+    {% if viewer_is_cs %}
+    <details class="moderate syndic-form"{% if extras.syndic_error.is_some() %} open{% endif %}>
+      <summary>Enregistrer une réponse du Syndic</summary>
+      <form method="post" action="/subjects/{{ subject.id }}/syndic-response">
+        {% if let Some(error) = extras.syndic_error %}<p role="alert">{{ error }}</p>{% endif %}
+        <p>
+          <label for="received_on">Date de la réponse</label>
+          <input id="received_on" name="received_on" type="date" required value="{{ extras.syndic_draft.received_on }}">
+        </p>
+        <p>
+          <label for="syndic_body">Réponse du Syndic</label>
+          <textarea id="syndic_body" name="body" required rows="5" maxlength="10000">{{ extras.syndic_draft.body }}</textarea>
+          <small>Recopiez ou résumez ce que le Syndic a répondu ; elle s'affiche à part dans la discussion.</small>
+        </p>
+        <button type="submit" class="secondary">Enregistrer la réponse</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
 {% endblock %}
