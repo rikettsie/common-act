@@ -7,13 +7,15 @@ use std::time::Duration;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
-use crate::domain::ids::{CommunityId, MembershipId};
-use crate::jobs::job::{InvitationEmail, Job, enqueue_job};
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::jobs::job::{InvitationEmail, Job, SubjectEmail, SubjectReminderEmail, enqueue_job};
 
 /// An unanswered invitation is reminded once, this many days after it was sent.
 const INVITATION_REMINDER_AFTER_DAYS: i32 = 10;
 /// After this many days without an answer, an owner is never contacted again.
 const NO_CONTACT_AFTER_DAYS: i32 = 90;
+/// The CS is reminded of a pending subject from this many days on.
+const SUBJECT_REMINDER_AFTER_DAYS: i32 = 2;
 
 /// Time between two sweeps.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -33,6 +35,8 @@ pub struct SweepReport {
     pub purged: u64,
     /// Invitation reminders queued.
     pub invitation_reminders: u64,
+    /// Reminders to the CS about pending subjects queued.
+    pub subject_reminders: u64,
 }
 
 /// Whether a sweep ran.
@@ -65,6 +69,8 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let recovered = recover_stuck_jobs(&mut tx).await?;
     let purged = purge_old_jobs(&mut tx).await?;
     let invitation_reminders = queue_invitation_reminders(&mut tx).await?;
+    let subject_reminders =
+        queue_subject_reminders(&mut tx, time::OffsetDateTime::now_utc()).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -72,6 +78,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         abandoned,
         purged,
         invitation_reminders,
+        subject_reminders,
     }))
 }
 
@@ -141,6 +148,56 @@ async fn queue_invitation_reminders(conn: &mut PgConnection) -> Result<u64, sqlx
     Ok(due.len() as u64)
 }
 
+/// Queues the reminders due at `now`: a subject pending for 2 days or more gets a reminder to the CS once a
+/// day, from 9:00 in Paris (`decisions.md`). The dedup key holds the Paris
+/// date, so the sweeper running every minute sends one per day. Its author
+/// is left out, unless they are alone on the CS and so the only one who can
+/// validate it.
+/// `now` is a parameter so tests can sweep at a chosen time of day.
+pub async fn queue_subject_reminders(
+    conn: &mut PgConnection,
+    now: time::OffsetDateTime,
+) -> Result<u64, sqlx::Error> {
+    let due = sqlx::query!(
+        r#"select s.id as "subject: SubjectId", s.community_id as "community: CommunityId",
+                  m.id as "recipient: MembershipId",
+                  (($2::timestamptz at time zone 'Europe/Paris')::date)::text as "today!",
+                  extract(day from $2 - s.created_at)::int as "days_waiting!"
+           from subjects s
+           join cs_mandates c on c.community_id = s.community_id and c.ended_on is null
+           join memberships m on m.id = c.membership_id and m.status = 'active'
+           where s.status = 'pending'
+             and s.created_at <= $2 - make_interval(days => $1)
+             and ($2::timestamptz at time zone 'Europe/Paris')::time >= time '09:00'
+             and (m.id <> s.author_membership_id
+                  or (select count(*) from cs_mandates o
+                      where o.community_id = s.community_id and o.ended_on is null) = 1)"#,
+        SUBJECT_REMINDER_AFTER_DAYS,
+        now
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut queued = 0;
+    for reminder in &due {
+        let job = Job::SubjectReminderEmail(SubjectReminderEmail {
+            subject: SubjectEmail {
+                community_id: reminder.community,
+                subject_id: reminder.subject,
+                recipient: reminder.recipient,
+            },
+            days_waiting: reminder.days_waiting,
+        });
+        let dedup = format!(
+            "subject_reminder:{}:{}:{}",
+            reminder.subject, reminder.today, reminder.recipient
+        );
+        if enqueue_job(&mut *conn, &job, Some(&dedup)).await?.is_some() {
+            queued += 1;
+        }
+    }
+    Ok(queued)
+}
+
 /// Sweeps once a minute until `shutdown` is cancelled.
 pub async fn run_sweeper(db: PgPool, shutdown: CancellationToken) {
     let mut ticks = tokio::time::interval(SWEEP_INTERVAL);
@@ -158,6 +215,7 @@ pub async fn run_sweeper(db: PgPool, shutdown: CancellationToken) {
                     abandoned = report.abandoned,
                     purged = report.purged,
                     invitation_reminders = report.invitation_reminders,
+                    subject_reminders = report.subject_reminders,
                     "sweep done"
                 );
             }

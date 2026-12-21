@@ -8,11 +8,14 @@ use crate::domain::enums::{MembershipStatus, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
-use crate::jobs::job::SubjectEmail;
+use crate::jobs::job::{SubjectEmail, SubjectReminderEmail};
 use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
-use crate::mail::templates::{SubjectMention, subject_opened_email, subject_pending_email};
+use crate::mail::templates::{
+    SubjectMention, subject_opened_email, subject_pending_email, subject_reminder_email,
+};
+use crate::subjects::view::OVERDUE_AFTER_DAYS;
 
 fn retryable(error: impl std::fmt::Display) -> JobError {
     JobError::Retryable(format!("subject email: {error}"))
@@ -150,6 +153,54 @@ pub async fn send_subject_opened<M: Mailer>(
         &privacy_url,
         &mention,
         context.recipient_is_author,
+    )
+    .map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// Runs the `email.subject_reminder` job (email 09), unless the subject
+/// was validated or withdrawn meanwhile.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_subject_reminder<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    reminder: SubjectReminderEmail,
+) -> Result<(), JobError> {
+    let job = reminder.subject;
+    let Some(context) = context(db, job).await? else {
+        tracing::info!("subject email not sent: recipient not active");
+        return Ok(());
+    };
+    if context.status != SubjectStatus::Pending {
+        tracing::info!("subject reminder not sent: the subject is no longer pending");
+        return Ok(());
+    }
+    let subdomain = Subdomain::from_host_label(&context.subdomain).map_err(retryable)?;
+    let url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
+    let privacy_url = links.community_url(&subdomain, "/privacy");
+    let mention = SubjectMention {
+        recipient_first_name: &context.recipient_first_name,
+        author: &context.author,
+        date: &context.date,
+        title: &context.title,
+        url: &url,
+    };
+    let to = context
+        .email
+        .parse()
+        .map_err(|_| JobError::Permanent("subject email: invalid address".to_owned()))?;
+    let message = subject_reminder_email(
+        to,
+        &context.community_name,
+        &privacy_url,
+        &mention,
+        reminder.days_waiting,
+        OVERDUE_AFTER_DAYS,
     )
     .map_err(retryable)?;
     mailer.send(&message).await?;

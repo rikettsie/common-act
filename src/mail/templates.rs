@@ -469,6 +469,62 @@ pub fn subject_opened_email(
     })
 }
 
+#[derive(Template)]
+#[template(path = "email/subject_reminder.html")]
+struct SubjectReminderHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    days: i32,
+    overdue_after: i32,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_reminder.txt")]
+struct SubjectReminderText<'a> {
+    subject: &'a SubjectMention<'a>,
+    days: i32,
+    overdue_after: i32,
+    footer: &'a Footer,
+}
+
+/// Email 09, validation variant (`trmails/09-rappel-cs.md`): a subject has
+/// been waiting for the CS for `days` days; past `overdue_after` days it is
+/// flagged as overdue to every member.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_reminder_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+    days: i32,
+    overdue_after: i32,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Rappel : sujet en attente depuis {days} jours"),
+        text: SubjectReminderText {
+            subject,
+            days,
+            overdue_after,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectReminderHtml {
+            subject,
+            days,
+            overdue_after,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,5 +787,21 @@ mod tests {
             "Votre sujet est ouvert : « Remplacer l'interphone »"
         );
         assert!(to_author.text.contains("Votre sujet a été validé"));
+    }
+
+    #[test]
+    fn reminder_says_how_long_the_subject_has_waited() {
+        let email = subject_reminder_email(
+            "claire@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &mention(),
+            3,
+            7,
+        )
+        .unwrap();
+        assert_eq!(email.subject, "Rappel : sujet en attente depuis 3 jours");
+        assert!(email.text.contains("attend une validation depuis 3 jours"));
+        assert!(email.text.contains("Passé 7 jours"));
     }
 }

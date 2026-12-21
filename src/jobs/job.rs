@@ -24,6 +24,8 @@ pub enum Job {
     SubjectPendingEmail(SubjectEmail),
     /// Send email 05: a subject was opened.
     SubjectOpenedEmail(SubjectEmail),
+    /// Send email 09: a subject still waits for the CS.
+    SubjectReminderEmail(SubjectReminderEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -91,9 +93,20 @@ pub struct SubjectEmail {
     pub recipient: MembershipId,
 }
 
+/// Payload of [`Job::SubjectReminderEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubjectReminderEmail {
+    /// Which subject, to whom.
+    #[serde(flatten)]
+    pub subject: SubjectEmail,
+    /// How many days it has been pending, when the reminder was decided.
+    pub days_waiting: i32,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
 const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
+const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -110,6 +123,7 @@ impl Job {
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
             Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
             Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
+            Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
         }
     }
 
@@ -119,6 +133,7 @@ impl Job {
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
+            Self::SubjectReminderEmail(payload) => serde_json::to_value(payload),
             Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
                 serde_json::to_value(payload)
             }
@@ -151,6 +166,9 @@ impl Job {
                 .map_err(malformed),
             SUBJECT_OPENED_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectOpenedEmail)
+                .map_err(malformed),
+            SUBJECT_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectReminderEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }
@@ -231,6 +249,25 @@ mod tests {
             community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
             membership_id: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
             owner_membership_id: "0193f6a2-7b1c-7d3e-8f40-aaaaaaaaaaaa".parse().unwrap(),
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
+    }
+
+    #[test]
+    fn subject_reminder_job_round_trips_through_its_stored_form() {
+        let job = Job::SubjectReminderEmail(SubjectReminderEmail {
+            subject: SubjectEmail {
+                community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+                subject_id: "0193f6a2-7b1c-7d3e-8f40-bbbbbbbbbbbb".parse().unwrap(),
+                recipient: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            },
+            days_waiting: 3,
         });
         let claimed = ClaimedJob {
             id: JobId(1),

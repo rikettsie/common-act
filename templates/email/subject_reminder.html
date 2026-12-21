@@ -1,0 +1,8 @@
+{% extends "email/layout.html" %}
+{% block title %}Rappel : sujet en attente depuis {{ days }} jours{% endblock %}
+{% block content %}
+    <p>Bonjour {{ subject.recipient_first_name }},</p>
+    <p>Le sujet <strong>{{ subject.title }}</strong>, proposé par {{ subject.author }} le {{ subject.date }}, attend une validation depuis {{ days }} jours.</p>
+    <p>Un seul membre du conseil syndical suffit pour l'ouvrir. Passé {{ overdue_after }} jours, il est signalé à tous les membres comme « en retard de validation ».</p>
+    <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir et valider</a></p>
+{% endblock %}
