@@ -11,6 +11,7 @@ use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
 use crate::jobs::job::{
     InvitationEmail, Job, PollEmail, SubjectEmail, SubjectReminderEmail, enqueue_job,
 };
+pub use crate::polls::close::close_due_polls;
 
 /// An unanswered invitation is reminded once, this many days after it was sent.
 const INVITATION_REMINDER_AFTER_DAYS: i32 = 10;
@@ -41,6 +42,8 @@ pub struct SweepReport {
     pub subject_reminders: u64,
     /// Vote reminders to households that have not voted queued.
     pub vote_reminders: u64,
+    /// Polls closed because their deadline passed.
+    pub closed_polls: u64,
 }
 
 /// Whether a sweep ran.
@@ -76,6 +79,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let now = time::OffsetDateTime::now_utc();
     let subject_reminders = queue_subject_reminders(&mut tx, now).await?;
     let vote_reminders = queue_vote_reminders(&mut tx, now).await?;
+    let closed_polls = close_due_polls(&mut tx, now).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -85,6 +89,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         invitation_reminders,
         subject_reminders,
         vote_reminders,
+        closed_polls,
     }))
 }
 

@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(sum(e.weight) filter (where v.choice = 'yes'), 0)::bigint as \"yes!\",\n                  coalesce(sum(e.weight) filter (where v.choice = 'no'), 0)::bigint as \"no!\",\n                  coalesce(sum(e.weight) filter (where v.choice = 'abstain'), 0)::bigint as \"abstain!\",\n                  coalesce(sum(e.weight), 0)::bigint as \"total!\",\n                  count(v.poll_id)::int as \"voted!\", count(*)::int as \"called!\"\n           from poll_electors e\n           left join poll_votes v on v.poll_id = e.poll_id\n                                 and v.owner_membership_id = e.owner_membership_id\n           where e.poll_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "yes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "no!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "abstain!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "voted!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "called!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "51f474d56c86282925064dfb3ba3fd6a6c5af9c9c18db254115abb9c0ec630d9"
+}

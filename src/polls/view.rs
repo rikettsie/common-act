@@ -4,10 +4,11 @@
 
 use sqlx::PgConnection;
 
-use crate::domain::enums::{PollStatus, VoteChoice};
+use crate::domain::enums::{PollOutcome, PollStatus, VoteChoice};
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
 use crate::error::AppError;
 use crate::lots::list::display_name;
+use crate::polls::close::outcome_label;
 use crate::settings::identity::paragraphs;
 
 /// How a choice reads.
@@ -103,13 +104,39 @@ pub(crate) struct PollView {
     pub(crate) own: Option<OwnBallot>,
     /// Whether the viewer may vote now: called, and before the deadline.
     pub(crate) can_vote: bool,
+    /// Once closed: the provisional outcome, as « proposition adoptée ».
+    pub(crate) outcome: Option<&'static str>,
+    /// Once closed: who must certify and until when, unless no CS member
+    /// was in office at the closing.
+    pub(crate) certification: Option<Certification>,
+}
+
+/// The certification a closed poll waits for.
+#[derive(Debug, Clone)]
+pub(crate) struct Certification {
+    pub(crate) majority: i16,
+    pub(crate) cs_size: i16,
+    /// The last day to certify, as « 12/01/2027 ».
+    pub(crate) last_day: String,
+}
+
+impl Certification {
+    /// « 1 membre sur 1 », « 3 membres sur 5 ».
+    pub(crate) fn majority_of(&self) -> String {
+        let members = if self.majority == 1 {
+            "membre"
+        } else {
+            "membres"
+        };
+        format!("{} {members} sur {}", self.majority, self.cs_size)
+    }
 }
 
 impl PollView {
     pub(crate) fn heading(&self) -> &'static str {
         match self.status {
             PollStatus::Open => "Scrutin ouvert",
-            PollStatus::Closed => "Scrutin clos, en attente de certification",
+            PollStatus::Closed => "Vote terminé",
             PollStatus::Certified | PollStatus::NotCertified => "Scrutin",
         }
     }
@@ -177,8 +204,13 @@ pub(crate) async fn running_poll(
                   (select count(distinct o.owner_membership_id) from lot_ownerships o
                    where o.community_id = $1 and o.valid_during @> now()) as "owners!",
                   exists (select 1 from poll_electors e
-                          where e.poll_id = p.id and e.owner_membership_id = $3) as "called!"
+                          where e.poll_id = p.id and e.owner_membership_id = $3) as "called!",
+                  p.outcome as "outcome: PollOutcome",
+                  m.majority_required as "majority?", m.cs_size as "cs_size?",
+                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',
+                          'DD/MM/YYYY') as certification_last_day
            from polls p
+           left join cs_motions m on m.poll_id = p.id and m.status = 'pending'
            where p.subject_id = $2 and p.status in ('open', 'closed')"#,
         community as CommunityId,
         subject as SubjectId,
@@ -215,6 +247,15 @@ pub(crate) async fn running_poll(
         household_called: row.called,
         own,
         can_vote: row.called && row.status == PollStatus::Open && row.before_deadline,
+        outcome: row.outcome.map(outcome_label),
+        certification: match (row.majority, row.cs_size, row.certification_last_day) {
+            (Some(majority), Some(cs_size), Some(last_day)) => Some(Certification {
+                majority,
+                cs_size,
+                last_day,
+            }),
+            _ => None,
+        },
     }))
 }
 

@@ -297,6 +297,14 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             Some(day) => format!("Scrutin ouvert, jusqu'au {} inclus", french_date(day)),
             None => "Scrutin ouvert".to_owned(),
         },
+        "poll_closed" => match text(data, "outcome") {
+            Some("adopted") => "Le vote s'est terminé : proposition adoptée".to_owned(),
+            Some("rejected") => "Le vote s'est terminé : proposition rejetée".to_owned(),
+            Some("rejected_no_votes") => {
+                "Le vote s'est terminé : proposition rejetée, aucun vote exprimé".to_owned()
+            }
+            _ => "Le vote s'est terminé".to_owned(),
+        },
         "poll_question_edited" => {
             let fields: Vec<&str> = data
                 .get("fields")
