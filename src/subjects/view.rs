@@ -32,6 +32,7 @@ use crate::subjects::edit::editable;
 use crate::subjects::ending::{
     Abandonment, is_busy, may_close, may_propose_abandonment, may_reopen, pending_abandonment,
 };
+use crate::subjects::handoff::{Handoff, handoff_of, may_hand_over, syndic_contacts};
 use crate::subjects::participants::{
     ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
 };
@@ -232,6 +233,9 @@ struct SubjectPage {
     can_reopen: bool,
     can_propose_abandonment: bool,
     abandonment: Option<Abandonment>,
+    handoff: Option<Handoff>,
+    can_hand_over: bool,
+    has_syndic_contact: bool,
 }
 
 impl SubjectPage {
@@ -304,6 +308,9 @@ pub(crate) struct PageExtras {
     /// A refused opposition to an abandonment: the reason, and why.
     pub(crate) abandon_vote_draft: String,
     pub(crate) abandon_vote_error: Option<String>,
+    /// A refused handoff: the request as typed, and why.
+    pub(crate) handoff_draft: String,
+    pub(crate) handoff_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -372,6 +379,10 @@ pub(crate) async fn render_subject_page(
     let can_reopen = may_reopen(viewer, &subject);
     let can_propose_abandonment = !busy && may_propose_abandonment(viewer, &subject);
     let abandonment = pending_abandonment(&mut conn, id, cs_member).await?;
+    let handoff = handoff_of(&mut conn, id).await?;
+    let can_hand_over = may_hand_over(viewer, &subject);
+    let has_syndic_contact =
+        can_hand_over && !syndic_contacts(&mut conn, community.id).await?.is_empty();
     let tags = tags_of(&mut conn, id).await?;
     let can_tag = may_tag(viewer, &subject);
     let tag_suggestions = if can_tag {
@@ -392,6 +403,7 @@ pub(crate) async fn render_subject_page(
         || extras.closing_error.is_some()
         || extras.abandon_error.is_some()
         || extras.abandon_vote_error.is_some()
+        || extras.handoff_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -421,6 +433,9 @@ pub(crate) async fn render_subject_page(
         can_reopen,
         can_propose_abandonment,
         abandonment,
+        handoff,
+        can_hand_over,
+        has_syndic_contact,
         can_edit_poll,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())

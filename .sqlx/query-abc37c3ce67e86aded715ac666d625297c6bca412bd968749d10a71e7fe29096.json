@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select h.request_text, u.first_name, u.last_name,\n                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"handed_on!\",\n                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as acknowledged_on,\n                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on\n           from syndic_handoffs h\n           join memberships m on m.id = h.handed_by_membership_id\n           join users u on u.id = m.user_id\n           where h.subject_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "request_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "syndic_handoffs",
+            "name": "request_text"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "handed_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "acknowledged_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "done_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "abc37c3ce67e86aded715ac666d625297c6bca412bd968749d10a71e7fe29096"
+}

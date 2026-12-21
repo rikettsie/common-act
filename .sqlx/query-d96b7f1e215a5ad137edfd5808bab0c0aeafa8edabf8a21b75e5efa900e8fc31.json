@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id!: MembershipId\" from memberships m\n           where m.community_id = $1 and m.status = 'active'\n             and m.role in ('owner', 'co_member')\n             and ($3\n                  or m.id = (select author_membership_id from subjects where id = $2)\n                  or exists (select 1 from cs_mandates c\n                             where c.membership_id = m.id and c.ended_on is null))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d96b7f1e215a5ad137edfd5808bab0c0aeafa8edabf8a21b75e5efa900e8fc31"
+}

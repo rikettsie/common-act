@@ -1,0 +1,18 @@
+{% extends "email/layout.html" %}
+{% block title %}[{{ handoff.community_name }}] Décision des copropriétaires à exécuter : {{ handoff.title }}{% endblock %}
+{% block content %}
+    <p>Madame, Monsieur,</p>
+    <p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ handoff.certified_on }}.</p>
+    <p><strong>Objet :</strong> {{ handoff.title }}</p>
+    <blockquote style="margin:0 0 16px; padding:4px 0 4px 14px; border-left:3px solid #d0d7de;">
+      {% for paragraph in handoff.proposal %}<p>{{ paragraph }}</p>{% endfor %}
+    </blockquote>
+    <p><strong>Résultat :</strong> adoptée par {{ handoff.yes }} tantièmes contre {{ handoff.no }} ({{ handoff.abstain }} en abstention) ; participation de {{ handoff.turnout_percent }} % des tantièmes.</p>
+    <p><strong>Demande :</strong></p>
+    {% for paragraph in handoff.request %}<p>{{ paragraph }}</p>{% endfor %}
+    <p>Merci de nous indiquer la prise en charge, puis la réalisation :</p>
+    <p><a href="{{ handoff.acknowledge_url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Accuser réception</a>
+       &nbsp; <a href="{{ handoff.done_url }}" style="display:inline-block; padding:12px 20px; border:2px solid #3a3fa0; color:#3a3fa0; text-decoration:none; border-radius:10px;">Signaler comme terminé</a></p>
+    <p>Ces liens sont propres à votre cabinet et ne demandent pas de connexion. Vous pouvez aussi répondre directement à cet e-mail : votre réponse parviendra à tous les membres du conseil syndical.</p>
+    <p>Cordialement,<br>Le conseil syndical de {{ handoff.community_name }}</p>
+{% endblock %}

@@ -173,6 +173,15 @@ pub(crate) fn progress(
         .collect()
 }
 
+/// A Syndic step, noting when the CS recorded it for them.
+fn syndic_step(sentence: &str, data: &Value) -> String {
+    if data.get("recorded_by_cs").and_then(Value::as_bool) == Some(true) {
+        format!("{sentence}, noté par le conseil syndical")
+    } else {
+        sentence.to_owned()
+    }
+}
+
 /// The milestones of `subject`, its outcome, from the subject and its
 /// history.
 ///
@@ -327,6 +336,12 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             None => "Sujet clos".to_owned(),
         },
         "reopened" => "Sujet rouvert".to_owned(),
+        "handed_to_syndic" => match text(data, "request") {
+            Some(request) => format!("Transmis au Syndic : « {request} »"),
+            None => "Transmis au Syndic".to_owned(),
+        },
+        "syndic_acknowledged" => syndic_step("Pris en compte par le Syndic", data),
+        "syndic_done" => syndic_step("Signalé comme réalisé par le Syndic", data),
         "cs_motion_vote" => {
             let approve = data
                 .get("approve")

@@ -1,0 +1,9 @@
+{% extends "email/layout.html" %}
+{% block title %}{% if update.done %}Le Syndic signale comme terminé{% else %}Le Syndic a pris en charge{% endif %} : « {{ update.title }} »{% endblock %}
+{% block content %}
+    <p>Bonjour {{ update.recipient_first_name }},</p>
+    <p>{% if update.recorded_by_cs %}Le conseil syndical a noté, pour le Syndic, une mise à jour du sujet <strong>{{ update.title }}</strong> le {{ update.date }} :{% else %}Le Syndic a mis à jour le sujet <strong>{{ update.title }}</strong> le {{ update.date }} :{% endif %}</p>
+    <p><strong>Nouveau statut : {{ update.status() }}</strong></p>
+    {% if update.with_comment %}<p>Le Syndic a laissé un commentaire, visible sur la page du sujet.</p>{% endif %}
+    <p><a href="{{ update.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir le sujet</a></p>
+{% endblock %}

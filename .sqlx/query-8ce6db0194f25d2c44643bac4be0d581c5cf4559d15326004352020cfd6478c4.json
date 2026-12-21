@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set status = $2, updated_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ce6db0194f25d2c44643bac4be0d581c5cf4559d15326004352020cfd6478c4"
+}

@@ -52,10 +52,12 @@ async fn request_logs_never_contain_the_url_path_or_query() {
     let db = PgPoolOptions::new()
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    // An unknown address, and the vote link, whose path is a secret.
+    // An unknown address, and the vote and Syndic links, whose paths are
+    // secrets.
     for path in [
         "/nowhere/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN",
         "/vote/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN",
+        "/syndic/SECRET-PATH-TOKEN?action=SECRET-QUERY",
     ] {
         router(AppState::new(db.clone(), localhost()))
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -71,6 +73,10 @@ async fn request_logs_never_contain_the_url_path_or_query() {
     assert!(
         text.contains("route=\"/vote/{token}\""),
         "the vote link was not logged by its route: {text}"
+    );
+    assert!(
+        text.contains("route=\"/syndic/{token}\""),
+        "the Syndic link was not logged by its route: {text}"
     );
     assert!(
         !text.contains("SECRET"),

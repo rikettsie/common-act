@@ -1090,6 +1090,165 @@ pub fn subject_abandoned_email(
     })
 }
 
+/// A decision handed to the Syndic, as email 12 shows it
+/// (`trmails/12-transmission-syndic.md`): formal, a written record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HandoffMention<'a> {
+    /// The community's name.
+    pub community_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// The proposal adopted, as paragraphs.
+    pub proposal: &'a [String],
+    /// When the CS certified the result, as « 12/01/2027 ».
+    pub certified_on: &'a str,
+    /// Tantièmes for, against and abstaining.
+    pub yes: i64,
+    /// Tantièmes against.
+    pub no: i64,
+    /// Tantièmes abstaining.
+    pub abstain: i64,
+    /// The tantièmes of the households that voted, in whole percent.
+    pub turnout_percent: i64,
+    /// What the CS asks the Syndic to do, as paragraphs.
+    pub request: &'a [String],
+    /// The personal link to acknowledge.
+    pub acknowledge_url: &'a str,
+    /// The personal link to report the work done.
+    pub done_url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/handoff.html")]
+struct HandoffHtml<'a> {
+    handoff: &'a HandoffMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/handoff.txt")]
+struct HandoffText<'a> {
+    handoff: &'a HandoffMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 12 (`trmails/12-transmission-syndic.md`): a decision to carry
+/// out, to one Syndic contact; replies reach the CS.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn handoff_email(
+    to: Mailbox,
+    reply_to: Vec<Mailbox>,
+    handoff: &HandoffMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::Syndic,
+        community_name: handoff.community_name.to_owned(),
+        privacy_url: String::new(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {}", handoff.community_name),
+        reply_to,
+        subject: format!(
+            "[{}] Décision des copropriétaires à exécuter : {}",
+            handoff.community_name, handoff.title
+        ),
+        text: HandoffText {
+            handoff,
+            footer: &footer,
+        }
+        .render()?,
+        html: HandoffHtml {
+            handoff,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+/// A step the Syndic took, as email 13 shows it (`trmails/13-suivi-syndic.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyndicUpdateMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// When, as « 12/01/2027 ».
+    pub date: &'a str,
+    /// Done, rather than acknowledged.
+    pub done: bool,
+    /// Whether the Syndic left a comment on the subject.
+    pub with_comment: bool,
+    /// Whether a CS member recorded the step for the Syndic.
+    pub recorded_by_cs: bool,
+    /// The subject's page (sign-in required).
+    pub url: &'a str,
+}
+
+impl SyndicUpdateMention<'_> {
+    /// The new status, as members read it.
+    pub fn status(&self) -> &'static str {
+        if self.done {
+            "Réalisé"
+        } else {
+            "Pris en compte par le Syndic"
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/syndic_update.html")]
+struct SyndicUpdateHtml<'a> {
+    update: &'a SyndicUpdateMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/syndic_update.txt")]
+struct SyndicUpdateText<'a> {
+    update: &'a SyndicUpdateMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 13 (`trmails/13-suivi-syndic.md`): the Syndic acknowledged a
+/// decision, or reported it done.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn syndic_update_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    update: &SyndicUpdateMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    let subject = if update.done {
+        format!("Le Syndic signale comme terminé : « {} »", update.title)
+    } else {
+        format!("Le Syndic a pris en charge : « {} »", update.title)
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject,
+        text: SyndicUpdateText {
+            update,
+            footer: &footer,
+        }
+        .render()?,
+        html: SyndicUpdateHtml {
+            update,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

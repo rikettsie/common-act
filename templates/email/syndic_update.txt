@@ -1,0 +1,10 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ update.recipient_first_name }},
+
+{% if update.recorded_by_cs %}Le conseil syndical a noté, pour le Syndic, une mise à jour du sujet « {{ update.title }} » le {{ update.date }} :{% else %}Le Syndic a mis à jour le sujet « {{ update.title }} » le {{ update.date }} :{% endif %}
+
+Nouveau statut : {{ update.status() }}
+{% if update.with_comment %}
+Le Syndic a laissé un commentaire, visible sur la page du sujet.
+{% endif %}
+Voir le sujet : {{ update.url }}{% endblock %}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into syndic_handoffs (community_id, subject_id, request_text,\n                                      handed_by_membership_id)\n         values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35427e8b702972c2f2bba02af1ddc20e6b916f402c28ce587d35cc0b863f7b98"
+}
