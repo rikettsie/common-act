@@ -1,4 +1,9 @@
-# common act
+# Common Act
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="static/brand/logo-dark.svg">
+  <img src="static/brand/logo.svg" alt="Common Act logo: two raised hands under a roof" width="140" align="right">
+</picture>
 
 **A web app that helps the co-owners of a building decide together, and see their decisions through.**
 
@@ -8,7 +13,7 @@
 
 In a French condominium, everyday problems such as a broken light, a leak, keys to renew or a rule not being respected are discussed over email or WhatsApp groups. These conversations are scattered and never converge: nobody knows whether an agreement was reached, whether the property manager was told, or whether anything was done. Topics get lost between two general meetings.
 
-common act gives these conversations what they lack: a **clear decision**, followed by an **action tracked to completion**.
+Common Act gives these conversations what they lack: a **clear decision**, followed by an **action tracked to completion**.
 
 ## How it works
 
@@ -30,7 +35,7 @@ Votes can be cast in one click from an email. No passwords: you sign in with a l
 
 ## French context and terminology
 
-common act is built for French condominiums (*copropriétés*), which follow a specific legal framework (the law of 10 July 1965). The app keeps the French terms in its interface; this glossary maps them to the English used in this repository.
+Common Act is built for French condominiums (*copropriétés*), which follow a specific legal framework (the law of 10 July 1965). The app keeps the French terms in its interface; this glossary maps them to the English used in this repository.
 
 | French | English in this repo | What it is |
 |---|---|---|
@@ -40,12 +45,12 @@ common act is built for French condominiums (*copropriétés*), which follow a s
 | *tantièmes* | ownership shares | Each lot's share of the common areas, set in the building regulations. Votes are weighted by them. |
 | *syndicat des copropriétaires* | association of co-owners | The legal entity formed by all co-owners. |
 | *assemblée générale (AG)* | general meeting | The meeting, at least yearly, where binding decisions are voted. |
-| *conseil syndical (CS)* | co-owners' board | Co-owners elected by the general meeting to assist and oversee the property manager. In common act, its members moderate subjects and certify results. |
-| *syndic* | property manager | The professional (or volunteer) agent who manages the building and carries out decisions. In common act, the property manager receives decisions but does not vote. |
+| *conseil syndical (CS)* | co-owners' board | Co-owners elected by the general meeting to assist and oversee the property manager. In Common Act, its members moderate subjects and certify results. |
+| *syndic* | property manager | The professional (or volunteer) agent who manages the building and carries out decisions. In Common Act, the property manager receives decisions but does not vote. |
 | *règlement de copropriété* | building regulations | The founding document listing lots, ownership shares and rules. |
 | *procès-verbal (PV) d'AG* | general meeting minutes | The official record of the general meeting's decisions. |
 
-**What common act is not:** it does not replace the general meeting. Decisions that legally require a general meeting vote (works on common areas, for example) are prepared and agreed in common act, then put on the meeting's agenda. Everyday matters within the remit of the board and the property manager can be decided and carried out directly.
+**What Common Act is not:** it does not replace the general meeting. Decisions that legally require a general meeting vote (works on common areas, for example) are prepared and agreed in Common Act, then put on the meeting's agenda. Everyday matters within the remit of the board and the property manager can be decided and carried out directly.
 
 ## Status
 
@@ -120,3 +125,7 @@ just admin set-data-controller --community tilleuls-paris \
 ## License
 
 To be decided.
+
+## Credits
+
+The logo's hands come from the « raising hands » emoji of [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), © Microsoft, MIT licence ([`static/brand/`](static/brand/)). Headings use [Lexend](https://www.lexend.com/) (SIL Open Font License); partial page updates use [htmx](https://htmx.org/) (Zero-Clause BSD).

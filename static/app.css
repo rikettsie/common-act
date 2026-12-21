@@ -196,6 +196,13 @@
   footer.site .bar { padding-block: 14px; display: block; }
   footer.site p { margin: 2px 0; }
   footer.site a { color: var(--soft); }
+  footer.site .signature { display: flex; align-items: center; gap: 8px; }
+  .brand-name { font-family: var(--font-display); font-weight: 600; letter-spacing: .01em; }
+
+  /* ——— Logo ——— */
+  .logo { display: inline-flex; flex: none; }
+  .logo img:not([hidden]) { display: block; height: auto; }
+  .login-logo { margin: 8px 0 4px; }
 
   /* ——— Text ——— */
   .lede { font-size: 1.1rem; color: var(--soft); }
@@ -416,4 +423,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  .logo-screen { display: none; }
+  .logo .logo-print { display: block; height: auto; }
 }

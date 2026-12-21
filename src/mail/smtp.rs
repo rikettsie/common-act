@@ -2,12 +2,13 @@
 
 use std::time::Duration;
 
-use lettre::message::{Mailbox, MultiPart};
+use lettre::message::header::ContentType;
+use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use crate::config::SmtpUrl;
-use crate::mail::{MailError, Mailer, OutgoingEmail};
+use crate::mail::{EMAIL_LOGO_CID, EMAIL_LOGO_PNG, MailError, Mailer, OutgoingEmail};
 
 /// Longest wait for the SMTP server at each step.
 const SMTP_TIMEOUT: Duration = Duration::from_secs(30);
@@ -45,12 +46,23 @@ impl SmtpMailer {
         );
         builder
             .subject(&email.subject)
-            .multipart(MultiPart::alternative_plain_html(
-                email.text.clone(),
-                email.html.clone(),
-            ))
+            .multipart(body(email)?)
             .map_err(|_| MailError::Permanent("the email could not be built".to_owned()))
     }
+}
+
+/// Plain text, or HTML with the footer logo carried alongside it.
+fn body(email: &OutgoingEmail) -> Result<MultiPart, MailError> {
+    let png = ContentType::parse("image/png")
+        .map_err(|_| MailError::Permanent("the logo type could not be set".to_owned()))?;
+    let logo = Attachment::new_inline(EMAIL_LOGO_CID.to_owned()).body(EMAIL_LOGO_PNG.to_vec(), png);
+    Ok(MultiPart::alternative()
+        .singlepart(SinglePart::plain(email.text.clone()))
+        .multipart(
+            MultiPart::related()
+                .singlepart(SinglePart::html(email.html.clone()))
+                .singlepart(logo),
+        ))
 }
 
 impl Mailer for SmtpMailer {
@@ -75,5 +87,37 @@ fn classify(error: &SmtpError) -> MailError {
         MailError::Permanent(format!("the mail server refused the email ({code})"))
     } else {
         MailError::Temporary(format!("the mail server could not take the email ({code})"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mail::templates::{Footer, FooterKind, test_email};
+
+    #[test]
+    fn html_emails_carry_the_footer_logo_they_point_to() {
+        let footer = Footer {
+            kind: FooterKind::NoPersonalLinks,
+            community_name: "Résidence Essai".to_owned(),
+            privacy_url: "https://essai.example.test/privacy".to_owned(),
+        };
+        let email = test_email("someone@example.test".parse().unwrap(), &footer).unwrap();
+        assert!(
+            email
+                .html
+                .contains(&format!("src=\"cid:{EMAIL_LOGO_CID}\""))
+        );
+
+        let message = Message::builder()
+            .from("noreply@example.test".parse().unwrap())
+            .to(email.to.clone())
+            .subject(&email.subject)
+            .multipart(body(&email).unwrap())
+            .unwrap();
+        let raw = String::from_utf8(message.formatted()).unwrap();
+        assert!(raw.contains("multipart/related"));
+        assert!(raw.contains(&format!("Content-ID: <{EMAIL_LOGO_CID}>")));
+        assert!(raw.contains("Content-Type: image/png"));
     }
 }

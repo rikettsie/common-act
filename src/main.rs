@@ -1,4 +1,4 @@
-//! Entry point of the common act binary. Run `common-act --help` for the
+//! Entry point of the Common Act binary. Run `common-act --help` for the
 //! list of commands; without a command, the web server starts.
 
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use common_act::mail::templates::{Footer, FooterKind, test_email};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-/// common act: help co-owners decide together and see their decisions through.
+/// Common Act: help co-owners decide together and see their decisions through.
 #[derive(Debug, Parser)]
 #[command(version)]
 struct Cli {

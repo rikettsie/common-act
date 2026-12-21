@@ -15,5 +15,5 @@ Votre poids de vote est désormais de {{ weight }} tantièmes. Les scrutins déj
 
 Si cette correction vous semble inexacte, signalez-le au conseil syndical depuis l'application.
 
-Ouvrir common act : {{ home_url }}
+Ouvrir Common Act : {{ home_url }}
 {%- endmatch %}{% endblock %}

@@ -125,3 +125,25 @@ async fn htmx_is_served_from_our_own_domain(db: PgPool) {
     );
     assert!(size > 10_000);
 }
+
+#[sqlx::test]
+async fn the_logo_and_tab_icons_are_served_as_images(db: PgPool) {
+    for (file, expected_type) in [
+        ("logo.svg", "image/svg+xml"),
+        ("logo-dark.svg", "image/svg+xml"),
+        ("logo-line.svg", "image/svg+xml"),
+        ("favicon.svg", "image/svg+xml"),
+        ("favicon-32.png", "image/png"),
+        ("apple-touch-icon.png", "image/png"),
+    ] {
+        let (status, content_type, _, size) = fetch(
+            &db,
+            "localhost",
+            &format!("/static/{APP_VERSION}/brand/{file}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{file}");
+        assert_eq!(content_type.as_deref(), Some(expected_type), "{file}");
+        assert!(size > 1000, "{file}");
+    }
+}

@@ -15,6 +15,14 @@ use lettre::message::Mailbox;
 
 use crate::jobs::JobError;
 
+/// Content-ID of the logo shown in the footer of every HTML email. The
+/// image travels inside the email (`cid:`), so opening it loads nothing
+/// from a server.
+pub const EMAIL_LOGO_CID: &str = "logo@common-act";
+
+/// The footer logo: line art, readable on light and dark mail clients.
+pub(crate) const EMAIL_LOGO_PNG: &[u8] = include_bytes!("../../static/brand/logo-line-email.png");
+
 /// An email ready to send, to exactly one recipient: links are personal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutgoingEmail {

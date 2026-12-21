@@ -1,3 +1,4 @@
+{%- import "brand.html" as brand -%}
 {%- macro navigation() -%}
 <ul>
   {%- for link in layout.links %}
@@ -18,6 +19,9 @@
   <meta name="referrer" content="same-origin">
   <title>{% block title %}{% endblock %} — {{ layout.site_name() }}</title>
   <link rel="stylesheet" href="{{ layout.stylesheet }}">
+  <link rel="icon" href="{{ layout.asset("brand/favicon-32.png") }}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{{ layout.asset("brand/favicon.svg") }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ layout.asset("brand/apple-touch-icon.png") }}">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
   <script src="{{ layout.htmx }}" defer></script>
 </head>
@@ -40,7 +44,7 @@
   </main>
   <footer class="site">
     <div class="bar">
-      <p>common act · Décider ensemble, agir en commun · v{{ layout.version }}</p>
+      <p class="signature">{% call brand::logo(layout, 28, "") %}{% endcall %}<span><span class="brand-name">Common Act</span> · Décider ensemble, agir en commun · v{{ layout.version }}</span></p>
       {%- if layout.community_name.is_some() %}
       <p><a href="/privacy">Note d'information sur vos données</a>{% if let Some(first_name) = layout.signed_in_as %} · Compte de {{ first_name }}{% endif %}</p>
       {%- endif %}
