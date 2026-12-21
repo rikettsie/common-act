@@ -6,7 +6,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::domain::enums::{MembershipStatus, PollStatus};
-use crate::domain::ids::{CommunityId, MembershipId, PollId};
+use crate::domain::ids::{CommunityId, MembershipId, PollId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
 use crate::jobs::job::{Job, PollEmail, enqueue_job};
@@ -14,10 +14,46 @@ use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
 use crate::mail::templates::{PollOpenedMention, poll_opened_email};
+use crate::polls::email_vote::VOTE_LINK_PATH;
+use crate::security::token::SecretToken;
 use crate::settings::identity::paragraphs;
 
 fn retryable(error: impl std::fmt::Display) -> JobError {
     JobError::Retryable(format!("poll email: {error}"))
+}
+
+/// A new personal vote link for the recipient of `job`, valid until the
+/// poll's deadline; the one sent before, if still valid, stops working
+/// (at most one valid link per person and poll).
+async fn vote_link(db: &PgPool, job: &PollEmail, user: UserId) -> Result<SecretToken, JobError> {
+    let token = SecretToken::generate().map_err(retryable)?;
+    let token_hash = token.hash();
+    let mut tx = db.begin().await.map_err(retryable)?;
+    sqlx::query!(
+        "update tokens set revoked_at = now()
+         where purpose = 'vote' and poll_id = $1 and membership_id = $2
+           and used_at is null and revoked_at is null",
+        job.poll_id as PollId,
+        job.recipient as MembershipId
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(retryable)?;
+    sqlx::query!(
+        "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, poll_id,
+                             expires_at)
+         select $1, 'vote', $2, $3, $4, p.id, p.deadline from polls p where p.id = $5",
+        token_hash.as_bytes(),
+        user as UserId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId,
+        job.poll_id as PollId
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(retryable)?;
+    tx.commit().await.map_err(retryable)?;
+    Ok(token)
 }
 
 /// Queues email 06 for every owner and active co-member of the households
@@ -73,7 +109,7 @@ pub async fn send_poll_opened<M: Mailer>(
                   p.question, p.is_anonymous, p.subject_id,
                   to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',
                           'DD/MM/YYYY') as "last_day!",
-                  s.title, c.name as community_name, c.subdomain,
+                  s.title, c.name as community_name, c.subdomain, rm.user_id as "user_id: UserId",
                   e.weight as "weight?",
                   partner.first_name as "partner_first?", partner.last_name as "partner_last?"
            from polls p
@@ -115,8 +151,10 @@ pub async fn send_poll_opened<M: Mailer>(
         tracing::info!("poll email not sent: recipient left or poll closed");
         return Ok(());
     }
+    let token = vote_link(db, &job, row.user_id).await?;
     let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
     let url = links.community_url(&subdomain, &format!("/subjects/{}#poll", row.subject_id));
+    let vote_url = links.community_url(&subdomain, &format!("{VOTE_LINK_PATH}{}", token.expose()));
     let privacy_url = links.community_url(&subdomain, "/privacy");
     let proposal = paragraphs(&row.question);
     let shared_with = match (row.partner_first.as_deref(), row.partner_last.as_deref()) {
@@ -132,6 +170,7 @@ pub async fn send_poll_opened<M: Mailer>(
         shared_with: shared_with.as_deref(),
         anonymous: row.is_anonymous,
         url: &url,
+        vote_url: &vote_url,
     };
     let to = email
         .parse()

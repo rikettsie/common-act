@@ -52,19 +52,25 @@ async fn request_logs_never_contain_the_url_path_or_query() {
     let db = PgPoolOptions::new()
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    router(AppState::new(db, localhost()))
-        .oneshot(
-            Request::get("/vote/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    // An unknown address, and the vote link, whose path is a secret.
+    for path in [
+        "/nowhere/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN",
+        "/vote/SECRET-PATH-TOKEN?token=SECRET-QUERY-TOKEN",
+    ] {
+        router(AppState::new(db.clone(), localhost()))
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+    }
 
     let text = logs.text();
     assert!(
         text.contains("<unmatched>"),
-        "the request was not logged: {text}"
+        "the unknown address was not logged: {text}"
+    );
+    assert!(
+        text.contains("route=\"/vote/{token}\""),
+        "the vote link was not logged by its route: {text}"
     );
     assert!(
         !text.contains("SECRET"),

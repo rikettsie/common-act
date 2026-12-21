@@ -10,7 +10,7 @@
     <p><strong>Dernier jour pour voter :</strong> {{ poll.last_day }} inclus (jusqu'à minuit).<br>
        <strong>Votre poids :</strong> {{ poll.weight }} tantièmes{% if let Some(name) = poll.shared_with %} (vote partagé avec {{ name }} : le dernier vote exprimé compte){% endif %}.</p>
     {% if poll.anonymous %}<p><strong>Noms masqués :</strong> seuls les résultats seront visibles, pas qui a voté quoi.</p>{% endif %}
-    <p><a href="{{ poll.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voter sur la page du sujet</a></p>
-    <p>Vous pourrez changer votre vote jusqu'à l'échéance.</p>
+    <p><a href="{{ poll.vote_url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voter maintenant</a></p>
+    <p>Ce lien est <strong>personnel et ne fonctionne qu'une fois</strong> : votre choix sera définitif depuis cet e-mail. Pour lire la discussion ou changer votre vote avant l'échéance, connectez-vous : <a href="{{ poll.url }}">voir le sujet</a>.</p>
     <p style="color:#57606a;">Le résultat se calcule à la majorité des tantièmes exprimés (les abstentions ne comptent pas) ; en cas d'égalité, la proposition est rejetée. Le conseil syndical certifie ensuite le résultat.</p>
 {% endblock %}
