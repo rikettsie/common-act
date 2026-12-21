@@ -312,3 +312,129 @@ mod own_comments {
         assert!(reply.body.contains("Le commentaire est vide."));
     }
 }
+
+mod moderation {
+    use super::*;
+
+    async fn hide(
+        building: &Building,
+        db: &PgPool,
+        who: Uuid,
+        comment: Uuid,
+        reason: &str,
+    ) -> Reply {
+        let cookie = sign_in(db, who).await;
+        post_form(
+            &building.app,
+            "demo",
+            &format!("/subjects/{}/comments/{comment}/hide", building.open),
+            &cookie,
+            &[("reason", reason)],
+        )
+        .await
+    }
+
+    async fn posted(building: &Building, db: &PgPool) -> Uuid {
+        building
+            .comment(db, building.neighbour, building.open, "Propos déplacé.")
+            .await;
+        sqlx::query_scalar("select id from comments")
+            .fetch_one(db)
+            .await
+            .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn the_cs_hides_a_comment_and_its_reason_shows_instead(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let page = building.page(&db, building.cs, building.open).await;
+        assert!(page.contains("Masquer ce commentaire"));
+        let reply = hide(
+            &building,
+            &db,
+            building.cs,
+            comment,
+            "Propos personnel envers un voisin",
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER);
+        let page = building.page(&db, building.neighbour, building.open).await;
+        assert!(
+            page.contains("Masqué par le conseil syndical : Propos personnel envers un voisin")
+        );
+        assert!(!page.contains("Propos déplacé."));
+        let (kind, reason): (String, String) = sqlx::query_as(
+            "select kind, data->>'reason' from subject_events where kind = 'comment_hidden'",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(
+            (kind.as_str(), reason.as_str()),
+            ("comment_hidden", "Propos personnel envers un voisin")
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_reason_is_required(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let reply = hide(&building, &db, building.cs, comment, "  ").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(
+            reply
+                .body
+                .contains("Indiquez pourquoi ce commentaire est masqué")
+        );
+        let hidden: bool = sqlx::query_scalar("select hidden_at is not null from comments")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert!(!hidden);
+    }
+
+    #[sqlx::test]
+    async fn only_the_cs_hides_and_never_its_own_comment(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let page = building.page(&db, building.author, building.open).await;
+        assert!(!page.contains("Masquer ce commentaire"));
+        assert_eq!(
+            hide(&building, &db, building.author, comment, "Je n'aime pas")
+                .await
+                .status,
+            StatusCode::FORBIDDEN
+        );
+        building
+            .comment(&db, building.cs, building.open, "Avis du CS")
+            .await;
+        let own: Uuid = sqlx::query_scalar("select id from comments where body = 'Avis du CS'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(
+            hide(&building, &db, building.cs, own, "Erreur")
+                .await
+                .status,
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_hidden_comment_can_no_longer_be_edited_by_its_author(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        hide(&building, &db, building.cs, comment, "Hors sujet").await;
+        let cookie = sign_in(&db, building.neighbour).await;
+        let reply = post_form(
+            &building.app,
+            "demo",
+            &format!("/subjects/{}/comments/{comment}/edit", building.open),
+            &cookie,
+            &[("body", "Contournement")],
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    }
+}

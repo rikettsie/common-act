@@ -37,6 +37,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(comments::delete_comment),
         )
         .route(
+            "/subjects/{subject_id}/comments/{comment_id}/hide",
+            post(comments::hide_comment),
+        )
+        .route(
             "/subjects/{subject_id}/validate",
             post(workflow::validate_subject),
         )

@@ -9,6 +9,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
+use serde_json::json;
 use sqlx::PgConnection;
 
 use crate::app::AppState;
@@ -19,6 +20,7 @@ use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
+use crate::subjects::history::{SubjectEvent, record_subject_event};
 use crate::subjects::view::{PageExtras, Viewer, render_subject_page, visible_subject};
 
 const MAX_BODY_CHARS: usize = 10_000;
@@ -32,6 +34,8 @@ pub(crate) struct CommentView {
     pub(crate) paragraphs: Vec<String>,
     pub(crate) edited_on: Option<String>,
     pub(crate) deleted: bool,
+    /// Why the CS hid it, if it did.
+    pub(crate) hidden_reason: Option<String>,
 }
 
 /// The comments of `subject`, oldest first.
@@ -45,6 +49,7 @@ pub(crate) async fn comments_of(
 ) -> Result<Vec<CommentView>, AppError> {
     let rows = sqlx::query!(
         r#"select c.id as "id: CommentId", c.body, c.deleted_at is not null as "deleted!",
+                  c.hidden_reason,
                   c.author_membership_id as "author_id: MembershipId",
                   u.first_name, u.last_name,
                   to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as "written!",
@@ -66,13 +71,14 @@ pub(crate) async fn comments_of(
             author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
             author_id: row.author_id,
             written: row.written,
-            paragraphs: if row.deleted {
+            paragraphs: if row.deleted || row.hidden_reason.is_some() {
                 Vec::new()
             } else {
                 paragraphs(&row.body)
             },
             edited_on: row.edited_on,
             deleted: row.deleted,
+            hidden_reason: row.hidden_reason,
         })
         .collect())
 }
@@ -121,6 +127,7 @@ pub(crate) async fn add_comment(
             let extras = PageExtras {
                 comment_draft: form.body,
                 comment_error: Some(error),
+                ..PageExtras::default()
             };
             return render_subject_page(&state, community, user, subject, extras).await;
         }
@@ -159,7 +166,7 @@ struct OwnComment {
 }
 
 /// Locks `comment` of `subject` for its author: 404 when it is not there,
-/// 403 when it is someone else's, 404 once deleted.
+/// 403 when it is someone else's, 404 once deleted or hidden by the CS.
 async fn lock_own_comment(
     conn: &mut PgConnection,
     subject: SubjectId,
@@ -168,7 +175,7 @@ async fn lock_own_comment(
 ) -> Result<OwnComment, AppError> {
     let row = sqlx::query!(
         r#"select body, author_membership_id as "author: MembershipId",
-                  deleted_at is not null as "deleted!"
+                  (deleted_at is not null or hidden_at is not null) as "closed!"
            from comments where id = $1 and subject_id = $2
            for update"#,
         comment as CommentId,
@@ -178,7 +185,7 @@ async fn lock_own_comment(
     .await
     .map_err(AppError::internal)?
     .ok_or(AppError::NotFound)?;
-    if row.deleted {
+    if row.closed {
         return Err(AppError::NotFound);
     }
     if row.author != viewer {
@@ -291,6 +298,94 @@ pub(crate) async fn delete_comment(
     .map_err(AppError::internal)?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("comment deleted by its author");
+    Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
+}
+
+const MAX_REASON_CHARS: usize = 500;
+
+/// The hide form: why the CS hides the comment, shown in its place.
+#[derive(Debug, Deserialize)]
+pub(crate) struct HideForm {
+    reason: String,
+}
+
+/// `POST /subjects/{subject_id}/comments/{comment_id}/hide`: a CS member
+/// hides another member's comment, with a reason shown in its place.
+pub(crate) async fn hide_comment(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path((subject, comment)): Path<(SubjectId, CommentId)>,
+    Form(form): Form<HideForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    if !viewer.is_cs {
+        return Err(AppError::Forbidden);
+    }
+    let target = sqlx::query!(
+        r#"select author_membership_id as "author: MembershipId",
+                  (deleted_at is not null or hidden_at is not null) as "closed!"
+           from comments where id = $1 and subject_id = $2
+           for update"#,
+        comment as CommentId,
+        subject as SubjectId
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(AppError::internal)?
+    .ok_or(AppError::NotFound)?;
+    if target.closed {
+        return Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response());
+    }
+    if target.author == viewer.membership_id {
+        // One's own comment is deleted, not hidden.
+        return Err(AppError::Forbidden);
+    }
+    let reason = form.reason.trim();
+    let refusal = if reason.is_empty() {
+        Some(
+            "Indiquez pourquoi ce commentaire est masqué : le motif s'affiche à sa place."
+                .to_owned(),
+        )
+    } else if reason.chars().count() > MAX_REASON_CHARS {
+        Some(format!("Motif : {MAX_REASON_CHARS} caractères au plus."))
+    } else {
+        None
+    };
+    if let Some(refusal) = refusal {
+        drop(tx);
+        let extras = PageExtras {
+            hide_error: Some((comment, refusal)),
+            ..PageExtras::default()
+        };
+        return render_subject_page(&state, community, user, subject, extras).await;
+    }
+    sqlx::query!(
+        "update comments set hidden_at = now(), hidden_by_membership_id = $2, hidden_reason = $3
+         where id = $1",
+        comment as CommentId,
+        viewer.membership_id as MembershipId,
+        reason
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    record_subject_event(
+        &mut tx,
+        community.id,
+        subject,
+        viewer.membership_id,
+        SubjectEvent::CommentHidden,
+        json!({ "comment_id": comment, "reason": reason }),
+    )
+    .await
+    .map_err(AppError::internal)?;
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("comment hidden by the CS");
     Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
 }
 

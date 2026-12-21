@@ -16,6 +16,8 @@ pub(crate) enum SubjectEvent {
     Validated,
     /// Withdrawn by its author while pending.
     Withdrawn,
+    /// A CS member hid a comment: `{comment_id, reason}`.
+    CommentHidden,
 }
 
 impl SubjectEvent {
@@ -24,6 +26,7 @@ impl SubjectEvent {
             Self::Created => "created",
             Self::Validated => "validated",
             Self::Withdrawn => "withdrawn",
+            Self::CommentHidden => "comment_hidden",
         }
     }
 }

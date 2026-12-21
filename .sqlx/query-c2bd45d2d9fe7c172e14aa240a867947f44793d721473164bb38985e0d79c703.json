@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update comments set hidden_at = now(), hidden_by_membership_id = $2, hidden_reason = $3\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c2bd45d2d9fe7c172e14aa240a867947f44793d721473164bb38985e0d79c703"
+}

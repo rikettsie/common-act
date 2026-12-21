@@ -14,7 +14,7 @@ use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{MembershipRole, SubjectStatus};
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
@@ -30,6 +30,16 @@ pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
 pub(crate) struct Viewer {
     pub(crate) membership_id: MembershipId,
     pub(crate) is_cs: bool,
+}
+
+impl PageExtras {
+    /// Why hiding `comment` was refused, if it was.
+    pub(crate) fn hide_error_for(&self, comment: &CommentId) -> Option<&str> {
+        self.hide_error
+            .as_ref()
+            .filter(|(id, _)| id == comment)
+            .map(|(_, error)| error.as_str())
+    }
 }
 
 impl Viewer {
@@ -213,6 +223,8 @@ struct SubjectPage {
     extras: PageExtras,
     /// The viewer, to offer them their own comments' actions.
     viewer_id: MembershipId,
+    /// CS members may hide other members' comments.
+    viewer_is_cs: bool,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -257,6 +269,8 @@ pub(crate) async fn cs_size(
 pub(crate) struct PageExtras {
     pub(crate) comment_draft: String,
     pub(crate) comment_error: Option<String>,
+    /// A refused hiding: which comment, and why.
+    pub(crate) hide_error: Option<(CommentId, String)>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -290,7 +304,7 @@ pub(crate) async fn render_subject_page(
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id).await?;
-    let status = if extras.comment_error.is_some() {
+    let status = if extras.comment_error.is_some() || extras.hide_error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
@@ -304,6 +318,7 @@ pub(crate) async fn render_subject_page(
         comments,
         extras,
         viewer_id: viewer.membership_id,
+        viewer_is_cs: viewer.is_cs,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
