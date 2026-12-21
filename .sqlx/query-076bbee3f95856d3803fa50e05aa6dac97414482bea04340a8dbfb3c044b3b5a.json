@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"proposed_on!\",\n                  to_char(s.opened_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as opened_on,\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e\n                   where e.subject_id = s.id and e.kind = 'handed_to_syndic') as handed_on,\n                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e\n                   where e.subject_id = s.id and e.kind = 'syndic_acknowledged') as acknowledged_on,\n                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e\n                   where e.subject_id = s.id and e.kind = 'syndic_done') as done_on\n           from subjects s where s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "outcome: DecisionOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "decision_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "proposed_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "opened_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "closed_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "handed_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "acknowledged_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "done_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "076bbee3f95856d3803fa50e05aa6dac97414482bea04340a8dbfb3c044b3b5a"
+}

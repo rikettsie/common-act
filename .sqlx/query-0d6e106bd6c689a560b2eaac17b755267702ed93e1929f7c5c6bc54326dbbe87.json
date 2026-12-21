@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.id as \"id: TagId\", t.name::text as \"name!\" from tags t\n           where t.id in (select (e.data->>'tag_id')::uuid from subject_events e\n                          where e.subject_id = $1 and e.data ? 'tag_id')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TagId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "0d6e106bd6c689a560b2eaac17b755267702ed93e1929f7c5c6bc54326dbbe87"
+}

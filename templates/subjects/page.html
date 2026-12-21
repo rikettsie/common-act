@@ -11,6 +11,15 @@
     {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
     {% if can_edit %}<a href="/subjects/{{ subject.id }}/edit">Modifier mon sujet</a>{% endif %}
   </p>
+  <ol class="progress" aria-label="Avancement du sujet">
+    {% for step in progress %}
+    <li class="step {{ step.state.class() }}"{% if step.state.is_current() %} aria-current="step"{% endif %}>
+      <span class="mark" aria-hidden="true">{{ step.state.mark() }}</span>
+      <span class="label">{{ step.label }}</span><span class="visually-hidden"> : {{ step.state.spoken() }}</span>
+      {% if let Some(date) = step.date %}<span class="date">{{ date }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
   {% if !tags.is_empty() || can_tag %}
   <div class="tags" id="tags">
     {% if !tags.is_empty() %}
@@ -91,6 +100,17 @@
     </details>
     {% endif %}
   </section>
+  {% endif %}
+
+  {% if !history.is_empty() %}
+  <details class="history card" id="history">
+    <summary>Historique du sujet</summary>
+    <ol class="timeline">
+      {% for entry in history %}
+      <li><span class="date">{{ entry.date }}</span> <span>{{ entry.sentence }}</span>{% if let Some(who) = entry.actor %} <span class="who">— {{ who }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </details>
   {% endif %}
 
   <section class="discussion" id="discussion" aria-labelledby="discussion-title"
