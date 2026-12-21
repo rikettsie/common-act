@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.choice as \"choice: VoteChoice\",\n                  coalesce(sum(e.weight), 0)::bigint as \"weight!\", count(*) as \"households!\"\n           from poll_votes v\n           join poll_electors e on e.poll_id = v.poll_id\n                                and e.owner_membership_id = v.owner_membership_id\n           where v.poll_id = $1\n           group by v.choice",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice: VoteChoice",
+        "type_info": {
+          "Custom": {
+            "name": "vote_choice",
+            "kind": {
+              "Enum": [
+                "yes",
+                "no",
+                "abstain"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "poll_votes",
+            "name": "choice"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "weight!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "households!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "7b6497327367c2b9702df965a274e7e2e204b8a43307545870ae60c0eeb22f76"
+}

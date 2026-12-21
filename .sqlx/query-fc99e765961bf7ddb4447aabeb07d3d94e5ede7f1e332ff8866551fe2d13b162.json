@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id: MembershipId\"\n           from poll_electors e\n           join memberships m on m.id = e.owner_membership_id\n                              or (m.owner_membership_id = e.owner_membership_id\n                                  and m.role = 'co_member')\n           where e.poll_id = $1 and m.status = 'active'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fc99e765961bf7ddb4447aabeb07d3d94e5ede7f1e332ff8866551fe2d13b162"
+}

@@ -1,0 +1,17 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Un vote est ouvert à {{ footer.community_name }}.
+
+{{ poll.title }}
+
+{% for paragraph in poll.proposal %}> {{ paragraph }}
+{% endfor %}
+Dernier jour pour voter : {{ poll.last_day }} inclus (jusqu'à minuit).
+Votre poids : {{ poll.weight }} tantièmes{% if let Some(name) = poll.shared_with %} (vote partagé avec {{ name }} : le dernier vote exprimé compte){% endif %}.
+{% if poll.anonymous %}Noms masqués : seuls les résultats seront visibles, pas qui a voté quoi.
+{% endif %}
+Voter sur la page du sujet : {{ poll.url }}
+Vous pourrez changer votre vote jusqu'à l'échéance.
+
+Le résultat se calcule à la majorité des tantièmes exprimés (les abstentions ne comptent pas) ; en cas d'égalité, la proposition est rejetée. Le conseil syndical certifie ensuite le résultat.{% endblock %}

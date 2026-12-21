@@ -311,6 +311,9 @@
   .poll { border-left: 4px solid var(--accent); }
   .poll h2 { margin-top: 0; }
   .poll .proposal { border-left: 3px solid var(--line); padding-left: 12px; margin: 8px 0 12px; }
+  .poll .vote { margin: 12px 0; }
+  .poll details { margin-top: 10px; }
+  .poll details summary { cursor: pointer; color: var(--accent); }
 
   /* ——— Subject history ——— */
   .history summary { cursor: pointer; font-weight: 700; }

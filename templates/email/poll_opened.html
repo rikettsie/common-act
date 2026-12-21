@@ -1,0 +1,16 @@
+{% extends "email/layout.html" %}
+{% block title %}Votez avant le {{ poll.last_day }} : « {{ poll.title }} »{% endblock %}
+{% block content %}
+    <p>Bonjour {{ poll.recipient_first_name }},</p>
+    <p>Un vote est ouvert à {{ footer.community_name }}.</p>
+    <p><strong>{{ poll.title }}</strong></p>
+    <blockquote style="margin:0 0 16px; padding:4px 0 4px 14px; border-left:3px solid #d0d7de;">
+      {% for paragraph in poll.proposal %}<p>{{ paragraph }}</p>{% endfor %}
+    </blockquote>
+    <p><strong>Dernier jour pour voter :</strong> {{ poll.last_day }} inclus (jusqu'à minuit).<br>
+       <strong>Votre poids :</strong> {{ poll.weight }} tantièmes{% if let Some(name) = poll.shared_with %} (vote partagé avec {{ name }} : le dernier vote exprimé compte){% endif %}.</p>
+    {% if poll.anonymous %}<p><strong>Noms masqués :</strong> seuls les résultats seront visibles, pas qui a voté quoi.</p>{% endif %}
+    <p><a href="{{ poll.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voter sur la page du sujet</a></p>
+    <p>Vous pourrez changer votre vote jusqu'à l'échéance.</p>
+    <p style="color:#57606a;">Le résultat se calcule à la majorité des tantièmes exprimés (les abstentions ne comptent pas) ; en cas d'égalité, la proposition est rejetée. Le conseil syndical certifie ensuite le résultat.</p>
+{% endblock %}

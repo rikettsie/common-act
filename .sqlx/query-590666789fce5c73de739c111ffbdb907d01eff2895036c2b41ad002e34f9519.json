@@ -1,0 +1,87 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.choice as \"choice: VoteChoice\",\n                  ou.first_name as owner_first, ou.last_name as owner_last,\n                  cu.first_name as caster_first, cu.last_name as caster_last\n           from poll_votes v\n           join memberships om on om.id = v.owner_membership_id\n           join users ou on ou.id = om.user_id\n           join memberships cm on cm.id = v.cast_by_membership_id\n           join users cu on cu.id = cm.user_id\n           where v.poll_id = $1\n           order by ou.last_name, ou.first_name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice: VoteChoice",
+        "type_info": {
+          "Custom": {
+            "name": "vote_choice",
+            "kind": {
+              "Enum": [
+                "yes",
+                "no",
+                "abstain"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "poll_votes",
+            "name": "choice"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_first",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_last",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "caster_first",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "caster_last",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "590666789fce5c73de739c111ffbdb907d01eff2895036c2b41ad002e34f9519"
+}
