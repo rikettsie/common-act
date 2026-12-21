@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Voter : {{ ballot.title }}{% endblock %}
+{% block content %}
+  <h1>{{ ballot.title }}</h1>
+  <section class="card poll" aria-labelledby="proposal-title">
+    <h2 id="proposal-title">Proposition soumise au vote</h2>
+    <div class="prose proposal">{% for paragraph in ballot.proposal %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    <p><strong>Vote jusqu'au {{ ballot.last_day }} inclus.</strong> Votre foyer pèse {{ ballot.weight }} tantièmes.</p>
+    {% if let Some((choice, by)) = current_vote() %}
+    <p role="status">Votre foyer a déjà voté <strong>{{ choice }}</strong>, par {{ by }}. Votre choix ici le remplacera : le dernier vote compte.</p>
+    {% endif %}
+    <form method="post" class="vote">
+      <p>Votre choix est <strong>définitif depuis ce lien</strong>, qui ne servira qu'une fois.</p>
+      <div class="actions-row">
+        <button type="submit" name="choice" value="yes" class="secondary">Oui</button>
+        <button type="submit" name="choice" value="no" class="secondary">Non</button>
+        <button type="submit" name="choice" value="abstain" class="secondary">Abstention</button>
+      </div>
+    </form>
+    <p><small>Les abstentions ne comptent pas : la proposition est adoptée si les « oui » pèsent plus que les « non », en tantièmes ; l'égalité vaut rejet. Pour lire la discussion, <a href="/login">connectez-vous</a>.</small></p>
+  </section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Vote enregistré{% endblock %}
+{% block content %}
+  <h1>Merci, votre vote est enregistré</h1>
+  <p>Votre vote <strong>{{ choice }}</strong> est enregistré pour votre foyer, sur « {{ title }} ».</p>
+  <p>Ce lien ne servira plus. Pour changer ce vote avant le {{ last_day }} inclus, <a href="/login">connectez-vous</a> et ouvrez le sujet.</p>
+{% endblock %}

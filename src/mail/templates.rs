@@ -550,8 +550,11 @@ pub struct PollOpenedMention<'a> {
     pub shared_with: Option<&'a str>,
     /// Whether names are hidden.
     pub anonymous: bool,
-    /// The subject's page, where to vote (sign-in required).
+    /// The subject's page, to read the discussion or change the vote
+    /// (sign-in required).
     pub url: &'a str,
+    /// The recipient's personal link: one use, final (0027).
+    pub vote_url: &'a str,
 }
 
 #[derive(Template)]
@@ -568,8 +571,8 @@ struct PollOpenedText<'a> {
     footer: &'a Footer,
 }
 
-/// Email 06 (`trmails/06-scrutin-ouvert.md`): a poll opened; vote on the
-/// subject's page (the one-click personal link comes with 0027).
+/// Email 06 (`trmails/06-scrutin-ouvert.md`): a poll opened, with the
+/// recipient's personal link to vote, so the footer says not to forward it.
 ///
 /// # Errors
 ///
@@ -580,7 +583,11 @@ pub fn poll_opened_email(
     privacy_url: &str,
     poll: &PollOpenedMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
-    let footer = members_footer(community_name, privacy_url);
+    let footer = Footer {
+        kind: FooterKind::PersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
     Ok(OutgoingEmail {
         to,
         from_name: format!("Conseil syndical – {community_name}"),

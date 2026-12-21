@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tokens (token_hash, purpose, user_id, community_id, membership_id, poll_id,\n                             expires_at)\n         select $1, 'vote', $2, $3, $4, p.id, p.deadline from polls p where p.id = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7953f6e76a49bd717b04749a9fd7eb7a48ee92423755fa7595be74a41c11a346"
+}
