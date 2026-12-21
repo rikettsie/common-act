@@ -92,6 +92,31 @@ just check      # format, lints, tests and docs, as CI does
 
 After changing a SQL query, run `just prepare` and commit the updated `.sqlx/` directory: builds use it to check queries without a database.
 
+### Platform administration
+
+Communities are opened from the command line, by platform administrators. `just admin …` runs a command against your local database (it loads `.env`); `just admin-prod …` runs it on the production server over SSH (`DEPLOY_HOST`).
+
+| Command | What it does |
+|---|---|
+| `admin grant <email> [--first-name … --last-name …]` | Makes someone a platform administrator, creating the account if needed (names required then). |
+| `admin revoke <email>` | Removes someone from the platform administrators. |
+| `admin create-community --name … --address … --postcode … --city … --cs-email … --cs-first-name … --cs-last-name … --cs-ag-date YYYY-MM-DD --as <admin email> [--subdomain …] [--yes]` | Opens a community with its first CS member, designated by the general assembly of `--cs-ag-date`. Without `--yes`, only shows a preview, including the suggested subdomain. |
+| `admin set-data-controller --community <subdomain> --name … --email … --as <admin email>` | Names who answers for the community's personal data (GDPR), shown in invitations and on the privacy notice. |
+
+Administrators are recorded in the database, not in the configuration. To start, grant yourself the role once, then open a community:
+
+```sh
+just admin grant you@example.org --first-name Ada --last-name Lovelace
+just admin create-community --name "Résidence Les Tilleuls" --address "12 rue des Tilleuls" \
+  --postcode 75011 --city Paris --cs-email cs@example.org --cs-first-name Paul \
+  --cs-last-name Président --cs-ag-date 2026-06-01 --as you@example.org        # preview
+# … the same with --yes to create it
+just admin set-data-controller --community tilleuls-paris \
+  --name "Paul Président, président du conseil syndical" --email cs@example.org --as you@example.org
+```
+
+`--as` records which administrator acted; it is not a password. Anyone who can run these commands can already reach the server and its database. Every command prints its full options with `--help`, e.g. `just admin create-community --help`.
+
 ## License
 
 To be decided.
