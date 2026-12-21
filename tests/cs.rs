@@ -168,6 +168,59 @@ async fn an_assembly_replaces_the_mandates_and_keeps_the_history(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn adding_someone_to_the_same_assembly_keeps_the_current_mandates(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building
+        .assembly("2025-06-01", &[building.president, building.alice], false)
+        .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+
+    assert_eq!(
+        sorted(
+            current_cs(&db)
+                .await
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect()
+        ),
+        sorted(vec![building.president, building.alice])
+    );
+    let mandates_of_the_president: i64 =
+        sqlx::query_scalar("select count(*) from cs_mandates where membership_id = $1")
+            .bind(building.president)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(mandates_of_the_president, 1, "no zero-length past mandate");
+    let ended: i64 =
+        sqlx::query_scalar("select count(*) from community_events where kind = 'cs_mandate_ended'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(ended, 0);
+}
+
+#[sqlx::test]
+async fn unticking_someone_of_the_same_assembly_ends_their_mandate(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .assembly("2025-06-01", &[building.president, building.alice], false)
+        .await;
+    let reply = building
+        .assembly("2025-06-01", &[building.president], false)
+        .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        current_cs(&db)
+            .await
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+        vec![building.president]
+    );
+}
+
+#[sqlx::test]
 async fn the_cs_cannot_be_left_empty(db: PgPool) {
     let building = building(&db).await;
     let reply = building.assembly("2026-06-12", &[], false).await;

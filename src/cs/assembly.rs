@@ -239,12 +239,17 @@ async fn apply(
     actor: UserId,
     assembly: &CheckedAssembly,
 ) -> Result<(), AppError> {
+    // Recording the AG the current mandates come from again completes it
+    // (someone was added later): whoever it designated and is still ticked
+    // keeps their mandate, rather than getting a zero-length one in history.
     let ended = sqlx::query_scalar!(
         r#"update cs_mandates set ended_on = $2
            where community_id = $1 and ended_on is null
+             and not (ag_date = $2 and membership_id = any($3))
            returning membership_id as "membership_id: MembershipId""#,
         community as CommunityId,
-        assembly.ag_date
+        assembly.ag_date,
+        &assembly.designated as &[MembershipId]
     )
     .fetch_all(&mut *conn)
     .await
@@ -260,7 +265,19 @@ async fn apply(
         .await
         .map_err(AppError::internal)?;
     }
-    for membership in &assembly.designated {
+    let still_in_office = sqlx::query_scalar!(
+        r#"select membership_id as "membership_id: MembershipId" from cs_mandates
+           where community_id = $1 and ended_on is null"#,
+        community as CommunityId
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(AppError::internal)?;
+    for membership in assembly
+        .designated
+        .iter()
+        .filter(|membership| !still_in_office.contains(membership))
+    {
         sqlx::query!(
             "insert into cs_mandates (community_id, membership_id, ag_date, created_by)
              values ($1, $2, $3, $4)",
