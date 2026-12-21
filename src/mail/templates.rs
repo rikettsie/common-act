@@ -52,9 +52,9 @@ struct TestEmailText<'a> {
 pub fn test_email(to: Mailbox, footer: &Footer) -> Result<OutgoingEmail, askama::Error> {
     Ok(OutgoingEmail {
         to,
-        from_name: "common act".to_owned(),
+        from_name: "Common Act".to_owned(),
         reply_to: vec![],
-        subject: "Test d'envoi — common act".to_owned(),
+        subject: "Test d'envoi — Common Act".to_owned(),
         text: TestEmailText { footer }.render()?,
         html: TestEmailHtml { footer }.render()?,
     })
@@ -96,7 +96,7 @@ pub fn login_link_email(
         to,
         from_name: format!("Conseil syndical – {community_name}"),
         reply_to: vec![],
-        subject: "Votre lien de connexion à common act".to_owned(),
+        subject: "Votre lien de connexion à Common Act".to_owned(),
         text: LoginLinkText {
             community_name,
             login_url,
@@ -330,7 +330,7 @@ pub fn co_member_invitation_email(
         from_name: format!("Conseil syndical – {community_name}"),
         reply_to: vec![],
         subject: format!(
-            "{} {} vous invite sur common act ({community_name})",
+            "{} {} vous invite sur Common Act ({community_name})",
             invitation.owner_first_name, invitation.owner_last_name
         ),
         text: CoMemberInvitationText {
@@ -560,7 +560,7 @@ mod tests {
     #[test]
     fn syndic_footer_presents_the_tool_without_privacy_notice() {
         let email = render(FooterKind::Syndic);
-        assert!(email.text.contains("Envoyé via common act"));
+        assert!(email.text.contains("Envoyé via Common Act"));
         assert!(!email.text.contains("Note d'information"));
     }
 
@@ -729,7 +729,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             email.subject,
-            "Alice Martin vous invite sur common act (Résidence Démo)"
+            "Alice Martin vous invite sur Common Act (Résidence Démo)"
         );
         for body in [&email.text, &email.html] {
             assert!(body.contains("co-membre de son compte"));

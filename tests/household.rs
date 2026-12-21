@@ -126,7 +126,7 @@ async fn inviting_a_co_member_sends_email_02_without_lots(db: PgPool) {
     assert_eq!(emails[0].to.email.to_string(), "bob@example.test");
     assert_eq!(
         emails[0].subject,
-        "Alice Martin vous invite sur common act (demo)"
+        "Alice Martin vous invite sur Common Act (demo)"
     );
     assert!(
         emails[0]

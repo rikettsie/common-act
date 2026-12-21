@@ -17,10 +17,10 @@ The hands come from the « raising hands » emoji of
 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (flat style),
 © Microsoft Corporation, MIT licence (`LICENSE-fluent-emoji.txt`), which
 allows modified and commercial use as long as the licence travels with the
-files. The roof, colours, contours and rims are common act's. Colours:
+files. The roof, colours, contours and rims are Common Act's. Colours:
 hands `#F5B94A` / `#BB7F0D` (amber), roof `#3A3FA0` (indigo), `#9EA3FF`
 on dark backgrounds, line art `#22233A`.
 
 The tab and home screen PNG files were rendered from `favicon.svg`. Since the drawing is not
-exclusive to common act, a fully original redrawing would be needed before
+exclusive to Common Act, a fully original redrawing would be needed before
 registering the logo as a trademark.

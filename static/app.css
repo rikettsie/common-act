@@ -197,6 +197,7 @@
   footer.site p { margin: 2px 0; }
   footer.site a { color: var(--soft); }
   footer.site .signature { display: flex; align-items: center; gap: 8px; }
+  .brand-name { font-family: var(--font-display); font-weight: 600; letter-spacing: .01em; }
 
   /* ——— Logo ——— */
   .logo { display: inline-flex; flex: none; }

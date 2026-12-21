@@ -1,7 +1,7 @@
 {% extends "email/layout.txt" %}
 {% block content %}Bonjour,
 
-Voici votre lien pour vous connecter à common act ({{ community_name }}) :
+Voici votre lien pour vous connecter à Common Act ({{ community_name }}) :
 
 {{ login_url }}
 

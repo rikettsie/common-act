@@ -1,7 +1,7 @@
 {% extends "email/layout.txt" %}
 {% block content %}Bonjour,
 
-{{ invitation.owner_first_name }} {{ invitation.owner_last_name }} vous a ajouté(e) comme co-membre de son compte sur common act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.
+{{ invitation.owner_first_name }} {{ invitation.owner_last_name }} vous a ajouté(e) comme co-membre de son compte sur Common Act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.
 
 En tant que co-membre, vous pouvez lire les sujets, commenter et voter au nom du foyer. Le foyer dispose d'un seul vote : c'est le dernier vote exprimé, par vous ou par {{ invitation.owner_first_name }}, qui compte.
 

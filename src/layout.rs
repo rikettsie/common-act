@@ -131,7 +131,7 @@ impl Layout {
 
     /// The title's last part: the community, or the platform.
     pub(crate) fn site_name(&self) -> &str {
-        self.community_name.as_deref().unwrap_or("common act")
+        self.community_name.as_deref().unwrap_or("Common Act")
     }
 
     /// Where this release serves the static file `path`, e.g. `brand/logo.svg`.
