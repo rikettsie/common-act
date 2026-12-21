@@ -15,7 +15,7 @@ struct Asset {
     bytes: &'static [u8],
 }
 
-const ASSETS: [Asset; 9] = [
+const ASSETS: [Asset; 10] = [
     Asset {
         path: "app.css",
         content_type: "text/css; charset=utf-8",
@@ -25,6 +25,11 @@ const ASSETS: [Asset; 9] = [
         path: "js/htmx.min.js",
         content_type: "text/javascript; charset=utf-8",
         bytes: include_bytes!("../static/js/htmx.min.js"),
+    },
+    Asset {
+        path: "js/forms.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../static/js/forms.js"),
     },
     Asset {
         path: "fonts/lexend-600.woff2",

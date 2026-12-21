@@ -3,7 +3,7 @@
 {% block content %}
   <p><a href="/subjects/{{ subject }}#comment-{{ comment }}">Retour au sujet</a></p>
   <h1>Modifier mon commentaire</h1>
-  <form method="post" action="/subjects/{{ subject }}/comments/{{ comment }}/edit" id="edit-comment-form">
+  <form method="post" action="/subjects/{{ subject }}/comments/{{ comment }}/edit" id="edit-comment-form" data-track-changes{% if error.is_some() %} data-unsaved{% endif %}>
     {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
     <p>
       <label for="body">Commentaire</label>

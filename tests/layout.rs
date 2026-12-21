@@ -94,6 +94,21 @@ async fn every_page_has_the_tab_icon_and_the_logo_in_its_footer(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn every_page_loads_the_form_helper_script(db: PgPool) {
+    support::community(&db, "demo").await;
+    let app = app(&db);
+    for path in ["/", "/login", "/privacy", "/nothing-here"] {
+        let body = get(&app, "demo", path, None).await.body;
+        assert!(
+            body.contains(&format!(
+                "<script src=\"/static/{APP_VERSION}/js/forms.js\" defer></script>"
+            )),
+            "{path}"
+        );
+    }
+}
+
+#[sqlx::test]
 async fn the_login_page_shows_the_logo_above_its_heading(db: PgPool) {
     support::community(&db, "demo").await;
     let body = get(&app(&db), "demo", "/login", None).await.body;
