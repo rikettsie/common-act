@@ -8,6 +8,7 @@ use lettre::Address;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::admin::PersonName;
+use crate::domain::phone::{MAX_PHONE_NUMBERS, phone_number_list};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::lots::fields;
 
@@ -15,13 +16,16 @@ use crate::lots::fields;
 pub(crate) const MAX_FILE_BYTES: usize = 200 * 1024;
 /// Most lots accepted in one file.
 pub(crate) const MAX_LOTS: usize = 2000;
-/// The template's columns, in order.
+/// The template's required columns, in order.
 pub(crate) const COLUMNS: [&str; 6] = ["lot", "description", "tantiemes", "nom", "prenom", "email"];
+/// The optional column of phone numbers (0041), several separated by `,`,
+/// `/` or `|`.
+pub(crate) const PHONE_COLUMN: &str = "telephones";
 
 /// The template offered for download: the header line, with a byte order
 /// mark so spreadsheet programs open it as UTF-8.
 pub(crate) fn template() -> String {
-    format!("\u{feff}{}\r\n", COLUMNS.join(";"))
+    format!("\u{feff}{};{PHONE_COLUMN}\r\n", COLUMNS.join(";"))
 }
 
 /// A valid file, ready to be stored.
@@ -53,6 +57,8 @@ pub(crate) struct ParsedOwner {
     pub(crate) name: PersonName,
     /// The numbers of their lots.
     pub(crate) lots: Vec<String>,
+    /// Their phone numbers, from every line they appear on.
+    pub(crate) phone_numbers: Vec<String>,
 }
 
 /// A problem in the file. `line` is `None` when it concerns the whole file.
@@ -100,7 +106,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<ParsedFile, Vec<FileError>> {
         .delimiter(delimiter(text))
         .trim(csv::Trim::All)
         .from_reader(text.as_bytes());
-    let columns = column_positions(&mut reader)?;
+    let (columns, phone_column) = column_positions(&mut reader)?;
 
     let mut builder = FileBuilder::default();
     for record in reader.records() {
@@ -133,6 +139,9 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<ParsedFile, Vec<FileError>> {
                 last_name: field(3),
                 first_name: field(4),
                 email: field(5),
+                phone_numbers: phone_column
+                    .and_then(|column| record.get(column))
+                    .unwrap_or(""),
             },
         );
     }
@@ -145,9 +154,12 @@ fn delimiter(text: &str) -> u8 {
     if header.contains(';') { b';' } else { b',' }
 }
 
-/// Where each template column sits in the file. Columns may come in any
-/// order, with or without accents and capitals; others are ignored.
-fn column_positions(reader: &mut csv::Reader<&[u8]>) -> Result<[usize; 6], Vec<FileError>> {
+/// Where each template column sits in the file, and the phone column if
+/// there is one. Columns may come in any order, with or without accents and
+/// capitals; others are ignored.
+fn column_positions(
+    reader: &mut csv::Reader<&[u8]>,
+) -> Result<([usize; 6], Option<usize>), Vec<FileError>> {
     let headers = reader
         .headers()
         .map_err(|_| vec![FileError::file("La ligne d'en-tête est illisible.")])?;
@@ -165,7 +177,7 @@ fn column_positions(reader: &mut csv::Reader<&[u8]>) -> Result<[usize; 6], Vec<F
         }
     }
     if missing.is_empty() {
-        Ok(positions)
+        Ok((positions, found.get(PHONE_COLUMN).copied()))
     } else {
         Err(vec![FileError::file(format!(
             "Colonnes manquantes : {}. La première ligne doit être : {}",
@@ -191,6 +203,7 @@ struct Row<'a> {
     last_name: &'a str,
     first_name: &'a str,
     email: &'a str,
+    phone_numbers: &'a str,
 }
 
 #[derive(Default)]
@@ -215,7 +228,14 @@ impl FileBuilder {
         let (Some(number), Some(tantiemes)) = (number, tantiemes) else {
             return;
         };
+        let phones = self.record(
+            line,
+            phone_number_list(row.phone_numbers).map_err(|errors| errors.join(" ")),
+        );
         let owner = owner.map(|(email, name)| self.owner_index(line, email, name, &number));
+        if let (Some(index), Some(Some(numbers))) = (owner, phones) {
+            self.add_phone_numbers(line, index, numbers);
+        }
         if self.errors.len() > errors_before {
             return;
         }
@@ -288,9 +308,26 @@ impl FileBuilder {
             email,
             name,
             lots: vec![lot.to_owned()],
+            phone_numbers: Vec::new(),
         });
         self.owner_by_email.insert(key, self.owners.len() - 1);
         self.owners.len() - 1
+    }
+
+    /// Adds the numbers of one line to an owner's, once each.
+    fn add_phone_numbers(&mut self, line: u64, owner: usize, numbers: Vec<String>) {
+        let known = &mut self.owners[owner].phone_numbers;
+        for number in numbers {
+            if !known.contains(&number) {
+                known.push(number);
+            }
+        }
+        if known.len() > MAX_PHONE_NUMBERS {
+            self.errors.push(FileError::line(
+                line,
+                format!("Téléphones : {MAX_PHONE_NUMBERS} numéros au plus par propriétaire."),
+            ));
+        }
     }
 
     fn finish(mut self) -> Result<ParsedFile, Vec<FileError>> {
@@ -454,9 +491,9 @@ mod tests {
     fn template_has_the_expected_header() {
         assert_eq!(
             template(),
-            "\u{feff}lot;description;tantiemes;nom;prenom;email\r\n"
+            "\u{feff}lot;description;tantiemes;nom;prenom;email;telephones\r\n"
         );
-        let file = parse_text(&format!("{}1;;5;;;\r\n", template())).unwrap();
+        let file = parse_text(&format!("{}1;;5;;;;\r\n", template())).unwrap();
         assert_eq!(file.total.get(), 5);
     }
 }

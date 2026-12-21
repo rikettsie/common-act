@@ -22,6 +22,7 @@
     <li><code>description</code> : facultative (appartement, cave…) ;</li>
     <li><code>tantiemes</code> : les tantièmes généraux, en nombre entier ;</li>
     <li><code>nom</code>, <code>prenom</code>, <code>email</code> : le propriétaire. Laissez-les vides pour un lot dont vous ne connaissez pas encore le propriétaire.</li>
+    <li><code>telephones</code> (facultative) : ses numéros, pour le joindre en cas d'urgence, séparés par <code>,</code> <code>/</code> ou <code>|</code> s'il y en a plusieurs. Seul le conseil syndical les verra.</li>
   </ul>
   <p>Un propriétaire de plusieurs lots apparaît sur chacune de leurs lignes, avec la même adresse. Aucun e-mail n'est envoyé à l'import.</p>
   <form method="post" action="/lots/import" enctype="multipart/form-data">

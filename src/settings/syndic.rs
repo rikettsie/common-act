@@ -15,6 +15,7 @@ use crate::auth::cs_member::CsMember;
 use crate::auth::session::revoke_member_access;
 use crate::domain::enums::{MembershipRole, MembershipStatus};
 use crate::domain::ids::{CommunityId, MembershipId, UserId};
+use crate::domain::phone::{phone_links, phone_numbers};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
 use crate::lots::fields;
@@ -34,10 +35,7 @@ pub(crate) struct SyndicContact {
 impl SyndicContact {
     /// Each phone number with its `tel:` address.
     pub(crate) fn phone_links(&self) -> Vec<(&str, String)> {
-        self.phone_numbers
-            .iter()
-            .map(|number| (number.as_str(), tel_href(number)))
-            .collect()
+        phone_links(&self.phone_numbers)
     }
 }
 
@@ -58,61 +56,12 @@ pub(crate) struct ContactForm {
 
 const MAX_JOB_TITLE_CHARS: usize = 100;
 const MAX_DESCRIPTION_CHARS: usize = 500;
-const MAX_PHONE_NUMBERS: usize = 5;
-const MAX_PHONE_CHARS: usize = 30;
-/// ITU E.164 allows 15 digits; fewer than 4 is no phone number at all.
-const PHONE_DIGITS: std::ops::RangeInclusive<usize> = 4..=15;
-
 /// A contact's details for this community, checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ContactDetails {
     pub(super) job_title: Option<String>,
     pub(super) description: Option<String>,
     pub(super) phone_numbers: Option<Vec<String>>,
-}
-
-/// A phone number as people write it: digits, spaces, dots, dashes and
-/// brackets, with an optional leading `+`.
-fn phone_number(text: &str) -> Result<String, String> {
-    let invalid = || format!("Numéro de téléphone invalide « {text} ».");
-    let digits = text.chars().filter(char::is_ascii_digit).count();
-    let allowed = text
-        .char_indices()
-        .all(|(index, c)| c.is_ascii_digit() || " .-()".contains(c) || (c == '+' && index == 0));
-    if !allowed || !PHONE_DIGITS.contains(&digits) || text.chars().count() > MAX_PHONE_CHARS {
-        return Err(invalid());
-    }
-    Ok(text.to_owned())
-}
-
-/// One number per line; blank lines are skipped. `None` when there is none.
-fn phone_numbers(text: &str) -> Result<Option<Vec<String>>, Vec<String>> {
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect();
-    if lines.len() > MAX_PHONE_NUMBERS {
-        return Err(vec![format!(
-            "Téléphones : {MAX_PHONE_NUMBERS} numéros au plus."
-        )]);
-    }
-    let (numbers, errors): (Vec<_>, Vec<_>) =
-        lines.into_iter().map(phone_number).partition(Result::is_ok);
-    if !errors.is_empty() {
-        return Err(errors.into_iter().filter_map(Result::err).collect());
-    }
-    let numbers: Vec<String> = numbers.into_iter().filter_map(Result::ok).collect();
-    Ok((!numbers.is_empty()).then_some(numbers))
-}
-
-/// The `tel:` address of a checked number: its digits and leading `+`.
-fn tel_href(number: &str) -> String {
-    let dialable: String = number
-        .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '+')
-        .collect();
-    format!("tel:{dialable}")
 }
 
 /// An optional text: empty means none.
@@ -358,39 +307,4 @@ pub(crate) async fn remove_contact(
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("syndic contact removed");
     Ok(Redirect::to("/settings").into_response())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn phone_numbers_are_read_one_per_line() {
-        assert_eq!(
-            phone_numbers(" 01 23 45 67 89 \r\n\n+33 (0)6.12.34.56.78"),
-            Ok(Some(vec![
-                "01 23 45 67 89".to_owned(),
-                "+33 (0)6.12.34.56.78".to_owned()
-            ]))
-        );
-        assert_eq!(phone_numbers(" \n "), Ok(None));
-    }
-
-    #[test]
-    fn a_plus_inside_letters_or_too_few_digits_make_a_number_invalid() {
-        for text in ["06 12 + 34", "appelez-moi", "12", "0612345678901234567"] {
-            assert!(phone_number(text).is_err(), "{text}");
-        }
-    }
-
-    #[test]
-    fn more_than_five_numbers_are_refused() {
-        let six = "0102030405\n".repeat(6);
-        assert!(phone_numbers(&six).is_err());
-    }
-
-    #[test]
-    fn tel_links_keep_digits_and_the_leading_plus() {
-        assert_eq!(tel_href("+33 (0)6.12-34"), "tel:+33061234");
-    }
 }

@@ -39,7 +39,7 @@
   {% endif %}
   <table>
     <thead>
-      <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Statut</th><th></th></tr>
+      <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Téléphones</th><th>Statut</th><th></th></tr>
     </thead>
     <tbody>
       {% for owner in owners %}
@@ -47,6 +47,7 @@
         <td>{{ owner.name }}</td>
         <td data-label="Lots">{{ owner.lots.join(", ") }}</td>
         <td data-label="Tantièmes">{{ owner.weight.get() }}</td>
+        <td data-label="Téléphones">{% for (number, href) in owner.phone_links() %}<a href="{{ href }}">{{ number }}</a><br>{% endfor %}<a href="/owners/{{ owner.membership_id }}/phones">{% if owner.phone_numbers.is_empty() %}Ajouter{% else %}Modifier{% endif %}</a></td>
         <td data-label="Statut">{{ owner.status }}</td>
         <td class="actions">{% if owner.can_invite && controller_named %}<form method="post" action="/owners/{{ owner.membership_id }}/invite"><button type="submit">Inviter</button></form>{% endif %}</td>
       </tr>

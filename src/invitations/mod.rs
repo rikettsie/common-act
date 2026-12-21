@@ -17,6 +17,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/owners/invite", post(send::invite_all))
         .route("/owners/{membership_id}/invite", post(send::invite_owner))
         .route(
+            "/owners/{membership_id}/phones",
+            get(crate::household::phones::owner_phones_form)
+                .post(crate::household::phones::save_owner_numbers),
+        )
+        .route(
             "/owners/{membership_id}/remove",
             post(removal::remove_owner),
         )

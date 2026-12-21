@@ -12,6 +12,7 @@ use crate::domain::enums::{MembershipRole, MembershipStatus};
 use crate::domain::ids::MembershipId;
 use crate::domain::tantiemes::TantiemesTotal;
 use crate::error::AppError;
+use crate::household::phones::numbers_of;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::lots::weight::{OwnedLot, current_lots_of};
@@ -106,6 +107,20 @@ struct HouseholdPage {
     co_member: Option<CoMember>,
     form: CoMemberForm,
     errors: Vec<String>,
+    /// The owner's phone numbers, one per line, as stored or as typed.
+    phone_numbers: String,
+    phone_errors: Vec<String>,
+}
+
+/// What the household page shows besides what is stored: a form as typed
+/// and why it was refused.
+#[derive(Debug, Default)]
+pub(crate) struct HouseholdShown {
+    pub(crate) form: CoMemberForm,
+    pub(crate) errors: Vec<String>,
+    /// The phone numbers as typed, when they were refused.
+    pub(crate) phones_draft: Option<String>,
+    pub(crate) phone_errors: Vec<String>,
 }
 
 /// The add-a-co-member form, as typed.
@@ -132,13 +147,33 @@ pub(crate) async fn household_page(
     .await
 }
 
-/// The household page, with the form as typed and why it was refused.
+/// The household page, with the co-member form as typed and why it was
+/// refused.
 pub(crate) async fn render_household(
     state: &AppState,
     community: CurrentCommunity,
     user: &CurrentUser,
     form: CoMemberForm,
     errors: Vec<String>,
+) -> Result<Response, AppError> {
+    let shown = HouseholdShown {
+        form,
+        errors,
+        ..HouseholdShown::default()
+    };
+    render_household_page(state, community, user, shown).await
+}
+
+/// The household page, with `shown` (a refused form, for instance).
+///
+/// # Errors
+///
+/// Returns [`AppError::NotFound`] for the Syndic, or the database error.
+pub(crate) async fn render_household_page(
+    state: &AppState,
+    community: CurrentCommunity,
+    user: &CurrentUser,
+    shown: HouseholdShown,
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let household = Household::of(&mut conn, user)
@@ -158,7 +193,14 @@ pub(crate) async fn render_household(
         .map_err(AppError::internal)?;
     let total =
         TantiemesTotal::sum(lots.iter().map(|lot| lot.tantiemes)).map_err(AppError::internal)?;
-    let status = if errors.is_empty() {
+    let phone_numbers = match shown.phones_draft {
+        Some(draft) => draft,
+        None if household.viewer_is_owner => numbers_of(&mut conn, community.id, household.owner)
+            .await?
+            .join("\n"),
+        None => String::new(),
+    };
+    let status = if shown.errors.is_empty() && shown.phone_errors.is_empty() {
         StatusCode::OK
     } else {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -171,8 +213,10 @@ pub(crate) async fn render_household(
         lots,
         total,
         co_member: co_member_of(&mut conn, household.owner).await?,
-        form,
-        errors,
+        form: shown.form,
+        errors: shown.errors,
+        phone_numbers,
+        phone_errors: shown.phone_errors,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

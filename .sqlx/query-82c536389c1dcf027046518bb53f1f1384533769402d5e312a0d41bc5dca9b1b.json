@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships set contact_phone_numbers = $2\n                 where id = $1 and contact_phone_numbers is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "82c536389c1dcf027046518bb53f1f1384533769402d5e312a0d41bc5dca9b1b"
+}

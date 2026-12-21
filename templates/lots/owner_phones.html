@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Téléphones de {{ owner_name }}{% endblock %}
+{% block content %}
+  <p><a href="/lots#owners">Lots et tantièmes</a></p>
+  <h1>Téléphones de {{ owner_name }}</h1>
+  <p>Pour joindre ce copropriétaire en cas d'urgence. Seul le conseil syndical voit ces numéros ; la personne peut aussi les corriger ou les effacer depuis « Mon foyer ».</p>
+  <form method="post" action="/owners/{{ owner }}/phones" data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}>
+    {% if !errors.is_empty() %}
+    <ul role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p>
+      <label for="phone_numbers">Téléphones (un par ligne, 5 au plus)</label>
+      <textarea id="phone_numbers" name="phone_numbers" rows="3">{{ phone_numbers }}</textarea>
+    </p>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/lots#owners">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

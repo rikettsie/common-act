@@ -63,6 +63,9 @@ pub(crate) enum CommunityEvent {
     SettingChanged,
     /// A Syndic contact was added or removed: `{action, membership_id}`.
     SyndicChanged,
+    /// An owner's phone numbers changed (0041): `{membership_id}`, never the
+    /// numbers themselves.
+    PhoneNumbersChanged,
 }
 
 impl CommunityEvent {
@@ -81,6 +84,7 @@ impl CommunityEvent {
             Self::CsMandateEnded => "cs_mandate_ended",
             Self::SettingChanged => "setting_changed",
             Self::SyndicChanged => "syndic_changed",
+            Self::PhoneNumbersChanged => "phone_numbers_changed",
         }
     }
 }
