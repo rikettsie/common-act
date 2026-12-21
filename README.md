@@ -120,6 +120,8 @@ just admin set-data-controller --community tilleuls-paris \
   --name "Paul Président, président du conseil syndical" --email cs@example.org --as you@example.org
 ```
 
+Being a platform administrator gives access to no community: it only lets you run these commands. To sign in to a community, use the address of one of its members, such as the first CS member given with `--cs-email`, on that community's `/login` page; links are only sent to members.
+
 `--as` records which administrator acted; it is not a password. Anyone who can run these commands can already reach the server and its database. Every command prints its full options with `--help`, e.g. `just admin create-community --help`.
 
 ## License
