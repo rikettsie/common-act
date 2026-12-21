@@ -11,6 +11,7 @@ and the building the co-owners share.
 | `favicon.svg` | browser tab icon: the main logo with a thicker rim, no shadow |
 | `favicon-32.png` | tab icon for browsers without SVG icons |
 | `apple-touch-icon.png` | 180 px icon for a phone's home screen |
+| `logo-line-email.png` | email footer: line art with a white rim, for mail clients in dark mode; carried inside each email (`cid:`), never served |
 
 The hands come from the « raising hands » emoji of
 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (flat style),
@@ -20,6 +21,6 @@ files. The roof, colours, contours and rims are common act's. Colours:
 hands `#F5B94A` / `#BB7F0D` (amber), roof `#3A3FA0` (indigo), `#9EA3FF`
 on dark backgrounds, line art `#22233A`.
 
-The PNG files were rendered from `favicon.svg`. Since the drawing is not
+The tab and home screen PNG files were rendered from `favicon.svg`. Since the drawing is not
 exclusive to common act, a fully original redrawing would be needed before
 registering the logo as a trademark.

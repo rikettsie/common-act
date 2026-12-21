@@ -576,8 +576,13 @@ mod tests {
     #[test]
     fn html_body_loads_no_remote_resource() {
         let html = render(FooterKind::PersonalLinks).html.to_lowercase();
-        for forbidden in ["<img", " src=", "<link", "<script", "url(", "@import"] {
+        for forbidden in ["<link", "<script", "url(", "@import", "srcset="] {
             assert!(!html.contains(forbidden), "found {forbidden}");
+        }
+        let sources: Vec<&str> = html.split(" src=\"").skip(1).collect();
+        assert_eq!(sources.len(), html.matches("<img").count());
+        for source in sources {
+            assert!(source.starts_with("cid:"), "remote image: {source}");
         }
     }
 
