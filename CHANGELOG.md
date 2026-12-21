@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/rikettsie/common-act/compare/v0.5.0...v0.6.0) (2026-12-21)
+
+
+### Features
+
+* close polls at their deadline and ask the CS to certify ([5957426](https://github.com/rikettsie/common-act/commit/595742663ed871187f52f2be798e9a76701b00fe))
+* close, reopen or abandon a subject ([00402a3](https://github.com/rikettsie/common-act/commit/00402a3f8145481463bbdb1505e71247b156f7a6))
+* hand adopted decisions to the syndic and follow them up ([22efabb](https://github.com/rikettsie/common-act/commit/22efabb2b65c5794e4842457c0e37cfa2220695b))
+* let the cs certify or refuse a poll result ([b3393de](https://github.com/rikettsie/common-act/commit/b3393de034a2221bd198722a2eb5d25d43a466c3))
+* let the syndic see the subjects meant for them ([a93b509](https://github.com/rikettsie/common-act/commit/a93b50925de51de5c61ffe17c73f3cae2eb55c20))
+* remind households that have not voted two days before the end ([fc78452](https://github.com/rikettsie/common-act/commit/fc78452bf67d547c6cb6d80bbe8777821edf08e4))
+* vote from the poll email with a one-use link ([8a3031b](https://github.com/rikettsie/common-act/commit/8a3031bf1ab39f6648e85a0f999e3cbe26a081fb))
+* vote on a poll in the application ([0a9b14e](https://github.com/rikettsie/common-act/commit/0a9b14ef2822f18c6cdfd6b8b5a55737859ffabe))
+
 ## [0.5.0](https://github.com/rikettsie/common-act/compare/v0.4.0...v0.5.0) (2026-12-21)
 
 
