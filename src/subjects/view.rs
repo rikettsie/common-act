@@ -28,6 +28,7 @@ use crate::subjects::participants::{
     ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
 };
 use crate::subjects::tags::{MAX_TAGS_PER_SUBJECT, TagView, may_tag, suggestions, tags_of};
+use crate::subjects::timeline::{HistoryEntry, Step, history_of, milestones_of, progress};
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -192,6 +193,8 @@ struct SubjectPage {
     can_tag: bool,
     /// Tags the viewer may pick, those already on the subject left out.
     tag_suggestions: Vec<String>,
+    progress: Vec<Step>,
+    history: Vec<HistoryEntry>,
 }
 
 impl SubjectPage {
@@ -299,6 +302,9 @@ pub(crate) async fn render_subject_page(
     } else {
         (Vec::new(), Vec::new())
     };
+    let (outcome, milestones) = milestones_of(&mut conn, id).await?;
+    let progress = progress(subject.status, subject.visibility, outcome, &milestones);
+    let history = history_of(&mut conn, id).await?;
     let tags = tags_of(&mut conn, id).await?;
     let can_tag = may_tag(viewer, &subject);
     let tag_suggestions = if can_tag {
@@ -336,6 +342,8 @@ pub(crate) async fn render_subject_page(
         tags,
         can_tag,
         tag_suggestions,
+        progress,
+        history,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

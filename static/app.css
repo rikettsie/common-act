@@ -265,6 +265,54 @@
   a.tag { text-decoration: none; }
   a.tag:hover { background: var(--track); }
 
+  /* ——— Subject progress bar (0024): reached steps checked, the current
+     one stressed, those to come greyed but readable; vertical on phones. ——— */
+  ol.progress {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0 18px;
+    display: flex;
+    gap: 6px;
+  }
+  ol.progress .step {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 6px;
+    border-top: 4px solid var(--line);
+    font-size: .88rem;
+    color: var(--soft);
+  }
+  ol.progress .step.done { border-top-color: var(--accent); color: var(--ink); }
+  ol.progress .step.current { border-top-color: var(--accent); color: var(--accent); font-weight: 700; }
+  ol.progress .step.ending { border-top-color: var(--no); color: var(--ink); font-weight: 700; }
+  ol.progress .mark { font-weight: 700; min-height: 1.2em; }
+  ol.progress .step.done .mark, ol.progress .step.current .mark { color: var(--accent); }
+  ol.progress .step.ending .mark { color: var(--no); }
+  ol.progress .date { font-weight: 400; font-size: .8rem; color: var(--soft); }
+  @media (max-width: 599px) {
+    ol.progress { flex-direction: column; gap: 0; }
+    ol.progress .step {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 8px;
+      border-top: 0;
+      border-left: 4px solid var(--line);
+      padding: 4px 10px;
+    }
+    ol.progress .step.done, ol.progress .step.current { border-left-color: var(--accent); }
+    ol.progress .step.ending { border-left-color: var(--no); }
+  }
+
+  /* ——— Subject history ——— */
+  .history summary { cursor: pointer; font-weight: 700; }
+  ol.timeline { margin: 10px 0 0; padding-left: 1.2em; }
+  ol.timeline li { margin: 4px 0; }
+  ol.timeline .date { color: var(--soft); font-variant-numeric: tabular-nums; }
+  ol.timeline .who { color: var(--soft); }
+
   /* ——— Subject list: search, status views, filters ——— */
   .search { margin: 0 0 14px; }
   .search input { max-width: 28rem; }

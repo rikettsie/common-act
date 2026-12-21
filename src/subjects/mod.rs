@@ -16,6 +16,7 @@ pub(crate) mod list;
 pub mod notify;
 pub(crate) mod participants;
 pub(crate) mod tags;
+pub(crate) mod timeline;
 pub(crate) mod view;
 pub(crate) mod workflow;
 
