@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sujets{% endblock %}
+{% block content %}
+  <h1>Sujets transmis ou portés à votre connaissance</h1>
+  {% if subjects.is_empty() %}
+  <p>Aucun sujet pour l'instant. Le conseil syndical vous écrira quand une décision vous sera transmise, ou quand un sujet sera porté à votre connaissance.</p>
+  {% else %}
+  <ul class="subject-list">
+    {% for subject in subjects %}
+    <li class="card">
+      <p><a href="/subjects/{{ subject.id }}"><strong>{{ subject.title }}</strong></a></p>
+      <p class="meta"><span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span> <span>depuis le {{ subject.since }}</span></p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endblock %}

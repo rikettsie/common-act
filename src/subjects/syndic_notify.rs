@@ -4,7 +4,7 @@
 
 use sqlx::PgPool;
 
-use crate::domain::enums::MembershipStatus;
+use crate::domain::enums::{DecisionOutcome, MembershipStatus, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
@@ -12,12 +12,14 @@ use crate::jobs::job::SubjectEmail;
 use crate::links::Links;
 use crate::mail::Mailer;
 use crate::mail::templates::{
-    HandoffMention, SyndicUpdateMention, handoff_email, syndic_update_email,
+    HandoffMention, ShownToSyndicMention, SyndicUpdateMention, handoff_email,
+    shown_to_syndic_email, syndic_update_email,
 };
 use crate::polls::notify::percent;
 use crate::security::token::SecretToken;
 use crate::settings::identity::paragraphs;
 use crate::subjects::syndic_link::SYNDIC_LINK_PATH;
+use crate::subjects::view::status_badge;
 
 /// How long a Syndic link works, if the work is never reported done.
 const SYNDIC_LINK_DAYS: i32 = 365;
@@ -84,6 +86,7 @@ pub async fn send_handoff<M: Mailer>(
     let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
     let link = links.community_url(&subdomain, &format!("{SYNDIC_LINK_PATH}{}", token.expose()));
     let acknowledge_url = format!("{link}?action=acknowledge");
+    let dossier_url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
     let done_url = format!("{link}?action=done");
     let (yes, no, abstain, total) = (
         row.yes_weight.unwrap_or(0),
@@ -105,6 +108,7 @@ pub async fn send_handoff<M: Mailer>(
         request: &request,
         acknowledge_url: &acknowledge_url,
         done_url: &done_url,
+        dossier_url: &dossier_url,
     };
     let reply_to = row
         .cs_emails
@@ -240,6 +244,73 @@ async fn send_update<M: Mailer>(
     let to = email.parse().map_err(|_| permanent("invalid address"))?;
     let message =
         syndic_update_email(to, &row.community_name, &privacy_url, &mention).map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// Runs the `email.subject_shown_to_syndic` job (email 15): for
+/// information, no action asked; replies reach the CS.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_shown_to_syndic<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    let row = sqlx::query!(
+        r#"select r.email::text as "email?",
+                  rm.status as "recipient_status: MembershipStatus",
+                  s.title, s.status as "status: SubjectStatus",
+                  s.decision_outcome as "outcome: DecisionOutcome",
+                  c.name as community_name, c.subdomain,
+                  (select e.data ->> 'message' from subject_events e
+                   where e.subject_id = s.id and e.kind = 'made_visible_to_syndic'
+                   order by e.id desc limit 1) as message,
+                  array(select u.email::text from cs_mandates cm
+                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'
+                        join users u on u.id = mm.user_id
+                        where cm.community_id = s.community_id and cm.ended_on is null
+                        order by u.email) as "cs_emails!: Vec<String>"
+           from subjects s
+           join communities c on c.id = s.community_id
+           join memberships rm on rm.id = $3 and rm.community_id = s.community_id
+           join users r on r.id = rm.user_id
+           where s.id = $1 and s.community_id = $2"#,
+        job.subject_id as SubjectId,
+        job.community_id as CommunityId,
+        job.recipient as MembershipId
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(retryable)?
+    .ok_or_else(|| permanent("no such subject or recipient"))?;
+    let Some(email) = row.email else {
+        return Err(permanent("recipient without an address"));
+    };
+    if row.recipient_status != MembershipStatus::Active {
+        tracing::info!("shown-to-Syndic email not sent: contact left");
+        return Ok(());
+    }
+    let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
+    let dossier_url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
+    let status = status_badge(row.status, row.outcome).label;
+    let mention = ShownToSyndicMention {
+        community_name: &row.community_name,
+        title: &row.title,
+        status,
+        message: row.message.as_deref(),
+        dossier_url: &dossier_url,
+    };
+    let reply_to = row
+        .cs_emails
+        .iter()
+        .filter_map(|address| address.parse().ok())
+        .collect();
+    let to = email.parse().map_err(|_| permanent("invalid address"))?;
+    let message = shown_to_syndic_email(to, reply_to, &mention).map_err(retryable)?;
     mailer.send(&message).await?;
     Ok(())
 }

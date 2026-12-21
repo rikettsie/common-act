@@ -156,6 +156,18 @@ pub enum CsMotionStatus {
     Rejected,
 }
 
+/// Who a comment is for (0033): the members' discussion, which the Syndic
+/// never sees, or the exchanges with the Syndic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+#[sqlx(type_name = "comment_thread", rename_all = "snake_case")]
+pub enum CommentThread {
+    /// Among members.
+    Members,
+    /// With the Syndic: its contacts, the CS and the subject's author.
+    Syndic,
+}
+
 /// What a comment is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type)]
 #[cfg_attr(test, derive(strum::EnumIter))]

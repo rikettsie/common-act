@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into comments (community_id, subject_id, author_membership_id, kind, body)\n           values ($1, $2, $3, 'syndic_response', $4)\n           returning id as \"id: CommentId\"",
+  "query": "insert into comments (community_id, subject_id, author_membership_id, kind, thread,\n                                 body)\n           values ($1, $2, $3, 'syndic_response', 'syndic', $4)\n           returning id as \"id: CommentId\"",
   "describe": {
     "columns": [
       {
@@ -27,5 +27,5 @@
       false
     ]
   },
-  "hash": "99981c61ba8ad16a314a015a32003eb8618c24e6db98c0a490a565a6cbeece64"
+  "hash": "9c11786dda38326fd43364c425f3d76409d8d9b348ae5d3edaac509ae89e80fb"
 }

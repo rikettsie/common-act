@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into comments (community_id, subject_id, author_membership_id, thread, body)\n             values ($1, $2, $3, 'syndic', $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cbfc812054c72b67b55ff17aef144c5f8dc0a170662c76e2af9b7b15c0aee282"
+}

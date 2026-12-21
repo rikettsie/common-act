@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set syndic_visible_at = now(), updated_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90acee05e9dc8e2336bc19e4009c4f0f4d67c8ba5a2626d8d5a319b74e891360"
+}

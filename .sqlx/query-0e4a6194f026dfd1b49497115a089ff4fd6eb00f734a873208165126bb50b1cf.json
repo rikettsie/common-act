@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  ((s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5))\n                   or exists (select 1 from cs_motions cm\n                              where cm.subject_id = s.id and cm.status = 'pending'\n                                and cm.deadline < now())) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  s.closing_note, s.abandon_reason\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)\n             and (s.visibility = 'public' or s.author_membership_id = $3 or $4\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $3))",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  ((s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5))\n                   or exists (select 1 from cs_motions cm\n                              where cm.subject_id = s.id and cm.status = 'pending'\n                                and cm.deadline < now())) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  s.closing_note, s.abandon_reason,\n                  s.syndic_visible_at is not null as \"syndic_visible!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)\n             and (s.visibility = 'public' or s.author_membership_id = $3 or $4\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $3))",
   "describe": {
     "columns": [
       {
@@ -173,6 +173,12 @@
             "name": "abandon_reason"
           }
         }
+      },
+      {
+        "ordinal": 14,
+        "name": "syndic_visible!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -198,8 +204,9 @@
       true,
       null,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "232a2c939201dc882f7c33aad54fff6260221448597165fad1e29c1a719fdc98"
+  "hash": "0e4a6194f026dfd1b49497115a089ff4fd6eb00f734a873208165126bb50b1cf"
 }

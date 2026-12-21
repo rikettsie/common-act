@@ -1,0 +1,16 @@
+{% extends "email/layout.txt" %}
+{% block content %}Madame, Monsieur,
+
+Le conseil syndical de {{ shown.community_name }} porte à votre connaissance le sujet suivant. Aucune action n'est demandée.
+
+Objet : {{ shown.title }}
+Statut : {{ shown.status }}
+{% if let Some(message) = shown.message %}Message : {{ message }}
+{% endif %}
+Consulter le dossier : {{ shown.dossier_url }}
+(connexion à l'application requise)
+
+Vous pouvez répondre directement à cet e-mail : votre réponse parviendra à tous les membres du conseil syndical.
+
+Cordialement,
+Le conseil syndical de {{ shown.community_name }}{% endblock %}

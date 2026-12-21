@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: SubjectId\", title, status as \"status: SubjectStatus\",\n                  decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(syndic_visible_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"since!\"\n           from subjects\n           where community_id = $1 and visibility = 'public' and syndic_visible_at is not null\n           order by syndic_visible_at desc, id desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "outcome: DecisionOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "decision_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "since!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "41751750d67a2dae0df9126a5b0f6370226ec10b174a3efbd7a0640720bd15a0"
+}

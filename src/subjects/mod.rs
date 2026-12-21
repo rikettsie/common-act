@@ -17,6 +17,7 @@ pub(crate) mod history;
 pub(crate) mod list;
 pub mod notify;
 pub(crate) mod participants;
+pub(crate) mod syndic_access;
 pub(crate) mod syndic_link;
 pub mod syndic_notify;
 pub(crate) mod tags;
@@ -67,6 +68,18 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/subjects/{subject_id}/close", post(ending::close_subject))
         .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
+        .route(
+            "/subjects/{subject_id}/show-to-syndic",
+            post(syndic_access::show_to_syndic),
+        )
+        .route(
+            "/subjects/{subject_id}/syndic-thread",
+            post(syndic_access::post_to_syndic_thread),
+        )
+        .route(
+            "/subjects/{subject_id}/syndic-step",
+            post(syndic_access::syndic_step),
+        )
         .route(
             "/subjects/{subject_id}/syndic-status",
             post(handoff::record_for_syndic),

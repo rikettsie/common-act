@@ -28,6 +28,8 @@ pub enum Job {
     SubjectAbandonedEmail(SubjectEmail),
     /// Send email 12: a decision handed over, to one Syndic contact.
     HandoffEmail(SubjectEmail),
+    /// Send email 15: a subject shown to the Syndic, to one contact.
+    SubjectShownToSyndicEmail(SubjectEmail),
     /// Send email 13: the Syndic acknowledged, to the author or a CS member.
     SyndicAcknowledgedEmail(SubjectEmail),
     /// Send email 13: the Syndic reported it done, to one member.
@@ -140,6 +142,7 @@ const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
 const SUBJECT_ABANDONED_EMAIL: &str = "email.subject_abandoned";
 const HANDOFF_EMAIL: &str = "email.handoff";
+const SUBJECT_SHOWN_TO_SYNDIC_EMAIL: &str = "email.subject_shown_to_syndic";
 const SYNDIC_ACKNOWLEDGED_EMAIL: &str = "email.syndic_acknowledged";
 const SYNDIC_DONE_EMAIL: &str = "email.syndic_done";
 const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
@@ -167,6 +170,7 @@ impl Job {
             Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
             Self::SubjectAbandonedEmail(_) => SUBJECT_ABANDONED_EMAIL,
             Self::HandoffEmail(_) => HANDOFF_EMAIL,
+            Self::SubjectShownToSyndicEmail(_) => SUBJECT_SHOWN_TO_SYNDIC_EMAIL,
             Self::SyndicAcknowledgedEmail(_) => SYNDIC_ACKNOWLEDGED_EMAIL,
             Self::SyndicDoneEmail(_) => SYNDIC_DONE_EMAIL,
             Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
@@ -196,6 +200,7 @@ impl Job {
             | Self::SubjectOpenedEmail(payload)
             | Self::SubjectAbandonedEmail(payload)
             | Self::HandoffEmail(payload)
+            | Self::SubjectShownToSyndicEmail(payload)
             | Self::SyndicAcknowledgedEmail(payload)
             | Self::SyndicDoneEmail(payload) => serde_json::to_value(payload),
         }
@@ -235,6 +240,9 @@ impl Job {
                 .map_err(malformed),
             HANDOFF_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::HandoffEmail)
+                .map_err(malformed),
+            SUBJECT_SHOWN_TO_SYNDIC_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectShownToSyndicEmail)
                 .map_err(malformed),
             SYNDIC_ACKNOWLEDGED_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SyndicAcknowledgedEmail)

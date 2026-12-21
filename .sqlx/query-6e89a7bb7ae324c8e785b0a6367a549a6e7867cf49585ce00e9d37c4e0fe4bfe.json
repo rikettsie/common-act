@@ -1,0 +1,151 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.email::text as \"email?\",\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  s.title, s.status as \"status: SubjectStatus\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  c.name as community_name, c.subdomain,\n                  (select e.data ->> 'message' from subject_events e\n                   where e.subject_id = s.id and e.kind = 'made_visible_to_syndic'\n                   order by e.id desc limit 1) as message,\n                  array(select u.email::text from cs_mandates cm\n                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'\n                        join users u on u.id = mm.user_id\n                        where cm.community_id = s.community_id and cm.ended_on is null\n                        order by u.email) as \"cs_emails!: Vec<String>\"\n           from subjects s\n           join communities c on c.id = s.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           where s.id = $1 and s.community_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "recipient_status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "outcome: DecisionOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "decision_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "message",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "cs_emails!: Vec<String>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "6e89a7bb7ae324c8e785b0a6367a549a6e7867cf49585ce00e9d37c4e0fe4bfe"
+}

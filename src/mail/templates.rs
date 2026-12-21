@@ -1116,6 +1116,8 @@ pub struct HandoffMention<'a> {
     pub acknowledge_url: &'a str,
     /// The personal link to report the work done.
     pub done_url: &'a str,
+    /// The subject in the application (sign-in required).
+    pub dossier_url: &'a str,
 }
 
 #[derive(Template)]
@@ -1243,6 +1245,73 @@ pub fn syndic_update_email(
         .render()?,
         html: SyndicUpdateHtml {
             update,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+/// A subject shown to the Syndic, as email 15 shows it
+/// (`trmails/15-sujet-visible-syndic.md`): for information only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShownToSyndicMention<'a> {
+    /// The community's name.
+    pub community_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// Its status, as members read it.
+    pub status: &'a str,
+    /// The message joined by whoever showed it, if any.
+    pub message: Option<&'a str>,
+    /// The subject in the application (sign-in required).
+    pub dossier_url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/shown_to_syndic.html")]
+struct ShownToSyndicHtml<'a> {
+    shown: &'a ShownToSyndicMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/shown_to_syndic.txt")]
+struct ShownToSyndicText<'a> {
+    shown: &'a ShownToSyndicMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 15 (`trmails/15-sujet-visible-syndic.md`): a subject shown to one
+/// Syndic contact, no action asked; replies reach the CS.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn shown_to_syndic_email(
+    to: Mailbox,
+    reply_to: Vec<Mailbox>,
+    shown: &ShownToSyndicMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::Syndic,
+        community_name: shown.community_name.to_owned(),
+        privacy_url: String::new(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {}", shown.community_name),
+        reply_to,
+        subject: format!(
+            "[{}] Pour information : {}",
+            shown.community_name, shown.title
+        ),
+        text: ShownToSyndicText {
+            shown,
+            footer: &footer,
+        }
+        .render()?,
+        html: ShownToSyndicHtml {
+            shown,
             footer: &footer,
         }
         .render()?,

@@ -77,8 +77,8 @@ impl Layout {
         section: Section,
     ) -> Self {
         let mut entries: Vec<(&'static str, &'static str, Section)> = Vec::new();
+        entries.push(("/subjects", "Sujets", Section::Subjects));
         if user.role != MembershipRole::Syndic {
-            entries.push(("/subjects", "Sujets", Section::Subjects));
             entries.push(("/household", "Mon foyer", Section::Household));
         }
         entries.push(("/cs", "Conseil syndical", Section::Cs));
@@ -210,14 +210,14 @@ mod tests {
     }
 
     #[test]
-    fn the_syndic_has_no_household() {
+    fn the_syndic_sees_subjects_but_has_no_household() {
         let layout = Layout::member(
             &community(),
             &user(MembershipRole::Syndic),
             false,
             Section::Home,
         );
-        assert_eq!(labels(&layout), ["Conseil syndical"]);
+        assert_eq!(labels(&layout), ["Sujets", "Conseil syndical"]);
     }
 
     #[test]

@@ -340,6 +340,10 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             Some(request) => format!("Transmis au Syndic : « {request} »"),
             None => "Transmis au Syndic".to_owned(),
         },
+        "made_visible_to_syndic" => match text(data, "message") {
+            Some(message) => format!("Montré au Syndic : « {message} »"),
+            None => "Montré au Syndic".to_owned(),
+        },
         "syndic_acknowledged" => syndic_step("Pris en compte par le Syndic", data),
         "syndic_done" => syndic_step("Signalé comme réalisé par le Syndic", data),
         "cs_motion_vote" => {

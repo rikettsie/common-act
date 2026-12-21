@@ -1,0 +1,12 @@
+{% extends "email/layout.html" %}
+{% block title %}[{{ shown.community_name }}] Pour information : {{ shown.title }}{% endblock %}
+{% block content %}
+    <p>Madame, Monsieur,</p>
+    <p>Le conseil syndical de {{ shown.community_name }} porte à votre connaissance le sujet suivant. <strong>Aucune action n'est demandée.</strong></p>
+    <p><strong>Objet :</strong> {{ shown.title }}<br>
+       <strong>Statut :</strong> {{ shown.status }}</p>
+    {% if let Some(message) = shown.message %}<p><strong>Message :</strong> {{ message }}</p>{% endif %}
+    <p><a href="{{ shown.dossier_url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Consulter le dossier</a></p>
+    <p>Connexion à l'application requise. Vous pouvez aussi répondre directement à cet e-mail : votre réponse parviendra à tous les membres du conseil syndical.</p>
+    <p>Cordialement,<br>Le conseil syndical de {{ shown.community_name }}</p>
+{% endblock %}

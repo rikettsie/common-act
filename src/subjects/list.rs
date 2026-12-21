@@ -16,12 +16,13 @@ use serde::Deserialize;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
-use crate::domain::enums::{DecisionOutcome, SubjectStatus, SubjectVisibility};
+use crate::domain::enums::{DecisionOutcome, MembershipRole, SubjectStatus, SubjectVisibility};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
+use crate::subjects::syndic_access::syndic_subject_list;
 use crate::subjects::tags::tag_name;
 use crate::subjects::view::{Badge, OVERDUE_AFTER_DAYS, Viewer, status_badge};
 
@@ -367,6 +368,9 @@ pub(crate) async fn subject_list(
     Query(query): Query<ListQuery>,
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    if user.role == MembershipRole::Syndic {
+        return syndic_subject_list(&mut conn, &community, &user).await;
+    }
     let Some(viewer) = Viewer::of(&mut conn, community.id, &user).await? else {
         return Err(AppError::NotFound);
     };

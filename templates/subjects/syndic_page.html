@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.title }}{% endblock %}
+{% block content %}
+  <p class="meta"><a href="/subjects">Sujets transmis ou portés à votre connaissance</a></p>
+  <h1>{{ subject.title }}</h1>
+  <p><span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span></p>
+  <div class="card prose">
+    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+  </div>
+  {% for (on, message) in subject.messages %}
+  <p class="meta">Porté à votre connaissance le {{ on }}{% if let Some(message) = message %} : « {{ message }} »{% endif %}.</p>
+  {% endfor %}
+
+  {% if let Some(poll) = poll %}
+  <section class="card poll" id="poll" aria-labelledby="poll-title">
+    <h2 id="poll-title">{{ poll.heading() }}</h2>
+    <div class="prose proposal">{% for paragraph in poll.question %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    {% if poll_is_open() %}
+    <p>Vote ouvert jusqu'au {{ poll.last_day }} inclus. {{ poll.participation() }}.</p>
+    {% else %}
+    {% if let Some(outcome) = poll.outcome %}
+    <p class="poll-result"><strong>Résultat : {{ outcome }}</strong>{% match poll.status %}{% when PollStatus::Closed %}, provisoire : en attente de certification par le conseil syndical{% when PollStatus::NotCertified %}, non certifié par le conseil syndical{% when PollStatus::Certified %}, certifié par le conseil syndical{% when PollStatus::Open %}{% endmatch %}.</p>
+    {% endif %}
+    <ul class="results">{% for tally in poll.tallies %}<li>{{ tally.line() }}</li>{% endfor %}</ul>
+    <p>{{ poll.participation() }}.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if let Some(handoff) = handoff %}
+  <section class="card handoff" id="handoff" aria-labelledby="handoff-title">
+    <h2 id="handoff-title">Demande du conseil syndical</h2>
+    <p>Transmise le {{ handoff.handed_on }} :</p>
+    <div class="prose proposal"><p>{{ handoff.request }}</p></div>
+    <ul>
+      <li>{% if let Some(on) = handoff.acknowledged_on %}Prise en charge notée le {{ on }}.{% else %}Prise en charge pas encore notée.{% endif %}</li>
+      {% if let Some(on) = handoff.done_on %}<li>Travaux signalés comme terminés le {{ on }}.</li>{% endif %}
+    </ul>
+    {% if handoff.done_on.is_none() %}
+    <div class="actions-row">
+      {% if handoff.acknowledged_on.is_none() %}
+      <form method="post" action="/subjects/{{ subject.id }}/syndic-step">
+        <button type="submit" name="action" value="acknowledge">Accuser réception</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/subjects/{{ subject.id }}/syndic-step">
+        <button type="submit" name="action" value="done" class="secondary">Signaler comme terminé</button>
+      </form>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="discussion" id="syndic-exchanges" aria-labelledby="exchanges-title">
+    <h2 id="exchanges-title">Échanges avec le conseil syndical</h2>
+    {% if thread.is_empty() %}
+    <p>Aucun échange pour l'instant.</p>
+    {% else %}
+    <ol class="comments">
+      {% for comment in thread %}
+      <li class="comment card{% if comment.by_syndic || comment.syndic_response_on.is_some() %} syndic{% endif %}" id="comment-{{ comment.id }}">
+        {% if let Some(date) = comment.syndic_response_on %}
+        <p class="meta"><span class="badge poll">Votre réponse</span> <span>du {{ date }}, notée par le conseil syndical</span></p>
+        {% else %}
+        <p class="meta"><strong>{{ comment.author }}</strong>{% if comment.by_syndic %} <span class="badge poll">Syndic</span>{% endif %} <span>le {{ comment.written }}</span></p>
+        {% endif %}
+        {% if let Some(reason) = comment.hidden_reason %}
+        <p><em>Masqué par le conseil syndical : {{ reason }}</em></p>
+        {% else if comment.deleted %}
+        <p><em>Message supprimé par son auteur.</em></p>
+        {% else %}
+        <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread">
+      {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
+      <p>
+        <label for="body">Écrire au conseil syndical</label>
+        <textarea id="body" name="body" required rows="4" maxlength="10000">{{ draft }}</textarea>
+        <small>Visible du conseil syndical et des copropriétaires.</small>
+      </p>
+      <button type="submit">Envoyer</button>
+    </form>
+  </section>
+{% endblock %}

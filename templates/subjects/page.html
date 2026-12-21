@@ -226,6 +226,22 @@
     {% endif %}
   </section>
   {% endif %}
+  {% if can_show_to_syndic %}
+  <details class="show-to-syndic"{% if extras.show_error.is_some() %} open{% endif %}>
+    <summary>Montrer au Syndic</summary>
+    {% if has_syndic_contact %}
+    <form method="post" action="/subjects/{{ subject.id }}/show-to-syndic">
+      <p>Pour l'informer, sans rien lui demander : par exemple, qu'un devis qu'il avait proposé a été refusé. Il recevra un e-mail et verra ce sujet dans l'application : la description, la proposition et les résultats des votes, votre message, et un fil d'échanges avec lui. <strong>Il ne verra jamais la discussion entre copropriétaires</strong>, ni qui a voté quoi.</p>
+      <label for="show-message">Message au Syndic (facultatif)</label>
+      <textarea id="show-message" name="message" rows="3" maxlength="2000"{% if extras.show_error.is_some() %} aria-invalid="true" aria-describedby="show-error"{% endif %}>{{ extras.show_draft }}</textarea>
+      {% if let Some(error) = extras.show_error %}<p role="alert" id="show-error">{{ error }}</p>{% endif %}
+      <button type="submit" class="secondary">Montrer au Syndic</button>
+    </form>
+    {% else %}
+    <p>Ajoutez d'abord un contact du Syndic dans les <a href="/settings">réglages</a>.</p>
+    {% endif %}
+  </details>
+  {% endif %}
   {% if can_open_poll %}
   <p><a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a></p>
   {% endif %}
@@ -373,6 +389,44 @@
       </p>
       <button type="submit">Publier</button>
     </form>
+  </section>
+
+  {% if subject.syndic_visible || !syndic_thread.is_empty() || (viewer_is_cs && !subject.is_private()) %}
+  <section class="discussion syndic-exchanges" id="syndic-exchanges" aria-labelledby="exchanges-title">
+    <h2 id="exchanges-title">Échanges avec le Syndic</h2>
+    <p><small>{% if subject.syndic_visible %}Le Syndic voit ce fil, mais jamais la discussion ci-dessus. Seuls le conseil syndical et l'auteur du sujet y écrivent.{% else %}Le Syndic ne voit pas ce sujet. Les réponses du Syndic notées ici le resteront aux membres, et lui seront visibles s'il voit un jour ce sujet.{% endif %}</small></p>
+    {% if syndic_thread.is_empty() %}
+    <p>Aucun échange pour l'instant.</p>
+    {% else %}
+    <ol class="comments">
+      {% for comment in syndic_thread %}
+      <li class="comment card{% if comment.by_syndic || comment.syndic_response_on.is_some() %} syndic{% endif %}" id="comment-{{ comment.id }}">
+        {% if let Some(date) = comment.syndic_response_on %}
+        <p class="meta"><span class="badge poll">Réponse du Syndic</span> <span>du {{ date }}, transmise par {{ comment.author }}</span></p>
+        {% else %}
+        <p class="meta"><strong>{{ comment.author }}</strong>{% if comment.by_syndic %} <span class="badge poll">Syndic</span>{% endif %} <span>le {{ comment.written }}</span></p>
+        {% endif %}
+        {% if let Some(reason) = comment.hidden_reason %}
+        <p><em>Masqué par le conseil syndical : {{ reason }}</em></p>
+        {% else if comment.deleted %}
+        <p><em>Message supprimé par son auteur.</em></p>
+        {% else %}
+        <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    {% if can_write_to_syndic %}
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread">
+      {% if let Some(error) = extras.thread_error %}<p role="alert">{{ error }}</p>{% endif %}
+      <p>
+        <label for="thread-body">Écrire au Syndic</label>
+        <textarea id="thread-body" name="body" required rows="4" maxlength="10000">{{ extras.thread_draft }}</textarea>
+      </p>
+      <button type="submit" class="secondary">Envoyer au Syndic</button>
+    </form>
+    {% endif %}
     {% if viewer_is_cs && !subject.is_private() %}
     <details class="moderate syndic-form"{% if extras.syndic_error.is_some() %} open{% endif %}>
       <summary>Enregistrer une réponse du Syndic</summary>
@@ -392,4 +446,5 @@
     </details>
     {% endif %}
   </section>
+  {% endif %}
 {% endblock %}

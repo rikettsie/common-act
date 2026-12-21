@@ -16,7 +16,7 @@ use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{
-    DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
+    CommentThread, DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
 };
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
@@ -36,6 +36,7 @@ use crate::subjects::handoff::{Handoff, handoff_of, may_hand_over, syndic_contac
 use crate::subjects::participants::{
     ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
 };
+use crate::subjects::syndic_access::{may_show_to_syndic, may_write_to_syndic, render_syndic_page};
 use crate::subjects::tags::{MAX_TAGS_PER_SUBJECT, TagView, may_tag, suggestions, tags_of};
 use crate::subjects::timeline::{HistoryEntry, Step, history_of, milestones_of, progress};
 
@@ -126,6 +127,8 @@ pub(crate) struct ShownSubject {
     pub(crate) closing_note: Option<String>,
     /// Why the CS abandoned it.
     pub(crate) abandon_reason: Option<String>,
+    /// Whether the Syndic sees it: handed or shown to them.
+    pub(crate) syndic_visible: bool,
     /// When its author last corrected it.
     pub(crate) edited_on: Option<String>,
     pub(crate) visibility: SubjectVisibility,
@@ -164,7 +167,8 @@ pub(crate) async fn visible_subject(
                   s.visibility as "visibility: SubjectVisibility",
                   s.decision_outcome as "outcome: DecisionOutcome",
                   to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,
-                  s.closing_note, s.abandon_reason
+                  s.closing_note, s.abandon_reason,
+                  s.syndic_visible_at is not null as "syndic_visible!"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -198,6 +202,7 @@ pub(crate) async fn visible_subject(
         closed_on: row.closed_on,
         closing_note: row.closing_note,
         abandon_reason: row.abandon_reason,
+        syndic_visible: row.syndic_visible,
     })
 }
 
@@ -236,6 +241,9 @@ struct SubjectPage {
     handoff: Option<Handoff>,
     can_hand_over: bool,
     has_syndic_contact: bool,
+    syndic_thread: Vec<CommentView>,
+    can_write_to_syndic: bool,
+    can_show_to_syndic: bool,
 }
 
 impl SubjectPage {
@@ -311,6 +319,12 @@ pub(crate) struct PageExtras {
     /// A refused handoff: the request as typed, and why.
     pub(crate) handoff_draft: String,
     pub(crate) handoff_error: Option<String>,
+    /// A refused showing to the Syndic: the message as typed, and why.
+    pub(crate) show_draft: String,
+    pub(crate) show_error: Option<String>,
+    /// A refused message to the Syndic: as typed, and why.
+    pub(crate) thread_draft: String,
+    pub(crate) thread_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -320,6 +334,9 @@ pub(crate) async fn subject_page(
     user: CurrentUser,
     Path(id): Path<SubjectId>,
 ) -> Result<Response, AppError> {
+    if user.role == MembershipRole::Syndic {
+        return render_syndic_page(&state, &community, &user, id, String::new(), None).await;
+    }
     render_subject_page(&state, community, user, id, PageExtras::default()).await
 }
 
@@ -343,7 +360,10 @@ pub(crate) async fn render_subject_page(
     let subject = visible_subject(&mut conn, community.id, viewer, id).await?;
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
-    let comments = comments_of(&mut conn, id).await?;
+    let comments = comments_of(&mut conn, id, CommentThread::Members).await?;
+    let syndic_thread = comments_of(&mut conn, id, CommentThread::Syndic).await?;
+    let can_write_to_syndic = may_write_to_syndic(viewer, &subject);
+    let can_show_to_syndic = may_show_to_syndic(viewer, &subject);
     let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
     let (participants, participant_choices) = if subject.is_private() {
         let may_add = (subject.author_id == viewer.membership_id || viewer.is_cs)
@@ -381,8 +401,8 @@ pub(crate) async fn render_subject_page(
     let abandonment = pending_abandonment(&mut conn, id, cs_member).await?;
     let handoff = handoff_of(&mut conn, id).await?;
     let can_hand_over = may_hand_over(viewer, &subject);
-    let has_syndic_contact =
-        can_hand_over && !syndic_contacts(&mut conn, community.id).await?.is_empty();
+    let has_syndic_contact = (can_hand_over || can_show_to_syndic)
+        && !syndic_contacts(&mut conn, community.id).await?.is_empty();
     let tags = tags_of(&mut conn, id).await?;
     let can_tag = may_tag(viewer, &subject);
     let tag_suggestions = if can_tag {
@@ -404,6 +424,8 @@ pub(crate) async fn render_subject_page(
         || extras.abandon_error.is_some()
         || extras.abandon_vote_error.is_some()
         || extras.handoff_error.is_some()
+        || extras.show_error.is_some()
+        || extras.thread_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -436,6 +458,9 @@ pub(crate) async fn render_subject_page(
         handoff,
         can_hand_over,
         has_syndic_contact,
+        syndic_thread,
+        can_write_to_syndic,
+        can_show_to_syndic,
         can_edit_poll,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
