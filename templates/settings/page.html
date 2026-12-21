@@ -30,9 +30,11 @@
   <ul class="contacts">
     {% for contact in contacts %}
     <li>
-      {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
-      {% if !contact.phone_numbers.is_empty() %}<br>{% for (number, href) in contact.phone_links() %}<a href="{{ href }}">{{ number }}</a>{% if !loop.last %} · {% endif %}{% endfor %}{% endif %}
-      {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
+      <div class="contact-details">
+        {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
+        {% if !contact.phone_numbers.is_empty() %}<br>{% for (number, href) in contact.phone_links() %}<a href="{{ href }}">{{ number }}</a>{% if !loop.last %} · {% endif %}{% endfor %}{% endif %}
+        {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
+      </div>
       <div class="actions-row">
         <a class="button secondary" href="/settings/syndic-contacts/{{ contact.id }}/edit"
            hx-get="/settings/syndic-contacts/{{ contact.id }}/edit"
