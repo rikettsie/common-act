@@ -242,6 +242,11 @@
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--soft); font-size: .9rem; margin: 6px 0 14px; }
   .prose p:last-child { margin-bottom: 0; }
   .actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; }
+  .comments { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 12px; }
+  main .discussion > .comments { background: none; box-shadow: none; padding: 0; }
+  .comment { margin: 0; scroll-margin-top: 16px; }
+  .comment .meta { margin: 0 0 6px; }
+  .comment:target { outline: 3px solid var(--accent); outline-offset: 2px; }
   .actions-row form { margin: 0; }
 
   /* ——— Buttons ——— */

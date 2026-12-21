@@ -6,6 +6,7 @@
 
 use askama::Template;
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use sqlx::PgConnection;
 
@@ -19,6 +20,7 @@ use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
+use crate::subjects::comments::{CommentView, comments_of};
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -207,6 +209,8 @@ struct SubjectPage {
     badge: Badge,
     can_validate: bool,
     can_withdraw: bool,
+    comments: Vec<CommentView>,
+    extras: PageExtras,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -245,12 +249,36 @@ pub(crate) async fn cs_size(
     .map_err(AppError::internal)
 }
 
+/// What the subject page shows besides the subject: a comment being
+/// written, and why it was refused.
+#[derive(Debug, Default)]
+pub(crate) struct PageExtras {
+    pub(crate) comment_draft: String,
+    pub(crate) comment_error: Option<String>,
+}
+
 /// `GET /subjects/{subject_id}`.
 pub(crate) async fn subject_page(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
     Path(id): Path<SubjectId>,
+) -> Result<Response, AppError> {
+    render_subject_page(&state, community, user, id, PageExtras::default()).await
+}
+
+/// The subject page, with `extras` (a refused comment, for instance).
+///
+/// # Errors
+///
+/// Returns [`AppError::NotFound`] when the viewer may not see the subject,
+/// or the database error.
+pub(crate) async fn render_subject_page(
+    state: &AppState,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    id: SubjectId,
+    extras: PageExtras,
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let Some(viewer) = Viewer::of(&mut conn, community.id, &user).await? else {
@@ -259,12 +287,20 @@ pub(crate) async fn subject_page(
     let subject = visible_subject(&mut conn, community.id, viewer, id).await?;
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
+    let comments = comments_of(&mut conn, id).await?;
+    let status = if extras.comment_error.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
     let page = SubjectPage {
         layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
         badge: status_badge(subject.status),
         subject,
         can_validate,
         can_withdraw,
+        comments,
+        extras,
     };
-    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

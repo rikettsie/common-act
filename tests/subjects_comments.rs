@@ -1,0 +1,192 @@
+//! A subject's discussion: reading and adding comments.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is a test failure"
+)]
+
+mod support;
+
+use axum::Router;
+use axum::http::StatusCode;
+use sqlx::PgPool;
+use support::web::{Reply, app, get, post_form, sign_in};
+use uuid::Uuid;
+
+struct Building {
+    app: Router,
+    author: Uuid,
+    neighbour: Uuid,
+    cs: Uuid,
+    open: Uuid,
+    pending: Uuid,
+}
+
+async fn building(db: &PgPool) -> Building {
+    let community = support::community(db, "demo").await;
+    let author = support::owner(db, community.id, "author@example.test").await;
+    let neighbour = support::owner(db, community.id, "neighbour@example.test").await;
+    sqlx::query("update users set first_name = 'Nina', last_name = 'Voisin' where email = 'neighbour@example.test'")
+        .execute(db)
+        .await
+        .unwrap();
+    let cs = support::owner(db, community.id, "cs@example.test").await;
+    support::cs_mandate(db, &community, cs).await.unwrap();
+    let open = support::public_subject(db, community.id, author, "Interphone", 3, true).await;
+    let pending = support::public_subject(db, community.id, author, "Vélos", 1, false).await;
+    Building {
+        app: app(db),
+        author,
+        neighbour,
+        cs,
+        open,
+        pending,
+    }
+}
+
+impl Building {
+    async fn comment(&self, db: &PgPool, who: Uuid, subject: Uuid, body: &str) -> Reply {
+        let cookie = sign_in(db, who).await;
+        post_form(
+            &self.app,
+            "demo",
+            &format!("/subjects/{subject}/comments"),
+            &cookie,
+            &[("body", body)],
+        )
+        .await
+    }
+
+    async fn page(&self, db: &PgPool, who: Uuid, subject: Uuid) -> String {
+        let cookie = sign_in(db, who).await;
+        get(
+            &self.app,
+            "demo",
+            &format!("/subjects/{subject}"),
+            Some(&cookie),
+        )
+        .await
+        .body
+    }
+}
+
+async fn count(db: &PgPool) -> i64 {
+    sqlx::query_scalar("select count(*) from comments")
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn a_member_comments_an_open_subject_and_lands_on_the_comment(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building
+        .comment(
+            &db,
+            building.neighbour,
+            building.open,
+            "Bonne idée.\r\n\r\nJe suis pour.",
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+    let id: Uuid = sqlx::query_scalar("select id from comments")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        reply.location,
+        Some(format!("/subjects/{}#comment-{id}", building.open))
+    );
+    let page = building.page(&db, building.author, building.open).await;
+    assert!(page.contains(&format!("id=\"comment-{id}\"")));
+    assert!(page.contains("<strong>Nina Voisin</strong>"));
+    assert!(page.contains("<p>Bonne idée.</p><p>Je suis pour.</p>"));
+}
+
+#[sqlx::test]
+async fn comments_are_shown_oldest_first(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .comment(&db, building.neighbour, building.open, "Avis numéro un")
+        .await;
+    building
+        .comment(&db, building.author, building.open, "Avis numéro deux")
+        .await;
+    let page = building.page(&db, building.cs, building.open).await;
+    assert!(page.find("Avis numéro un").unwrap() < page.find("Avis numéro deux").unwrap());
+}
+
+#[sqlx::test]
+async fn a_pending_subject_is_discussed_by_its_author_and_the_cs_only(db: PgPool) {
+    let building = building(&db).await;
+    assert_eq!(
+        building
+            .comment(&db, building.cs, building.pending, "Pouvez-vous préciser ?")
+            .await
+            .status,
+        StatusCode::SEE_OTHER
+    );
+    assert_eq!(
+        building
+            .comment(&db, building.author, building.pending, "Oui.")
+            .await
+            .status,
+        StatusCode::SEE_OTHER
+    );
+    assert_eq!(
+        building
+            .comment(&db, building.neighbour, building.pending, "Moi aussi")
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(count(&db).await, 2);
+}
+
+#[sqlx::test]
+async fn a_withdrawn_subject_can_still_be_commented(db: PgPool) {
+    let building = building(&db).await;
+    sqlx::query("update subjects set status = 'withdrawn', closed_at = now() where id = $1")
+        .bind(building.pending)
+        .execute(&db)
+        .await
+        .unwrap();
+    let reply = building
+        .comment(&db, building.author, building.pending, "Je le reprendrai.")
+        .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+}
+
+#[sqlx::test]
+async fn an_empty_comment_is_refused_and_a_long_one_too(db: PgPool) {
+    let building = building(&db).await;
+    let empty = building
+        .comment(&db, building.neighbour, building.open, "   ")
+        .await;
+    assert_eq!(empty.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(empty.body.contains("Le commentaire est vide."));
+    let long = "a".repeat(10_001);
+    let too_long = building
+        .comment(&db, building.neighbour, building.open, &long)
+        .await;
+    assert_eq!(too_long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(too_long.body.contains(&long), "the draft is kept");
+    assert_eq!(count(&db).await, 0);
+}
+
+#[sqlx::test]
+async fn html_in_a_comment_is_shown_as_text(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .comment(
+            &db,
+            building.neighbour,
+            building.open,
+            "<script>alert(1)</script>",
+        )
+        .await;
+    let page = building.page(&db, building.author, building.open).await;
+    assert!(!page.contains("<script>alert(1)</script>"));
+    assert!(page.contains("&#60;script&#62;alert(1)&#60;/script&#62;"));
+}

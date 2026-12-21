@@ -26,4 +26,33 @@
   </div>
   {% if can_validate %}<p><small>Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.</small></p>{% endif %}
   {% endif %}
+
+  <section class="discussion" aria-labelledby="discussion-title">
+    <h2 id="discussion-title">Discussion</h2>
+    {% if comments.is_empty() %}
+    <p>Aucun commentaire pour l'instant.</p>
+    {% else %}
+    <ol class="comments">
+      {% for comment in comments %}
+      <li class="comment card" id="comment-{{ comment.id }}">
+        <p class="meta"><strong>{{ comment.author }}</strong> <span>le {{ comment.written }}</span>{% if let Some(date) = comment.edited_on %}<span>modifié le {{ date }}</span>{% endif %}</p>
+        {% if comment.deleted %}
+        <p><em>Commentaire supprimé par son auteur.</em></p>
+        {% else %}
+        <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <form method="post" action="/subjects/{{ subject.id }}/comments" id="comment-form">
+      {% if let Some(error) = extras.comment_error %}<p role="alert">{{ error }}</p>{% endif %}
+      <p>
+        <label for="body">Ajouter un commentaire</label>
+        <textarea id="body" name="body" required rows="5" maxlength="10000">{{ extras.comment_draft }}</textarea>
+        <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
+      </p>
+      <button type="submit">Publier</button>
+    </form>
+  </section>
 {% endblock %}

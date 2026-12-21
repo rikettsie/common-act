@@ -1,0 +1,163 @@
+//! A subject's discussion. Comments are plain text, shown oldest first.
+//! Anyone who sees a subject may comment on it, at every stage (decided
+//! for the pilot: restrict later if needed). A comment deleted by its
+//! author keeps its row, its text no longer shown.
+
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::response::{IntoResponse, Redirect, Response};
+use serde::Deserialize;
+use sqlx::PgConnection;
+
+use crate::app::AppState;
+use crate::auth::session::CurrentUser;
+use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
+use crate::error::AppError;
+use crate::lots::list::display_name;
+use crate::routing::CurrentCommunity;
+use crate::settings::identity::paragraphs;
+use crate::subjects::view::{PageExtras, Viewer, render_subject_page, visible_subject};
+
+const MAX_BODY_CHARS: usize = 10_000;
+
+/// A comment as the subject page shows it.
+pub(crate) struct CommentView {
+    pub(crate) id: CommentId,
+    pub(crate) author: String,
+    pub(crate) written: String,
+    pub(crate) paragraphs: Vec<String>,
+    pub(crate) edited_on: Option<String>,
+    pub(crate) deleted: bool,
+}
+
+/// The comments of `subject`, oldest first.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn comments_of(
+    conn: &mut PgConnection,
+    subject: SubjectId,
+) -> Result<Vec<CommentView>, AppError> {
+    let rows = sqlx::query!(
+        r#"select c.id as "id: CommentId", c.body, c.deleted_at is not null as "deleted!",
+                  u.first_name, u.last_name,
+                  to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as "written!",
+                  to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on
+           from comments c
+           join memberships m on m.id = c.author_membership_id
+           join users u on u.id = m.user_id
+           where c.subject_id = $1
+           order by c.created_at, c.id"#,
+        subject as SubjectId
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| CommentView {
+            id: row.id,
+            author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
+            written: row.written,
+            paragraphs: if row.deleted {
+                Vec::new()
+            } else {
+                paragraphs(&row.body)
+            },
+            edited_on: row.edited_on,
+            deleted: row.deleted,
+        })
+        .collect())
+}
+
+/// A comment's text, trimmed, with browsers' `\r\n` made `\n`.
+///
+/// # Errors
+///
+/// Returns the French message to show when it is empty or too long.
+pub(crate) fn checked_body(body: &str) -> Result<String, String> {
+    let body = body.replace("\r\n", "\n").trim().to_owned();
+    if body.is_empty() {
+        return Err("Le commentaire est vide.".to_owned());
+    }
+    if body.chars().count() > MAX_BODY_CHARS {
+        return Err(format!(
+            "Le commentaire dépasse {MAX_BODY_CHARS} caractères."
+        ));
+    }
+    Ok(body)
+}
+
+/// The comment form.
+#[derive(Debug, Deserialize)]
+pub(crate) struct CommentForm {
+    body: String,
+}
+
+/// `POST /subjects/{subject_id}/comments`.
+pub(crate) async fn add_comment(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path(subject): Path<SubjectId>,
+    Form(form): Form<CommentForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    let body = match checked_body(&form.body) {
+        Ok(body) => body,
+        Err(error) => {
+            drop(tx);
+            let extras = PageExtras {
+                comment_draft: form.body,
+                comment_error: Some(error),
+            };
+            return render_subject_page(&state, community, user, subject, extras).await;
+        }
+    };
+    let comment =
+        insert_comment(&mut tx, community.id, subject, viewer.membership_id, &body).await?;
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("comment added");
+    Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
+}
+
+async fn insert_comment(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+    author: MembershipId,
+    body: &str,
+) -> Result<CommentId, AppError> {
+    sqlx::query_scalar!(
+        r#"insert into comments (community_id, subject_id, author_membership_id, body)
+           values ($1, $2, $3, $4)
+           returning id as "id: CommentId""#,
+        community as CommunityId,
+        subject as SubjectId,
+        author as MembershipId,
+        body
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_comment_is_trimmed_and_bounded() {
+        assert_eq!(
+            checked_body(" Bonjour\r\n\r\nà tous ").unwrap(),
+            "Bonjour\n\nà tous"
+        );
+        assert_eq!(checked_body("  ").unwrap_err(), "Le commentaire est vide.");
+        assert!(checked_body(&"a".repeat(10_001)).is_err());
+    }
+}
