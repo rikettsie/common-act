@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% import "brand.html" as brand %}
 {% block title %}Décider ensemble, agir en commun{% endblock %}
 {% block content %}
+  {% call brand::logo(layout, 120, "landing-logo") %}{% endcall %}
   <h1>Common Act</h1>
   <p>Décider ensemble, agir en commun.</p>
 {% endblock %}

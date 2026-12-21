@@ -204,6 +204,7 @@
   .logo { display: inline-flex; flex: none; }
   .logo img:not([hidden]) { display: block; height: auto; }
   .login-logo { margin: 8px 0 4px; }
+  .landing-logo { margin: 24px 0 8px; }
 
   /* ——— Text ——— */
   .lede { font-size: 1.1rem; color: var(--soft); }
