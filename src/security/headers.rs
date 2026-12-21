@@ -3,8 +3,10 @@
 //! - The content security policy only lets pages use what comes from our
 //!   own domain: no inline script or style, no third-party resource, no
 //!   framing. `data:` images are allowed for the community logo (0036).
-//! - `Referrer-Policy: no-referrer`: login and invitation addresses carry a
-//!   token, which must never reach another site through `Referer`.
+//! - `Referrer-Policy: same-origin`: login and invitation addresses carry a
+//!   token, which must never reach another site through `Referer`; within
+//!   the site, browsers then send forms with their real `Origin` (with
+//!   `no-referrer` they send `Origin: null`).
 
 use axum::extract::Request;
 use axum::http::HeaderValue;
@@ -27,7 +29,7 @@ pub(crate) async fn security_headers(request: Request, next: Next) -> Response {
         CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(CONTENT_SECURITY_POLICY_VALUE),
     );
-    headers.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    headers.insert(REFERRER_POLICY, HeaderValue::from_static("same-origin"));
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     response

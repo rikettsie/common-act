@@ -47,7 +47,7 @@ fn assert_secured(headers: &HeaderMap) {
         assert!(csp.contains(directive), "{directive} missing from {csp}");
     }
     assert!(!csp.contains("unsafe-inline"));
-    assert_eq!(headers.get(REFERRER_POLICY).unwrap(), "no-referrer");
+    assert_eq!(headers.get(REFERRER_POLICY).unwrap(), "same-origin");
     assert_eq!(headers.get(X_CONTENT_TYPE_OPTIONS).unwrap(), "nosniff");
     assert_eq!(headers.get(X_FRAME_OPTIONS).unwrap(), "DENY");
 }
