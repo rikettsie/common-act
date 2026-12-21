@@ -14,6 +14,7 @@ use sqlx::PgConnection;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
+use crate::domain::enums::CommentThread;
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
@@ -39,9 +40,11 @@ pub(crate) struct CommentView {
     /// For a Syndic response recorded by a CS member: when the Syndic
     /// answered, as « 12/06/2026 ».
     pub(crate) syndic_response_on: Option<String>,
+    /// Written by a Syndic contact.
+    pub(crate) by_syndic: bool,
 }
 
-/// The comments of `subject`, oldest first.
+/// The comments of `subject` in `thread`, oldest first.
 ///
 /// # Errors
 ///
@@ -49,6 +52,7 @@ pub(crate) struct CommentView {
 pub(crate) async fn comments_of(
     conn: &mut PgConnection,
     subject: SubjectId,
+    thread: CommentThread,
 ) -> Result<Vec<CommentView>, AppError> {
     let rows = sqlx::query!(
         r#"select c.id as "id: CommentId", c.body, c.deleted_at is not null as "deleted!",
@@ -58,15 +62,17 @@ pub(crate) async fn comments_of(
                    where e.subject_id = c.subject_id and e.kind = 'syndic_response_recorded'
                      and e.data->>'comment_id' = c.id::text) as syndic_response_on,
                   c.author_membership_id as "author_id: MembershipId",
+                  m.role = 'syndic' as "by_syndic!",
                   u.first_name, u.last_name,
                   to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as "written!",
                   to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on
            from comments c
            join memberships m on m.id = c.author_membership_id
            join users u on u.id = m.user_id
-           where c.subject_id = $1
+           where c.subject_id = $1 and c.thread = $2
            order by c.created_at, c.id"#,
-        subject as SubjectId
+        subject as SubjectId,
+        thread as CommentThread
     )
     .fetch_all(conn)
     .await
@@ -87,6 +93,7 @@ pub(crate) async fn comments_of(
             deleted: row.deleted,
             hidden_reason: row.hidden_reason,
             syndic_response_on: row.syndic_response_on,
+            by_syndic: row.by_syndic,
         })
         .collect())
 }
@@ -449,8 +456,9 @@ pub(crate) async fn record_syndic_response(
         }
     };
     let comment = sqlx::query_scalar!(
-        r#"insert into comments (community_id, subject_id, author_membership_id, kind, body)
-           values ($1, $2, $3, 'syndic_response', $4)
+        r#"insert into comments (community_id, subject_id, author_membership_id, kind, thread,
+                                 body)
+           values ($1, $2, $3, 'syndic_response', 'syndic', $4)
            returning id as "id: CommentId""#,
         community.id as CommunityId,
         subject as SubjectId,

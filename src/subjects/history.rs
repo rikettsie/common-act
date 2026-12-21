@@ -44,6 +44,8 @@ pub(crate) enum SubjectEvent {
     Reopened,
     /// A CS member handed it to the Syndic: `{request}`.
     HandedToSyndic,
+    /// Its author or a CS member showed it to the Syndic: `{message}`.
+    MadeVisibleToSyndic,
 }
 
 impl SubjectEvent {
@@ -66,6 +68,7 @@ impl SubjectEvent {
             Self::Closed => "closed",
             Self::Reopened => "reopened",
             Self::HandedToSyndic => "handed_to_syndic",
+            Self::MadeVisibleToSyndic => "made_visible_to_syndic",
         }
     }
 }

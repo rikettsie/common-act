@@ -380,8 +380,8 @@ pub(crate) async fn advance(
     .map_err(AppError::internal)?;
     if let (Some(comment), Recorder::Syndic(member)) = (comment, recorder) {
         sqlx::query!(
-            "insert into comments (community_id, subject_id, author_membership_id, body)
-             values ($1, $2, $3, $4)",
+            "insert into comments (community_id, subject_id, author_membership_id, thread, body)
+             values ($1, $2, $3, 'syndic', $4)",
             community as CommunityId,
             subject as SubjectId,
             member as MembershipId,

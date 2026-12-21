@@ -19,5 +19,8 @@ Signaler comme terminé : {{ handoff.done_url }}
 
 Ces liens sont propres à votre cabinet et ne demandent pas de connexion. Vous pouvez aussi répondre directement à cet e-mail : votre réponse parviendra à tous les membres du conseil syndical.
 
+Consulter le dossier : {{ handoff.dossier_url }}
+(connexion à l'application requise)
+
 Cordialement,
 Le conseil syndical de {{ handoff.community_name }}{% endblock %}

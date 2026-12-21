@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  array(select to_char(e.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                        from subject_events e\n                        where e.subject_id = s.id and e.kind = 'made_visible_to_syndic'\n                        order by e.id) as \"shown_on!: Vec<String>\",\n                  array(select coalesce(e.data ->> 'message', '')\n                        from subject_events e\n                        where e.subject_id = s.id and e.kind = 'made_visible_to_syndic'\n                        order by e.id) as \"messages!: Vec<String>\"\n           from subjects s\n           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'\n             and s.syndic_visible_at is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "outcome: DecisionOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "decision_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "shown_on!: Vec<String>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "messages!: Vec<String>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "287d1d825d5643965b73cd90390361364f36d0276b4d1b38c9d630fb35ed73f5"
+}
