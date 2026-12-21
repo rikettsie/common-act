@@ -1,0 +1,14 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Votre foyer n'a pas encore voté sur :
+
+{{ poll.title }}
+
+{% for paragraph in poll.proposal %}> {{ paragraph }}
+{% endfor %}
+Vous pouvez voter jusqu'au {{ poll.last_day }} inclus. À ce jour, {{ poll.turnout() }} ({{ poll.turnout_percent }} % des tantièmes).
+
+Voter maintenant : {{ poll.vote_url }}
+
+Ce lien est personnel et ne fonctionne qu'une fois ; il remplace celui du premier e-mail. Pour lire la discussion avant de voter, connectez-vous : {{ poll.url }}{% endblock %}

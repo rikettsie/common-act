@@ -606,6 +606,90 @@ pub fn poll_opened_email(
     })
 }
 
+/// A poll as email 07 shows it (`trmails/07-rappel-vote.md`): the
+/// participation, never partial results.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollReminderMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// The proposal, as paragraphs.
+    pub proposal: &'a [String],
+    /// The last day to vote, as « 12/01/2027 ».
+    pub last_day: &'a str,
+    /// Households that voted so far.
+    pub voters: i64,
+    /// Households called to vote.
+    pub electors: i64,
+    /// The tantièmes of the households that voted, in whole percent.
+    pub turnout_percent: i64,
+    /// The subject's page (sign-in required).
+    pub url: &'a str,
+    /// A new personal link, replacing the one of email 06.
+    pub vote_url: &'a str,
+}
+
+impl PollReminderMention<'_> {
+    /// « 1 foyer sur 2 a voté », « 3 foyers sur 20 ont voté ».
+    pub fn turnout(&self) -> String {
+        if self.voters == 1 {
+            format!("1 foyer sur {} a voté", self.electors)
+        } else {
+            format!("{} foyers sur {} ont voté", self.voters, self.electors)
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_reminder.html")]
+struct PollReminderHtml<'a> {
+    poll: &'a PollReminderMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_reminder.txt")]
+struct PollReminderText<'a> {
+    poll: &'a PollReminderMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 07 (`trmails/07-rappel-vote.md`): two days left, the household has
+/// not voted; with a new personal link.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn poll_reminder_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &PollReminderMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::PersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Plus que deux jours pour voter : « {} »", poll.title),
+        text: PollReminderText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: PollReminderHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

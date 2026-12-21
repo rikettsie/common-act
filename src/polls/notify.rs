@@ -6,14 +6,16 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::domain::enums::{MembershipStatus, PollStatus};
-use crate::domain::ids::{CommunityId, MembershipId, PollId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
 use crate::jobs::job::{Job, PollEmail, enqueue_job};
 use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
-use crate::mail::templates::{PollOpenedMention, poll_opened_email};
+use crate::mail::templates::{
+    PollOpenedMention, PollReminderMention, poll_opened_email, poll_reminder_email,
+};
 use crate::polls::email_vote::VOTE_LINK_PATH;
 use crate::security::token::SecretToken;
 use crate::settings::identity::paragraphs;
@@ -90,27 +92,50 @@ pub(crate) async fn tell_electors(
     Ok(())
 }
 
-/// Runs the `email.poll_opened` job (email 06), unless the poll closed or
-/// the recipient left meanwhile.
-///
-/// # Errors
-///
-/// Returns a [`JobError`] if the database, the template or the mailer fails.
-pub async fn send_poll_opened<M: Mailer>(
-    db: &PgPool,
-    mailer: &M,
-    links: &Links,
-    job: PollEmail,
-) -> Result<(), JobError> {
+/// What a poll email needs, read at send time.
+struct Context {
+    email: String,
+    first_name: String,
+    user: UserId,
+    weight: i64,
+    title: String,
+    proposal: Vec<String>,
+    last_day: String,
+    anonymous: bool,
+    shared_with: Option<String>,
+    community_name: String,
+    subdomain: String,
+    subject: SubjectId,
+    household_voted: bool,
+    voters: i64,
+    electors: i64,
+    voters_weight: i64,
+    electors_weight: i64,
+}
+
+/// The context of `job`; `None` when nothing should be sent: the recipient
+/// left or is not called to vote, or the poll is over.
+async fn context(db: &PgPool, job: &PollEmail) -> Result<Option<Context>, JobError> {
     let row = sqlx::query!(
         r#"select r.email::text as "email?", r.first_name as recipient_first_name,
                   rm.status as "recipient_status: MembershipStatus",
                   p.status as "poll_status: PollStatus", p.deadline > now() as "before_deadline!",
-                  p.question, p.is_anonymous, p.subject_id,
+                  p.question, p.is_anonymous, p.subject_id as "subject: SubjectId",
                   to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',
                           'DD/MM/YYYY') as "last_day!",
                   s.title, c.name as community_name, c.subdomain, rm.user_id as "user_id: UserId",
                   e.weight as "weight?",
+                  exists (select 1 from poll_votes v
+                          where v.poll_id = p.id
+                            and v.owner_membership_id = e.owner_membership_id) as "household_voted!",
+                  (select count(*) from poll_votes v where v.poll_id = p.id) as "voters!",
+                  (select count(*) from poll_electors a where a.poll_id = p.id) as "electors!",
+                  (select coalesce(sum(a.weight), 0) from poll_votes v
+                   join poll_electors a on a.poll_id = v.poll_id
+                                       and a.owner_membership_id = v.owner_membership_id
+                   where v.poll_id = p.id)::bigint as "voters_weight!",
+                  (select coalesce(sum(a.weight), 0) from poll_electors a
+                   where a.poll_id = p.id)::bigint as "electors_weight!",
                   partner.first_name as "partner_first?", partner.last_name as "partner_last?"
            from polls p
            join subjects s on s.id = p.subject_id
@@ -142,41 +167,163 @@ pub async fn send_poll_opened<M: Mailer>(
         (row.email, row.recipient_first_name, row.weight)
     else {
         tracing::info!("poll email not sent: recipient not called to vote");
-        return Ok(());
+        return Ok(None);
     };
     if row.recipient_status != MembershipStatus::Active
         || row.poll_status != PollStatus::Open
         || !row.before_deadline
     {
         tracing::info!("poll email not sent: recipient left or poll closed");
-        return Ok(());
+        return Ok(None);
     }
-    let token = vote_link(db, &job, row.user_id).await?;
-    let subdomain = Subdomain::from_host_label(&row.subdomain).map_err(retryable)?;
-    let url = links.community_url(&subdomain, &format!("/subjects/{}#poll", row.subject_id));
-    let vote_url = links.community_url(&subdomain, &format!("{VOTE_LINK_PATH}{}", token.expose()));
-    let privacy_url = links.community_url(&subdomain, "/privacy");
-    let proposal = paragraphs(&row.question);
     let shared_with = match (row.partner_first.as_deref(), row.partner_last.as_deref()) {
         (None, None) => None,
         (first, last) => Some(display_name(first, last)),
     };
-    let mention = PollOpenedMention {
-        recipient_first_name: &first_name,
-        title: &row.title,
-        proposal: &proposal,
-        last_day: &row.last_day,
+    Ok(Some(Context {
+        email,
+        first_name,
+        user: row.user_id,
         weight: i64::from(weight),
-        shared_with: shared_with.as_deref(),
+        title: row.title,
+        proposal: paragraphs(&row.question),
+        last_day: row.last_day,
         anonymous: row.is_anonymous,
-        url: &url,
-        vote_url: &vote_url,
-    };
-    let to = email
+        shared_with,
+        community_name: row.community_name,
+        subdomain: row.subdomain,
+        subject: row.subject,
+        household_voted: row.household_voted,
+        voters: row.voters,
+        electors: row.electors,
+        voters_weight: row.voters_weight,
+        electors_weight: row.electors_weight,
+    }))
+}
+
+/// The addresses an email of `context` links to: the subject, a new
+/// personal vote link, and the privacy notice.
+struct Addresses {
+    subject: String,
+    vote: String,
+    privacy: String,
+}
+
+async fn addresses(
+    db: &PgPool,
+    links: &Links,
+    job: &PollEmail,
+    context: &Context,
+) -> Result<Addresses, JobError> {
+    let token = vote_link(db, job, context.user).await?;
+    let subdomain = Subdomain::from_host_label(&context.subdomain).map_err(retryable)?;
+    Ok(Addresses {
+        subject: links.community_url(&subdomain, &format!("/subjects/{}#poll", context.subject)),
+        vote: links.community_url(&subdomain, &format!("{VOTE_LINK_PATH}{}", token.expose())),
+        privacy: links.community_url(&subdomain, "/privacy"),
+    })
+}
+
+fn recipient(context: &Context) -> Result<lettre::message::Mailbox, JobError> {
+    context
+        .email
         .parse()
-        .map_err(|_| JobError::Permanent("poll email: invalid address".to_owned()))?;
-    let message =
-        poll_opened_email(to, &row.community_name, &privacy_url, &mention).map_err(retryable)?;
+        .map_err(|_| JobError::Permanent("poll email: invalid address".to_owned()))
+}
+
+/// Runs the `email.poll_opened` job (email 06), unless the poll closed or
+/// the recipient left meanwhile.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_poll_opened<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: PollEmail,
+) -> Result<(), JobError> {
+    let Some(context) = context(db, &job).await? else {
+        return Ok(());
+    };
+    let to = addresses(db, links, &job, &context).await?;
+    let mention = PollOpenedMention {
+        recipient_first_name: &context.first_name,
+        title: &context.title,
+        proposal: &context.proposal,
+        last_day: &context.last_day,
+        weight: context.weight,
+        shared_with: context.shared_with.as_deref(),
+        anonymous: context.anonymous,
+        url: &to.subject,
+        vote_url: &to.vote,
+    };
+    let message = poll_opened_email(
+        recipient(&context)?,
+        &context.community_name,
+        &to.privacy,
+        &mention,
+    )
+    .map_err(retryable)?;
     mailer.send(&message).await?;
     Ok(())
+}
+
+/// Runs the `email.poll_reminder` job (email 07), unless the household
+/// voted, the poll closed or the recipient left meanwhile.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_poll_reminder<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: PollEmail,
+) -> Result<(), JobError> {
+    let Some(context) = context(db, &job).await? else {
+        return Ok(());
+    };
+    if context.household_voted {
+        tracing::info!("poll reminder not sent: the household voted");
+        return Ok(());
+    }
+    let to = addresses(db, links, &job, &context).await?;
+    let mention = PollReminderMention {
+        recipient_first_name: &context.first_name,
+        title: &context.title,
+        proposal: &context.proposal,
+        last_day: &context.last_day,
+        voters: context.voters,
+        electors: context.electors,
+        turnout_percent: percent(context.voters_weight, context.electors_weight),
+        url: &to.subject,
+        vote_url: &to.vote,
+    };
+    let message = poll_reminder_email(
+        recipient(&context)?,
+        &context.community_name,
+        &to.privacy,
+        &mention,
+    )
+    .map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// `part` as a whole percentage of `whole`, rounded down; 0 for an empty whole.
+fn percent(part: i64, whole: i64) -> i64 {
+    part.saturating_mul(100).checked_div(whole).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turnout_rounds_down_and_survives_an_empty_poll() {
+        assert_eq!(percent(200, 500), 40);
+        assert_eq!(percent(1, 3), 33);
+        assert_eq!(percent(0, 0), 0);
+    }
 }

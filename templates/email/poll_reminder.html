@@ -1,0 +1,13 @@
+{% extends "email/layout.html" %}
+{% block title %}Plus que deux jours pour voter : « {{ poll.title }} »{% endblock %}
+{% block content %}
+    <p>Bonjour {{ poll.recipient_first_name }},</p>
+    <p>Votre foyer n'a pas encore voté sur :</p>
+    <p><strong>{{ poll.title }}</strong></p>
+    <blockquote style="margin:0 0 16px; padding:4px 0 4px 14px; border-left:3px solid #d0d7de;">
+      {% for paragraph in poll.proposal %}<p>{{ paragraph }}</p>{% endfor %}
+    </blockquote>
+    <p>Vous pouvez voter <strong>jusqu'au {{ poll.last_day }} inclus</strong>. À ce jour, {{ poll.turnout() }} ({{ poll.turnout_percent }} % des tantièmes).</p>
+    <p><a href="{{ poll.vote_url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voter maintenant</a></p>
+    <p>Ce lien est <strong>personnel et ne fonctionne qu'une fois</strong> ; il remplace celui du premier e-mail. Pour lire la discussion avant de voter, <a href="{{ poll.url }}">connectez-vous</a>.</p>
+{% endblock %}
