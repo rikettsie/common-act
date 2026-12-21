@@ -1,0 +1,208 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  p.status as \"poll_status: PollStatus\", p.deadline > now() as \"before_deadline!\",\n                  p.question, p.is_anonymous, p.subject_id,\n                  to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  s.title, c.name as community_name, c.subdomain,\n                  e.weight as \"weight?\",\n                  partner.first_name as \"partner_first?\", partner.last_name as \"partner_last?\"\n           from polls p\n           join subjects s on s.id = p.subject_id\n           join communities c on c.id = p.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = p.community_id\n           join users r on r.id = rm.user_id\n           left join poll_electors e\n                  on e.poll_id = p.id\n                 and e.owner_membership_id = coalesce(rm.owner_membership_id, rm.id)\n           -- The other active member of the household, who shares the vote.\n           left join lateral (\n               select pu.first_name, pu.last_name\n               from memberships pm join users pu on pu.id = pm.user_id\n               where pm.status = 'active' and pm.id <> rm.id\n                 and (pm.id = coalesce(rm.owner_membership_id, rm.id)\n                      or pm.owner_membership_id = coalesce(rm.owner_membership_id, rm.id))\n               limit 1\n           ) partner on true\n           where p.id = $1 and p.community_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "recipient_first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient_status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "poll_status: PollStatus",
+        "type_info": {
+          "Custom": {
+            "name": "poll_status",
+            "kind": {
+              "Enum": [
+                "open",
+                "closed",
+                "certified",
+                "not_certified"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "before_deadline!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "question",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_anonymous",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "is_anonymous"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "subject_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "weight?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "poll_electors",
+            "name": "weight"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "partner_first?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "partner_last?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "0b9b896140187ecb8413aca3764a94d51c8ebbc2a74935ed9b6a07b5c6b09754"
+}

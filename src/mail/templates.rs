@@ -532,6 +532,73 @@ pub fn subject_reminder_email(
     })
 }
 
+/// A poll as email 06 shows it (`trmails/06-scrutin-ouvert.md`): no
+/// partial results, no comments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollOpenedMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title: polls only exist on public subjects.
+    pub title: &'a str,
+    /// The proposal, as paragraphs.
+    pub proposal: &'a [String],
+    /// The last day to vote, as « 12/01/2027 ».
+    pub last_day: &'a str,
+    /// The household's weight, in general tantièmes.
+    pub weight: i64,
+    /// The other member of the household, who shares the vote, if any.
+    pub shared_with: Option<&'a str>,
+    /// Whether names are hidden.
+    pub anonymous: bool,
+    /// The subject's page, where to vote (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_opened.html")]
+struct PollOpenedHtml<'a> {
+    poll: &'a PollOpenedMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_opened.txt")]
+struct PollOpenedText<'a> {
+    poll: &'a PollOpenedMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 06 (`trmails/06-scrutin-ouvert.md`): a poll opened; vote on the
+/// subject's page (the one-click personal link comes with 0027).
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn poll_opened_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &PollOpenedMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Votez avant le {} : « {} »", poll.last_day, poll.title),
+        text: PollOpenedText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: PollOpenedHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

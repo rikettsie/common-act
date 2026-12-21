@@ -12,6 +12,7 @@ use crate::jobs::{ClaimedJob, JobError, JobRunner};
 use crate::links::Links;
 use crate::lots::notify::send_tantiemes_changed;
 use crate::mail::Mailer;
+use crate::polls::notify::send_poll_opened;
 use crate::subjects::notify::{send_subject_opened, send_subject_pending, send_subject_reminder};
 
 /// Runs the application's jobs, with what their handlers need.
@@ -52,6 +53,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::SubjectReminderEmail(payload) => {
                 send_subject_reminder(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::PollOpenedEmail(payload) => {
+                send_poll_opened(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
         }
     }

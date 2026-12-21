@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgExecutor;
 
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId, UserId};
 use crate::history::CommunityEventId;
 use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
 
@@ -26,6 +26,19 @@ pub enum Job {
     SubjectOpenedEmail(SubjectEmail),
     /// Send email 09: a subject still waits for the CS.
     SubjectReminderEmail(SubjectReminderEmail),
+    /// Send email 06: a poll opened, to one member of a household called.
+    PollOpenedEmail(PollEmail),
+}
+
+/// Payload of the poll emails: which poll, to whom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PollEmail {
+    /// The community concerned.
+    pub community_id: CommunityId,
+    /// The poll.
+    pub poll_id: PollId,
+    /// An owner or co-member of a household called to vote.
+    pub recipient: MembershipId,
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -107,6 +120,7 @@ const LOGIN_LINK_EMAIL: &str = "email.login_link";
 const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
 const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
+const POLL_OPENED_EMAIL: &str = "email.poll_opened";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -124,6 +138,7 @@ impl Job {
             Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
             Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
             Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
+            Self::PollOpenedEmail(_) => POLL_OPENED_EMAIL,
         }
     }
 
@@ -134,6 +149,7 @@ impl Job {
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
             Self::SubjectReminderEmail(payload) => serde_json::to_value(payload),
+            Self::PollOpenedEmail(payload) => serde_json::to_value(payload),
             Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
                 serde_json::to_value(payload)
             }
@@ -171,6 +187,9 @@ impl Job {
                 .map_err(malformed),
             SUBJECT_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectReminderEmail)
+                .map_err(malformed),
+            POLL_OPENED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::PollOpenedEmail)
                 .map_err(malformed),
             // Another instance of the application, newer than this one, may
             // know this kind (during a deployment): leave it for it to run.
@@ -308,5 +327,21 @@ mod tests {
             Job::from_claimed(&claimed),
             Err(JobError::Retryable(_))
         ));
+    }
+
+    #[test]
+    fn poll_opened_job_round_trips_through_its_stored_form() {
+        let job = Job::PollOpenedEmail(PollEmail {
+            community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+            poll_id: "0193f6a2-7b1c-7d3e-8f40-bbbbbbbbbbbb".parse().unwrap(),
+            recipient: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
     }
 }

@@ -25,6 +25,7 @@ use crate::domain::enums::{PollStatus, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
+use crate::polls::notify::tell_electors;
 use crate::polls::view::running_poll;
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
@@ -191,7 +192,7 @@ pub(crate) async fn new_poll_form(
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let (viewer, shown) = configurable_subject(&mut conn, community.id, &user, subject).await?;
-    if running_poll(&mut conn, community.id, subject)
+    if running_poll(&mut conn, community.id, subject, None)
         .await?
         .is_some()
     {
@@ -235,7 +236,7 @@ pub(crate) async fn open_poll(
     .await
     .map_err(AppError::internal)?;
     let (viewer, shown) = configurable_subject(&mut tx, community.id, &user, subject).await?;
-    if running_poll(&mut tx, community.id, subject)
+    if running_poll(&mut tx, community.id, subject, None)
         .await?
         .is_some()
     {
@@ -270,6 +271,9 @@ pub(crate) async fn open_poll(
     .await
     .map_err(AppError::internal)?;
     snapshot_electors(&mut tx, community.id, poll).await?;
+    tell_electors(&mut tx, community.id, poll)
+        .await
+        .map_err(AppError::internal)?;
     record_subject_event(
         &mut tx,
         community.id,

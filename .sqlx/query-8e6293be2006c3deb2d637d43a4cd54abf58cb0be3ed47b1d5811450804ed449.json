@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into poll_votes\n             (poll_id, owner_membership_id, community_id, choice, channel, cast_by_membership_id)\n         values ($1, $2, $3, $4, 'app', $5)\n         on conflict (poll_id, owner_membership_id) do update\n             set choice = excluded.choice, channel = excluded.channel,\n                 cast_by_membership_id = excluded.cast_by_membership_id, cast_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "vote_choice",
+            "kind": {
+              "Enum": [
+                "yes",
+                "no",
+                "abstain"
+              ]
+            }
+          }
+        },
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e6293be2006c3deb2d637d43a4cd54abf58cb0be3ed47b1d5811450804ed449"
+}

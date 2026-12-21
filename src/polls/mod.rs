@@ -8,7 +8,9 @@ use axum::routing::{get, post};
 use crate::app::AppState;
 
 pub(crate) mod config;
+pub mod notify;
 pub(crate) mod view;
+pub(crate) mod vote;
 
 /// The poll routes.
 pub(crate) fn routes() -> Router<AppState> {
@@ -18,6 +20,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(config::new_poll_form),
         )
         .route("/subjects/{subject_id}/poll", post(config::open_poll))
+        .route("/subjects/{subject_id}/poll/vote", post(vote::cast_vote))
         .route(
             "/subjects/{subject_id}/poll/edit",
             get(config::edit_poll_form).post(config::edit_poll),

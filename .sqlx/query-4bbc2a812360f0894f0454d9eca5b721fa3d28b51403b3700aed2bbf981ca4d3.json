@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id as \"id: PollId\" from polls p\n           where p.subject_id = $1 and p.community_id = $2\n             and p.status = 'open' and p.deadline > now()\n             and exists (select 1 from poll_electors e\n                         where e.poll_id = p.id and e.owner_membership_id = $3)\n           for share of p",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: PollId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4bbc2a812360f0894f0454d9eca5b721fa3d28b51403b3700aed2bbf981ca4d3"
+}
