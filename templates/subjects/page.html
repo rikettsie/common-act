@@ -40,6 +40,14 @@
         <p><em>Commentaire supprimé par son auteur.</em></p>
         {% else %}
         <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% if comment.author_id == viewer_id %}
+        <div class="comment-actions">
+          <a href="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit">Modifier</a>
+          <form method="post" action="/subjects/{{ subject.id }}/comments/{{ comment.id }}/delete">
+            <button type="submit" class="link">Supprimer</button>
+          </form>
+        </div>
+        {% endif %}
         {% endif %}
       </li>
       {% endfor %}

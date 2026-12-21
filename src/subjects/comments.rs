@@ -3,9 +3,11 @@
 //! for the pilot: restrict later if needed). A comment deleted by its
 //! author keeps its row, its text no longer shown.
 
+use askama::Template;
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use sqlx::PgConnection;
 
@@ -13,6 +15,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
+use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
@@ -24,6 +27,7 @@ const MAX_BODY_CHARS: usize = 10_000;
 pub(crate) struct CommentView {
     pub(crate) id: CommentId,
     pub(crate) author: String,
+    pub(crate) author_id: MembershipId,
     pub(crate) written: String,
     pub(crate) paragraphs: Vec<String>,
     pub(crate) edited_on: Option<String>,
@@ -41,6 +45,7 @@ pub(crate) async fn comments_of(
 ) -> Result<Vec<CommentView>, AppError> {
     let rows = sqlx::query!(
         r#"select c.id as "id: CommentId", c.body, c.deleted_at is not null as "deleted!",
+                  c.author_membership_id as "author_id: MembershipId",
                   u.first_name, u.last_name,
                   to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as "written!",
                   to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on
@@ -59,6 +64,7 @@ pub(crate) async fn comments_of(
         .map(|row| CommentView {
             id: row.id,
             author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
+            author_id: row.author_id,
             written: row.written,
             paragraphs: if row.deleted {
                 Vec::new()
@@ -145,6 +151,147 @@ async fn insert_comment(
     .fetch_one(conn)
     .await
     .map_err(AppError::internal)
+}
+
+/// A comment of `subject`, locked for a change by its author.
+struct OwnComment {
+    body: String,
+}
+
+/// Locks `comment` of `subject` for its author: 404 when it is not there,
+/// 403 when it is someone else's, 404 once deleted.
+async fn lock_own_comment(
+    conn: &mut PgConnection,
+    subject: SubjectId,
+    comment: CommentId,
+    viewer: MembershipId,
+) -> Result<OwnComment, AppError> {
+    let row = sqlx::query!(
+        r#"select body, author_membership_id as "author: MembershipId",
+                  deleted_at is not null as "deleted!"
+           from comments where id = $1 and subject_id = $2
+           for update"#,
+        comment as CommentId,
+        subject as SubjectId
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(AppError::internal)?
+    .ok_or(AppError::NotFound)?;
+    if row.deleted {
+        return Err(AppError::NotFound);
+    }
+    if row.author != viewer {
+        return Err(AppError::Forbidden);
+    }
+    Ok(OwnComment { body: row.body })
+}
+
+#[derive(Template)]
+#[template(path = "subjects/edit_comment.html")]
+struct EditCommentPage {
+    layout: Layout,
+    subject: SubjectId,
+    comment: CommentId,
+    body: String,
+    error: Option<String>,
+}
+
+/// `GET /subjects/{subject_id}/comments/{comment_id}/edit`: the form to
+/// change one's comment.
+pub(crate) async fn edit_comment_form(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path((subject, comment)): Path<(SubjectId, CommentId)>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    let own = lock_own_comment(&mut tx, subject, comment, viewer.membership_id).await?;
+    drop(tx);
+    let page = EditCommentPage {
+        layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
+        subject,
+        comment,
+        body: own.body,
+        error: None,
+    };
+    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
+}
+
+/// `POST /subjects/{subject_id}/comments/{comment_id}/edit`.
+pub(crate) async fn edit_comment(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path((subject, comment)): Path<(SubjectId, CommentId)>,
+    Form(form): Form<CommentForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    let own = lock_own_comment(&mut tx, subject, comment, viewer.membership_id).await?;
+    let body = match checked_body(&form.body) {
+        Ok(body) => body,
+        Err(error) => {
+            drop(tx);
+            let page = EditCommentPage {
+                layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
+                subject,
+                comment,
+                body: form.body,
+                error: Some(error),
+            };
+            return Ok((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Html(page.render().map_err(AppError::internal)?),
+            )
+                .into_response());
+        }
+    };
+    if body != own.body {
+        sqlx::query!(
+            "update comments set body = $2, edited_at = now() where id = $1",
+            comment as CommentId,
+            body
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(AppError::internal)?;
+    }
+    tx.commit().await.map_err(AppError::internal)?;
+    Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
+}
+
+/// `POST /subjects/{subject_id}/comments/{comment_id}/delete`: its author
+/// deletes it; the row stays, its text is no longer shown.
+pub(crate) async fn delete_comment(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path((subject, comment)): Path<(SubjectId, CommentId)>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    lock_own_comment(&mut tx, subject, comment, viewer.membership_id).await?;
+    sqlx::query!(
+        "update comments set deleted_at = now() where id = $1",
+        comment as CommentId
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("comment deleted by its author");
+    Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
 }
 
 #[cfg(test)]

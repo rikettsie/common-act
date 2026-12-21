@@ -247,6 +247,8 @@
   .comment { margin: 0; scroll-margin-top: 16px; }
   .comment .meta { margin: 0 0 6px; }
   .comment:target { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .comment-actions { display: flex; gap: 16px; align-items: center; font-size: .9rem; margin-top: 4px; }
+  .comment-actions form { margin: 0; }
   .actions-row form { margin: 0; }
 
   /* ——— Buttons ——— */

@@ -190,3 +190,125 @@ async fn html_in_a_comment_is_shown_as_text(db: PgPool) {
     assert!(!page.contains("<script>alert(1)</script>"));
     assert!(page.contains("&#60;script&#62;alert(1)&#60;/script&#62;"));
 }
+
+mod own_comments {
+    use super::*;
+
+    async fn posted(building: &Building, db: &PgPool) -> Uuid {
+        building
+            .comment(db, building.neighbour, building.open, "Je suis pour.")
+            .await;
+        sqlx::query_scalar("select id from comments")
+            .fetch_one(db)
+            .await
+            .unwrap()
+    }
+
+    async fn act(
+        building: &Building,
+        db: &PgPool,
+        who: Uuid,
+        comment: Uuid,
+        action: &str,
+        body: Option<&str>,
+    ) -> Reply {
+        let cookie = sign_in(db, who).await;
+        let path = format!("/subjects/{}/comments/{comment}/{action}", building.open);
+        let form: Vec<(&str, &str)> = body.map(|body| vec![("body", body)]).unwrap_or_default();
+        post_form(&building.app, "demo", &path, &cookie, &form).await
+    }
+
+    #[sqlx::test]
+    async fn the_author_edits_their_comment_and_it_says_so(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let page = building.page(&db, building.neighbour, building.open).await;
+        assert!(
+            page.contains(&format!("/comments/{comment}/edit")),
+            "offered to the author"
+        );
+        let reply = act(
+            &building,
+            &db,
+            building.neighbour,
+            comment,
+            "edit",
+            Some("Je suis contre, finalement."),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER);
+        let page = building.page(&db, building.author, building.open).await;
+        assert!(page.contains("Je suis contre, finalement."));
+        assert!(page.contains("modifié le "));
+        assert!(
+            !page.contains(&format!("/comments/{comment}/edit")),
+            "not offered to others"
+        );
+    }
+
+    #[sqlx::test]
+    async fn no_one_else_edits_or_deletes_it(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let edit = act(
+            &building,
+            &db,
+            building.author,
+            comment,
+            "edit",
+            Some("Piraté"),
+        )
+        .await;
+        assert_eq!(edit.status, StatusCode::FORBIDDEN);
+        let delete = act(&building, &db, building.cs, comment, "delete", None).await;
+        assert_eq!(delete.status, StatusCode::FORBIDDEN);
+        let body: String = sqlx::query_scalar("select body from comments")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(body, "Je suis pour.");
+    }
+
+    #[sqlx::test]
+    async fn a_deleted_comment_keeps_its_row_but_not_its_text(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let reply = act(&building, &db, building.neighbour, comment, "delete", None).await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER);
+        let page = building.page(&db, building.author, building.open).await;
+        assert!(page.contains("Commentaire supprimé par son auteur."));
+        assert!(!page.contains("Je suis pour."));
+        assert_eq!(count(&db).await, 1, "the row stays");
+        let again = act(
+            &building,
+            &db,
+            building.neighbour,
+            comment,
+            "edit",
+            Some("Retour"),
+        )
+        .await;
+        assert_eq!(
+            again.status,
+            StatusCode::NOT_FOUND,
+            "a deleted comment cannot be edited"
+        );
+    }
+
+    #[sqlx::test]
+    async fn an_empty_edit_is_refused(db: PgPool) {
+        let building = building(&db).await;
+        let comment = posted(&building, &db).await;
+        let reply = act(
+            &building,
+            &db,
+            building.neighbour,
+            comment,
+            "edit",
+            Some(" "),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("Le commentaire est vide."));
+    }
+}

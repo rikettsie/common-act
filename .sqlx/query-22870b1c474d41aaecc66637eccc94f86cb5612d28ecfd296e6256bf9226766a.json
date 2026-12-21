@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select c.id as \"id: CommentId\", c.body, c.deleted_at is not null as \"deleted!\",\n                  u.first_name, u.last_name,\n                  to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"written!\",\n                  to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on\n           from comments c\n           join memberships m on m.id = c.author_membership_id\n           join users u on u.id = m.user_id\n           where c.subject_id = $1\n           order by c.created_at, c.id",
+  "query": "select c.id as \"id: CommentId\", c.body, c.deleted_at is not null as \"deleted!\",\n                  c.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"written!\",\n                  to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on\n           from comments c\n           join memberships m on m.id = c.author_membership_id\n           join users u on u.id = m.user_id\n           where c.subject_id = $1\n           order by c.created_at, c.id",
   "describe": {
     "columns": [
       {
@@ -33,6 +33,17 @@
       },
       {
         "ordinal": 3,
+        "name": "author_id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "author_membership_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "first_name",
         "type_info": "Text",
         "origin": {
@@ -43,7 +54,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "last_name",
         "type_info": "Text",
         "origin": {
@@ -54,13 +65,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "written!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "edited_on",
         "type_info": "Text",
         "origin": "Expression"
@@ -75,11 +86,12 @@
       false,
       false,
       null,
+      false,
       true,
       true,
       null,
       null
     ]
   },
-  "hash": "cafc2cf375828c2d17a8eb152fcdf918e10146898c5065838c2de3a349d911b7"
+  "hash": "22870b1c474d41aaecc66637eccc94f86cb5612d28ecfd296e6256bf9226766a"
 }

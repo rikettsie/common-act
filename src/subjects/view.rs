@@ -211,6 +211,8 @@ struct SubjectPage {
     can_withdraw: bool,
     comments: Vec<CommentView>,
     extras: PageExtras,
+    /// The viewer, to offer them their own comments' actions.
+    viewer_id: MembershipId,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -301,6 +303,7 @@ pub(crate) async fn render_subject_page(
         can_withdraw,
         comments,
         extras,
+        viewer_id: viewer.membership_id,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
