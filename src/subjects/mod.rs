@@ -12,6 +12,7 @@ pub(crate) mod comments;
 pub(crate) mod create;
 pub(crate) mod edit;
 pub(crate) mod history;
+pub(crate) mod list;
 pub mod notify;
 pub(crate) mod participants;
 pub(crate) mod tags;
@@ -21,7 +22,7 @@ pub(crate) mod workflow;
 /// The subject routes.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/subjects", get(view::subject_list))
+        .route("/subjects", get(list::subject_list))
         .route(
             "/subjects/new",
             get(create::new_subject_form).post(create::create_subject),

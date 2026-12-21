@@ -257,6 +257,28 @@
   .tag-list form { margin: 0; }
   .tag-list .link { min-height: 32px; padding: 0 6px; font-size: 1.1rem; text-decoration: none; }
   .tag-add summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+  a.tag { text-decoration: none; }
+  a.tag:hover { background: var(--track); }
+
+  /* ——— Subject list: search, status views, filters ——— */
+  .search { margin: 0 0 14px; }
+  .search input { max-width: 28rem; }
+  nav.views ul { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav.views a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  nav.views a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .sort, .active-filters { font-size: .9rem; color: var(--soft); margin: 0 0 12px; }
+  .active-filters span { margin-right: 18px; }
+  ul.subjects li.more { list-style: none; text-align: center; padding: 8px 0; }
   .tag-add form { margin-top: 8px; }
   .tag-form input { max-width: 20rem; }
 

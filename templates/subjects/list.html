@@ -3,22 +3,42 @@
 {% block content %}
   <h1>Sujets</h1>
   <p><a class="button" href="/subjects/new">Proposer un sujet</a></p>
+  <form method="get" action="/subjects" class="search" role="search">
+    <label for="q">Rechercher dans les sujets</label>
+    <div class="actions-row">
+      <input id="q" name="q" type="search" maxlength="200" value="{{ search }}">
+      {% if let Some(status) = status_param %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+      {% if let Some(tag) = tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+      <button type="submit">Rechercher</button>
+    </div>
+  </form>
+  <nav class="views" aria-label="Sujets par statut">
+    <ul>
+      {% for view in views %}<li><a href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+  {% if let Some(sort) = sort_links %}
+  <p class="sort">Trier :
+    {% if sort.closing_first %}<a href="{{ sort.by_creation }}">par date de création</a> · <strong>par date de clôture</strong>
+    {% else %}<strong>par date de création</strong> · <a href="{{ sort.by_closing }}">par date de clôture</a>{% endif %}
+  </p>
+  {% endif %}
+  {% if filtered %}
+  <p class="active-filters">
+    {% if !search.is_empty() %}<span>Recherche : « {{ search }} » <a href="{{ without_search }}">effacer</a></span>{% endif %}
+    {% if let Some(tag) = tag %}<span>Étiquette : {{ tag }} <a href="{{ without_tag }}">retirer</a></span>{% endif %}
+  </p>
+  {% endif %}
+  {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if subjects.is_empty() %}
-  <p>Aucun sujet pour l'instant.</p>
+  {% if filtered %}
+  <p>Aucun sujet ne correspond. <a href="{{ clear_all }}">Effacer la recherche et les filtres</a></p>
   {% else %}
-  <ul class="subjects">
-    {% for subject in subjects %}
-    <li class="card">
-      <a class="title" href="/subjects/{{ subject.id }}">{{ subject.title }}</a>
-      <p class="meta">
-        <span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span>
-        {% if subject.private %}<span class="badge private">Privé</span>{% endif %}
-        {% for tag in subject.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
-        {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
-        <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
-      </p>
-    </li>
-    {% endfor %}
+  <p>Aucun sujet ici pour l'instant.</p>
+  {% endif %}
+  {% else %}
+  <ul class="subjects" id="subject-list">
+{% include "subjects/list_items.html" %}
   </ul>
   {% endif %}
 {% endblock %}
