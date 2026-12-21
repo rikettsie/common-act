@@ -7,7 +7,7 @@
 
 **A web app that helps the co-owners of a building decide together, and see their decisions through.**
 
-*« Décider ensemble, agir en commun »*: decide together, act together.
+*« Décider ensemble, agir en commun »*: decide together, act as one.
 
 ## Why
 
