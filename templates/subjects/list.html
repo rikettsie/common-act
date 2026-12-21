@@ -12,6 +12,7 @@
       <a class="title" href="/subjects/{{ subject.id }}">{{ subject.title }}</a>
       <p class="meta">
         <span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span>
+        {% if subject.private %}<span class="badge private">Privé</span>{% endif %}
         {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
         <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
       </p>

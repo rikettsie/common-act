@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select status as \"status: SubjectStatus\",\n                  author_membership_id as \"author: MembershipId\"\n           from subjects\n           where id = $1 and community_id = $2 and visibility = 'public'\n           for update",
+  "query": "select status as \"status: SubjectStatus\",\n                  author_membership_id as \"author: MembershipId\"\n           from subjects\n           where id = $1 and community_id = $2\n           for update",
   "describe": {
     "columns": [
       {
@@ -53,5 +53,5 @@
       false
     ]
   },
-  "hash": "d2687f39c834ae13ed57d2fca10a11359fbed60042c57ae8b57e832e82934658"
+  "hash": "28e944785041cb1ea36406c4850314c47e18dc89587496e78fb720bb4fc52869"
 }

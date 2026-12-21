@@ -5,6 +5,7 @@
   <h1>{{ subject.title }}</h1>
   <p class="meta">
     <span class="badge {{ badge.style }}">{{ badge.label }}</span>
+    {% if subject.is_private() %}<span class="badge private">Sujet privé</span>{% endif %}
     {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
     <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
     {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}

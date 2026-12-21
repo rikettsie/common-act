@@ -1,9 +1,13 @@
 {% extends "email/layout.txt" %}
 {% block content %}Bonjour {{ subject.recipient_first_name }},
 
+{% if let Some(title) = subject.title -%}
 {{ subject.author }} a proposé un nouveau sujet le {{ subject.date }} :
 
-{{ subject.title }}
+{{ title }}
+{%- else -%}
+{{ subject.author }} a proposé un nouveau sujet privé le {{ subject.date }}.
+{%- endif %}
 
 Il est en attente de validation. Un seul membre du conseil syndical suffit pour l'ouvrir.
 

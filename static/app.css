@@ -239,6 +239,7 @@
   .badge.wait { background: var(--wait-bg); color: var(--wait-ink); }
   .badge.poll { background: var(--poll-bg); color: var(--poll-ink); }
   .badge.done { background: var(--done-bg); color: var(--done-ink); }
+  .badge.private { background: var(--ink); color: var(--bg); }
 
   /* ——— Subjects ——— */
   .subjects { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
