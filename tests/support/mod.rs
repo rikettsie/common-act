@@ -324,3 +324,32 @@ pub async fn data_controller(db: &PgPool, community: Uuid) {
     .await
     .expect("set data controller");
 }
+
+/// A public subject by `author`, created `days_ago` days ago; `opened`
+/// moves it to `open`, validated by the author for simplicity.
+pub async fn public_subject(
+    db: &PgPool,
+    community: Uuid,
+    author: Uuid,
+    title: &str,
+    days_ago: i32,
+    opened: bool,
+) -> Uuid {
+    sqlx::query_scalar(
+        "insert into subjects (community_id, author_membership_id, title, description, visibility,
+                               created_at, status, opened_at, opened_by_membership_id)
+         values ($1, $2, $3, 'Première ligne.\n\nSecond paragraphe.', 'public',
+                 now() - make_interval(days => $4),
+                 case when $5 then 'open'::subject_status else 'pending'::subject_status end,
+                 case when $5 then now() end, case when $5 then $2 end)
+         returning id",
+    )
+    .bind(community)
+    .bind(author)
+    .bind(title)
+    .bind(days_ago)
+    .bind(opened)
+    .fetch_one(db)
+    .await
+    .expect("insert subject")
+}

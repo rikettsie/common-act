@@ -1,0 +1,9 @@
+{% extends "email/layout.html" %}
+{% block title %}À valider : « {{ subject.title }} »{% endblock %}
+{% block content %}
+    <p>Bonjour {{ subject.recipient_first_name }},</p>
+    <p>{{ subject.author }} a proposé un nouveau sujet le {{ subject.date }} :</p>
+    <p><strong>{{ subject.title }}</strong></p>
+    <p>Il est en attente de validation. Un seul membre du conseil syndical suffit pour l'ouvrir.</p>
+    <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir et valider le sujet</a></p>
+{% endblock %}

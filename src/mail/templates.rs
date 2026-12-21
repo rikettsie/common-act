@@ -346,6 +346,185 @@ pub fn co_member_invitation_email(
     })
 }
 
+/// A subject as the subject emails (04, 05, 09) mention it: never its
+/// description (`trmails/README.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubjectMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// Who proposed the subject.
+    pub author: &'a str,
+    /// When it was proposed, as « 12/06/2026 ».
+    pub date: &'a str,
+    /// Its title.
+    pub title: &'a str,
+    /// Its page in the application (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_pending.html")]
+struct SubjectPendingHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_pending.txt")]
+struct SubjectPendingText<'a> {
+    subject: &'a SubjectMention<'a>,
+    footer: &'a Footer,
+}
+
+fn members_footer(community_name: &str, privacy_url: &str) -> Footer {
+    Footer {
+        kind: FooterKind::NoPersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    }
+}
+
+/// Email 04 (`trmails/04-sujet-en-attente.md`): a new subject waits for
+/// the CS.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_pending_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("À valider : « {} »", subject.title),
+        text: SubjectPendingText {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectPendingHtml {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_opened.html")]
+struct SubjectOpenedHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    for_author: bool,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_opened.txt")]
+struct SubjectOpenedText<'a> {
+    subject: &'a SubjectMention<'a>,
+    for_author: bool,
+    footer: &'a Footer,
+}
+
+/// Email 05 (`trmails/05-sujet-ouvert.md`): a subject is open; its author
+/// gets the short variant.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_opened_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+    for_author: bool,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: if for_author {
+            format!("Votre sujet est ouvert : « {} »", subject.title)
+        } else {
+            format!("Nouveau sujet : « {} »", subject.title)
+        },
+        text: SubjectOpenedText {
+            subject,
+            for_author,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectOpenedHtml {
+            subject,
+            for_author,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_reminder.html")]
+struct SubjectReminderHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    days: i32,
+    overdue_after: i32,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_reminder.txt")]
+struct SubjectReminderText<'a> {
+    subject: &'a SubjectMention<'a>,
+    days: i32,
+    overdue_after: i32,
+    footer: &'a Footer,
+}
+
+/// Email 09, validation variant (`trmails/09-rappel-cs.md`): a subject has
+/// been waiting for the CS for `days` days; past `overdue_after` days it is
+/// flagged as overdue to every member.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_reminder_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+    days: i32,
+    overdue_after: i32,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Rappel : sujet en attente depuis {days} jours"),
+        text: SubjectReminderText {
+            subject,
+            days,
+            overdue_after,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectReminderHtml {
+            subject,
+            days,
+            overdue_after,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -554,5 +733,75 @@ mod tests {
             assert!(body.contains(DO_NOT_FORWARD));
             assert!(!body.contains("tantième"), "no tantièmes in email 02");
         }
+    }
+
+    fn mention() -> SubjectMention<'static> {
+        SubjectMention {
+            recipient_first_name: "Claire",
+            author: "Alice Martin",
+            date: "20/12/2026",
+            title: "Remplacer l'interphone",
+            url: "https://demo.commonact.fr/subjects/abc",
+        }
+    }
+
+    #[test]
+    fn pending_subject_email_names_the_subject_and_links_to_it() {
+        let email = subject_pending_email(
+            "claire@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &mention(),
+        )
+        .unwrap();
+        assert_eq!(email.subject, "À valider : « Remplacer l'interphone »");
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("Bonjour Claire"));
+            assert!(body.contains("Alice Martin a proposé un nouveau sujet le 20/12/2026"));
+            assert!(body.contains("https://demo.commonact.fr/subjects/abc"));
+            assert!(!body.contains(DO_NOT_FORWARD));
+        }
+    }
+
+    #[test]
+    fn opened_subject_email_has_a_short_variant_for_its_author() {
+        let email = |for_author| {
+            subject_opened_email(
+                "claire@example.org".parse().unwrap(),
+                "Résidence Démo",
+                "https://demo.commonact.fr/privacy",
+                &mention(),
+                for_author,
+            )
+            .unwrap()
+        };
+        let to_members = email(false);
+        assert_eq!(
+            to_members.subject,
+            "Nouveau sujet : « Remplacer l'interphone »"
+        );
+        assert!(to_members.text.contains("Proposé par Alice Martin"));
+        let to_author = email(true);
+        assert_eq!(
+            to_author.subject,
+            "Votre sujet est ouvert : « Remplacer l'interphone »"
+        );
+        assert!(to_author.text.contains("Votre sujet a été validé"));
+    }
+
+    #[test]
+    fn reminder_says_how_long_the_subject_has_waited() {
+        let email = subject_reminder_email(
+            "claire@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &mention(),
+            3,
+            7,
+        )
+        .unwrap();
+        assert_eq!(email.subject, "Rappel : sujet en attente depuis 3 jours");
+        assert!(email.text.contains("attend une validation depuis 3 jours"));
+        assert!(email.text.contains("Passé 7 jours"));
     }
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set status = 'open', opened_at = now(), opened_by_membership_id = $2,\n             updated_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f223ddad050307754b5c8698dc661ddf8b84225b012ddad979ff60288fb5db6"
+}

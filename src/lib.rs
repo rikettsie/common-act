@@ -24,4 +24,5 @@ pub mod routing;
 pub mod security;
 pub(crate) mod settings;
 pub mod shutdown;
+pub mod subjects;
 pub mod telemetry;

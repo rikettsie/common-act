@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.id as \"subject: SubjectId\", s.community_id as \"community: CommunityId\",\n                  m.id as \"recipient: MembershipId\",\n                  (($2::timestamptz at time zone 'Europe/Paris')::date)::text as \"today!\",\n                  extract(day from $2 - s.created_at)::int as \"days_waiting!\"\n           from subjects s\n           join cs_mandates c on c.community_id = s.community_id and c.ended_on is null\n           join memberships m on m.id = c.membership_id and m.status = 'active'\n           where s.status = 'pending'\n             and s.created_at <= $2 - make_interval(days => $1)\n             and ($2::timestamptz at time zone 'Europe/Paris')::time >= time '09:00'\n             and (m.id <> s.author_membership_id\n                  or (select count(*) from cs_mandates o\n                      where o.community_id = s.community_id and o.ended_on is null) = 1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "community: CommunityId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "community_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "today!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "days_waiting!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "75712a2280a1aa11eb306e2dc57895c7ed91c8116197f83045e9f7f9f14c2421"
+}

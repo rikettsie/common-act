@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Sujets{% endblock %}
+{% block content %}
+  <h1>Sujets</h1>
+  <p><a class="button" href="/subjects/new">Proposer un sujet</a></p>
+  {% if subjects.is_empty() %}
+  <p>Aucun sujet pour l'instant.</p>
+  {% else %}
+  <ul class="subjects">
+    {% for subject in subjects %}
+    <li class="card">
+      <a class="title" href="/subjects/{{ subject.id }}">{{ subject.title }}</a>
+      <p class="meta">
+        <span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span>
+        {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
+        <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
+      </p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endblock %}

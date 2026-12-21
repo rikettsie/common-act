@@ -1,0 +1,79 @@
+//! A subject's history (`subject_events`): append-only, identifiers and
+//! values only, shown on the subject page from 0024.
+
+use serde_json::Value;
+use sqlx::PgConnection;
+
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+
+/// A change in a subject's life. The database checks the stored names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+pub(crate) enum SubjectEvent {
+    /// Proposed by a member.
+    Created,
+    /// Validated by a CS member: now open.
+    Validated,
+    /// Withdrawn by its author while pending.
+    Withdrawn,
+}
+
+impl SubjectEvent {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Validated => "validated",
+            Self::Withdrawn => "withdrawn",
+        }
+    }
+}
+
+/// Records `event` on `subject`, done by the member `actor`.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn record_subject_event(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+    actor: MembershipId,
+    event: SubjectEvent,
+    data: Value,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "insert into subject_events (community_id, subject_id, actor_kind, actor_membership_id, kind, data)
+         values ($1, $2, 'member', $3, $4, $5)",
+        community as CommunityId,
+        subject as SubjectId,
+        actor as MembershipId,
+        event.kind(),
+        data
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::PgPool;
+    use strum::IntoEnumIterator;
+
+    #[sqlx::test]
+    async fn every_event_kind_is_accepted_by_the_database(db: PgPool) {
+        let definition: String = sqlx::query_scalar(
+            "select pg_get_constraintdef(oid) from pg_constraint where conname = 'subject_events_kind'",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        for event in SubjectEvent::iter() {
+            assert!(
+                definition.contains(&format!("'{}'", event.kind())),
+                "{event:?} is missing from subject_events_kind"
+            );
+        }
+    }
+}

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgExecutor;
 
-use crate::domain::ids::{CommunityId, MembershipId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
 use crate::history::CommunityEventId;
 use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
 
@@ -20,6 +20,12 @@ pub enum Job {
     InvitationEmail(InvitationEmail),
     /// Send email 02: an owner invites a co-member.
     CoMemberInvitationEmail(CoMemberInvitationEmail),
+    /// Send email 04: a new subject waits for the CS.
+    SubjectPendingEmail(SubjectEmail),
+    /// Send email 05: a subject was opened.
+    SubjectOpenedEmail(SubjectEmail),
+    /// Send email 09: a subject still waits for the CS.
+    SubjectReminderEmail(SubjectReminderEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -76,7 +82,31 @@ pub struct CoMemberInvitationEmail {
     pub owner_membership_id: MembershipId,
 }
 
+/// Payload of the subject emails: which subject, to whom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubjectEmail {
+    /// The community.
+    pub community_id: CommunityId,
+    /// The subject.
+    pub subject_id: SubjectId,
+    /// Who receives this email.
+    pub recipient: MembershipId,
+}
+
+/// Payload of [`Job::SubjectReminderEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubjectReminderEmail {
+    /// Which subject, to whom.
+    #[serde(flatten)]
+    pub subject: SubjectEmail,
+    /// How many days it has been pending, when the reminder was decided.
+    pub days_waiting: i32,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
+const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
+const SUBJECT_REMINDER_EMAIL: &str = "email.subject_reminder";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -91,6 +121,9 @@ impl Job {
             Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
             Self::InvitationEmail(_) => INVITATION_EMAIL,
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
+            Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
+            Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
+            Self::SubjectReminderEmail(_) => SUBJECT_REMINDER_EMAIL,
         }
     }
 
@@ -100,6 +133,10 @@ impl Job {
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
+            Self::SubjectReminderEmail(payload) => serde_json::to_value(payload),
+            Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
+                serde_json::to_value(payload)
+            }
         }
     }
 
@@ -107,8 +144,10 @@ impl Job {
     ///
     /// # Errors
     ///
-    /// Returns [`JobError::Permanent`] for an unknown kind or a malformed
-    /// payload: retrying would never help.
+    /// Returns [`JobError::Permanent`] for a malformed payload: retrying
+    /// would never help. Returns [`JobError::Retryable`] for an unknown kind:
+    /// a newer instance of the application, running alongside during a
+    /// deployment, may know it.
     pub fn from_claimed(job: &ClaimedJob) -> Result<Self, JobError> {
         let malformed = |_| JobError::Permanent(format!("malformed payload for {}", job.kind));
         match job.kind.as_str() {
@@ -124,7 +163,18 @@ impl Job {
             CO_MEMBER_INVITATION_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::CoMemberInvitationEmail)
                 .map_err(malformed),
-            other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
+            SUBJECT_PENDING_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectPendingEmail)
+                .map_err(malformed),
+            SUBJECT_OPENED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectOpenedEmail)
+                .map_err(malformed),
+            SUBJECT_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectReminderEmail)
+                .map_err(malformed),
+            // Another instance of the application, newer than this one, may
+            // know this kind (during a deployment): leave it for it to run.
+            other => Err(JobError::Retryable(format!("unknown job kind {other:?}"))),
         }
     }
 }
@@ -214,6 +264,25 @@ mod tests {
     }
 
     #[test]
+    fn subject_reminder_job_round_trips_through_its_stored_form() {
+        let job = Job::SubjectReminderEmail(SubjectReminderEmail {
+            subject: SubjectEmail {
+                community_id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
+                subject_id: "0193f6a2-7b1c-7d3e-8f40-bbbbbbbbbbbb".parse().unwrap(),
+                recipient: "0193f6a2-7b1c-7d3e-8f40-123456789abc".parse().unwrap(),
+            },
+            days_waiting: 3,
+        });
+        let claimed = ClaimedJob {
+            id: JobId(1),
+            kind: job.kind().to_owned(),
+            payload: job.payload().unwrap(),
+            attempt: 1,
+        };
+        assert_eq!(Job::from_claimed(&claimed).unwrap(), job);
+    }
+
+    #[test]
     fn malformed_payload_is_a_permanent_failure() {
         let claimed = ClaimedJob {
             id: JobId(1),
@@ -228,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_kind_is_a_permanent_failure() {
+    fn unknown_kind_is_retried_for_a_newer_instance() {
         let claimed = ClaimedJob {
             id: JobId(1),
             kind: "nothing.known".to_owned(),
@@ -237,7 +306,7 @@ mod tests {
         };
         assert!(matches!(
             Job::from_claimed(&claimed),
-            Err(JobError::Permanent(_))
+            Err(JobError::Retryable(_))
         ));
     }
 }

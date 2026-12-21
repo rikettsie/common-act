@@ -1,0 +1,17 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ subject.recipient_first_name }},
+
+{% if for_author -%}
+Votre sujet a été validé et est maintenant ouvert à tous les membres :
+
+{{ subject.title }}
+
+Voir le sujet : {{ subject.url }}
+{%- else -%}
+Un nouveau sujet est ouvert à {{ footer.community_name }} :
+
+{{ subject.title }}
+Proposé par {{ subject.author }}
+
+Lire et participer : {{ subject.url }}
+{%- endif %}{% endblock %}
