@@ -13,6 +13,9 @@ use crate::links::Links;
 use crate::lots::notify::send_tantiemes_changed;
 use crate::mail::Mailer;
 use crate::polls::notify::{send_poll_closed, send_poll_opened, send_poll_reminder};
+use crate::polls::results::{
+    send_certification_reminder, send_poll_certified, send_poll_not_certified,
+};
 use crate::subjects::notify::{send_subject_opened, send_subject_pending, send_subject_reminder};
 
 /// Runs the application's jobs, with what their handlers need.
@@ -62,6 +65,16 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::PollClosedEmail(payload) => {
                 send_poll_closed(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::CertificationReminderEmail(payload) => {
+                send_certification_reminder(&self.db, self.mailer.as_ref(), &self.links, payload)
+                    .await
+            }
+            Job::PollCertifiedEmail(payload) => {
+                send_poll_certified(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::PollNotCertifiedEmail(payload) => {
+                send_poll_not_certified(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
         }
     }

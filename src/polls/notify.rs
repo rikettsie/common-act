@@ -411,7 +411,7 @@ pub async fn send_poll_closed<M: Mailer>(
 }
 
 /// `part` as a whole percentage of `whole`, rounded down; 0 for an empty whole.
-fn percent(part: i64, whole: i64) -> i64 {
+pub(crate) fn percent(part: i64, whole: i64) -> i64 {
     part.saturating_mul(100).checked_div(whole).unwrap_or(0)
 }
 

@@ -58,7 +58,23 @@
     <h2 id="poll-title">{{ poll.heading() }}</h2>
     <div class="prose proposal">{% for paragraph in poll.question %}<p>{{ paragraph }}</p>{% endfor %}</div>
     {% if let Some(outcome) = poll.outcome %}
+    {% match poll.status %}
+    {% when PollStatus::Certified %}
+    <p class="poll-result"><strong>Résultat : {{ outcome }}</strong>, certifié par le conseil syndical{% if let Some(certification) = poll.certification %}{% if let Some(on) = certification.settled_on %} le {{ on }}{% endif %}{% endif %}.</p>
+    {% when PollStatus::NotCertified %}
+    <p class="poll-result">Le conseil syndical n'a pas certifié ce résultat ({{ outcome }}){% if let Some(certification) = poll.certification %}{% if let Some(on) = certification.settled_on %} le {{ on }}{% endif %}{% endif %}. Un nouveau scrutin peut être ouvert par l'auteur du sujet ou le conseil syndical.</p>
+    {% when PollStatus::Open %}
+    {% when PollStatus::Closed %}
     <p class="poll-result"><strong>Résultat provisoire : {{ outcome }}</strong>, en attente de certification par le conseil syndical{% if let Some(certification) = poll.certification %} (accord de {{ certification.majority_of() }} requis, jusqu'au {{ certification.last_day }} inclus){% endif %}.</p>
+    {% endmatch %}
+    {% if let Some(certification) = poll.certification %}
+    {% if poll.status == PollStatus::Closed %}<p class="certification-progress">{{ certification.progress() }}.</p>{% endif %}
+    {% if !certification.reasons.is_empty() %}
+    <p>{% if certification.reasons.len() == 1 %}Motif de refus{% else %}Motifs de refus{% endif %} donné par le conseil syndical :</p>
+    <ul class="refusal-reasons">{% for reason in certification.reasons %}<li>« {{ reason }} »</li>{% endfor %}</ul>
+    {% endif %}
+    {% if let Some(own) = certification.own_decision %}<p class="own-decision">{{ own }}</p>{% endif %}
+    {% endif %}
     <p class="meta">Dernier jour de vote : {{ poll.last_day }}.{% if poll.anonymous %} Noms masqués.{% endif %}</p>
     {% else %}
     <p><strong>Vote jusqu'au {{ poll.last_day }} inclus.</strong>{% if poll.anonymous %} Noms masqués : seuls les résultats seront visibles.{% endif %}</p>
@@ -107,9 +123,27 @@
     </details>
     {% endif %}
     {% endif %}
+    {% if let Some(certification) = poll.certification %}
+    {% if certification.viewer_may_decide %}
+    <div class="certification">
+      <h3>Votre décision de membre du conseil syndical</h3>
+      <p>Elle est définitive. Votre nom figurera dans l'historique du sujet ; les e-mails aux membres ne nomment personne.</p>
+      <form method="post" action="/subjects/{{ subject.id }}/poll/certification">
+        <button type="submit" name="decision" value="certify">Certifier le résultat</button>
+      </form>
+      <form method="post" action="/subjects/{{ subject.id }}/poll/certification">
+        <label for="refusal-reason">Ou refuser de certifier, avec un motif visible de tous les membres (par exemple, une participation trop faible)</label>
+        <textarea id="refusal-reason" name="reason" rows="3" maxlength="2000"{% if extras.certification_error.is_some() %} aria-invalid="true" aria-describedby="refusal-error"{% endif %}>{{ extras.certification_draft }}</textarea>
+        {% if let Some(error) = extras.certification_error %}<p role="alert" id="refusal-error">{{ error }}</p>{% endif %}
+        <button type="submit" name="decision" value="refuse" class="secondary">Refuser de certifier</button>
+      </form>
+    </div>
+    {% endif %}
+    {% endif %}
     {% if can_edit_poll %}<p><a href="/subjects/{{ subject.id }}/poll/edit">Modifier le scrutin</a></p>{% endif %}
   </section>
-  {% else if can_open_poll %}
+  {% endif %}
+  {% if can_open_poll %}
   <p><a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a></p>
   {% endif %}
   {% if can_validate || can_withdraw %}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.reason as \"reason!\"\n           from cs_motion_votes v join cs_motions m on m.id = v.motion_id\n           where m.poll_id = $1 and m.kind = 'poll_certification' and not v.approve\n           order by v.cast_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reason!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cs_motion_votes",
+            "name": "reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "9563495a3a2ef8236ef4a438102fe5944495568df213747714e83da70b194412"
+}

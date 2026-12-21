@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select p.id as \"id: PollId\", p.question, p.status as \"status: PollStatus\",\n                  p.is_anonymous, p.deadline > now() as \"before_deadline!\",\n                  to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  (select count(*) from poll_electors e where e.poll_id = p.id) as \"electors!\",\n                  (select coalesce(sum(e.weight), 0) from poll_electors e\n                   where e.poll_id = p.id)::bigint as \"electors_weight!\",\n                  (select count(distinct o.owner_membership_id) from lot_ownerships o\n                   where o.community_id = $1 and o.valid_during @> now()) as \"owners!\",\n                  exists (select 1 from poll_electors e\n                          where e.poll_id = p.id and e.owner_membership_id = $3) as \"called!\",\n                  p.outcome as \"outcome: PollOutcome\",\n                  m.majority_required as \"majority?\", m.cs_size as \"cs_size?\",\n                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as certification_last_day\n           from polls p\n           left join cs_motions m on m.poll_id = p.id and m.status = 'pending'\n           where p.subject_id = $2 and p.status in ('open', 'closed')",
+  "query": "select p.id as \"id: PollId\", p.question, p.status as \"status: PollStatus\",\n                  p.is_anonymous, p.deadline > now() as \"before_deadline!\",\n                  to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  (select count(*) from poll_electors e where e.poll_id = p.id) as \"electors!\",\n                  (select coalesce(sum(e.weight), 0) from poll_electors e\n                   where e.poll_id = p.id)::bigint as \"electors_weight!\",\n                  (select count(distinct o.owner_membership_id) from lot_ownerships o\n                   where o.community_id = $1 and o.valid_during @> now()) as \"owners!\",\n                  exists (select 1 from poll_electors e\n                          where e.poll_id = p.id and e.owner_membership_id = $3) as \"called!\",\n                  p.outcome as \"outcome: PollOutcome\"\n           from polls p\n           where p.subject_id = $2 and (not $4 or p.status in ('open', 'closed'))\n           order by p.opened_at desc\n           limit 1",
   "describe": {
     "columns": [
       {
@@ -116,41 +116,14 @@
             "name": "outcome"
           }
         }
-      },
-      {
-        "ordinal": 11,
-        "name": "majority?",
-        "type_info": "Int2",
-        "origin": {
-          "Table": {
-            "table": "cs_motions",
-            "name": "majority_required"
-          }
-        }
-      },
-      {
-        "ordinal": 12,
-        "name": "cs_size?",
-        "type_info": "Int2",
-        "origin": {
-          "Table": {
-            "table": "cs_motions",
-            "name": "cs_size"
-          }
-        }
-      },
-      {
-        "ordinal": 13,
-        "name": "certification_last_day",
-        "type_info": "Text",
-        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Bool"
       ]
     },
     "nullable": [
@@ -164,11 +137,8 @@
       null,
       null,
       null,
-      true,
-      true,
-      true,
-      null
+      true
     ]
   },
-  "hash": "601f841c065677e2fe05a20d050c8d711c63de99960120368528ab0c9a8e3edd"
+  "hash": "175d372b1abe35985f57ac75040e53f8d1ef3753f0fb2a3b63db5ac6803e3556"
 }

@@ -106,18 +106,27 @@ pub(crate) struct PollView {
     pub(crate) can_vote: bool,
     /// Once closed: the provisional outcome, as « proposition adoptée ».
     pub(crate) outcome: Option<&'static str>,
-    /// Once closed: who must certify and until when, unless no CS member
-    /// was in office at the closing.
+    /// Once closed: the CS certification, unless no CS member was in
+    /// office at the closing.
     pub(crate) certification: Option<Certification>,
 }
 
-/// The certification a closed poll waits for.
+/// The CS certification of a closed poll, waiting or settled.
 #[derive(Debug, Clone)]
 pub(crate) struct Certification {
     pub(crate) majority: i16,
     pub(crate) cs_size: i16,
     /// The last day to certify, as « 12/01/2027 ».
     pub(crate) last_day: String,
+    pub(crate) approvals: i64,
+    /// Refusal reasons so far, unsigned.
+    pub(crate) reasons: Vec<String>,
+    /// When it was settled, as « 12/01/2027 ».
+    pub(crate) settled_on: Option<String>,
+    /// The viewer's own decision, as « Vous avez certifié ce résultat le … ».
+    pub(crate) own_decision: Option<String>,
+    /// Whether the viewer, on the CS, may still decide.
+    pub(crate) viewer_may_decide: bool,
 }
 
 impl Certification {
@@ -130,6 +139,19 @@ impl Certification {
         };
         format!("{} {members} sur {}", self.majority, self.cs_size)
     }
+
+    /// « 1 certification sur les 2 nécessaires ».
+    pub(crate) fn progress(&self) -> String {
+        let noun = if self.approvals == 1 {
+            "certification"
+        } else {
+            "certifications"
+        };
+        format!(
+            "{} {noun} sur les {} nécessaires",
+            self.approvals, self.majority
+        )
+    }
 }
 
 impl PollView {
@@ -137,7 +159,16 @@ impl PollView {
         match self.status {
             PollStatus::Open => "Scrutin ouvert",
             PollStatus::Closed => "Vote terminé",
-            PollStatus::Certified | PollStatus::NotCertified => "Scrutin",
+            PollStatus::Certified => "Résultat certifié",
+            PollStatus::NotCertified => "Vote non certifié",
+        }
+    }
+
+    /// Whether it is open, or closed and waiting for the CS.
+    pub(crate) fn is_running(&self) -> bool {
+        match self.status {
+            PollStatus::Open | PollStatus::Closed => true,
+            PollStatus::Certified | PollStatus::NotCertified => false,
         }
     }
 
@@ -181,8 +212,8 @@ impl PollView {
     }
 }
 
-/// The running poll of `subject`, if any, as `household` (the viewer's,
-/// `None` for someone outside any household) sees it.
+/// The running poll of `subject` (open, or closed and waiting for the CS),
+/// if any.
 ///
 /// # Errors
 ///
@@ -191,7 +222,34 @@ pub(crate) async fn running_poll(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
+) -> Result<Option<PollView>, AppError> {
+    poll_view(conn, community, subject, None, None, true).await
+}
+
+/// The latest poll of `subject`, settled or not, as the viewer sees it:
+/// `household` is theirs (`None` outside any household), `cs_member` is
+/// their membership if they are on the CS.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn latest_poll(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
     household: Option<MembershipId>,
+    cs_member: Option<MembershipId>,
+) -> Result<Option<PollView>, AppError> {
+    poll_view(conn, community, subject, household, cs_member, false).await
+}
+
+async fn poll_view(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+    household: Option<MembershipId>,
+    cs_member: Option<MembershipId>,
+    running_only: bool,
 ) -> Result<Option<PollView>, AppError> {
     let Some(row) = sqlx::query!(
         r#"select p.id as "id: PollId", p.question, p.status as "status: PollStatus",
@@ -205,16 +263,15 @@ pub(crate) async fn running_poll(
                    where o.community_id = $1 and o.valid_during @> now()) as "owners!",
                   exists (select 1 from poll_electors e
                           where e.poll_id = p.id and e.owner_membership_id = $3) as "called!",
-                  p.outcome as "outcome: PollOutcome",
-                  m.majority_required as "majority?", m.cs_size as "cs_size?",
-                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',
-                          'DD/MM/YYYY') as certification_last_day
+                  p.outcome as "outcome: PollOutcome"
            from polls p
-           left join cs_motions m on m.poll_id = p.id and m.status = 'pending'
-           where p.subject_id = $2 and p.status in ('open', 'closed')"#,
+           where p.subject_id = $2 and (not $4 or p.status in ('open', 'closed'))
+           order by p.opened_at desc
+           limit 1"#,
         community as CommunityId,
         subject as SubjectId,
-        household as Option<MembershipId>
+        household as Option<MembershipId>,
+        running_only
     )
     .fetch_optional(&mut *conn)
     .await
@@ -248,14 +305,60 @@ pub(crate) async fn running_poll(
         own,
         can_vote: row.called && row.status == PollStatus::Open && row.before_deadline,
         outcome: row.outcome.map(outcome_label),
-        certification: match (row.majority, row.cs_size, row.certification_last_day) {
-            (Some(majority), Some(cs_size), Some(last_day)) => Some(Certification {
-                majority,
-                cs_size,
-                last_day,
-            }),
-            _ => None,
-        },
+        certification: certification_of(&mut *conn, row.id, cs_member).await?,
+    }))
+}
+
+/// The latest certification motion of `poll`, as `cs_member` (the viewer,
+/// if on the CS) sees it.
+async fn certification_of(
+    conn: &mut PgConnection,
+    poll: PollId,
+    cs_member: Option<MembershipId>,
+) -> Result<Option<Certification>, AppError> {
+    let Some(row) = sqlx::query!(
+        r#"select m.id, m.majority_required, m.cs_size,
+                  m.status = 'pending' as "pending!",
+                  to_char((m.deadline at time zone 'Europe/Paris') - interval '1 day',
+                          'DD/MM/YYYY') as "last_day!",
+                  to_char(m.resolved_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as settled_on,
+                  (select count(*) from cs_motion_votes v
+                   where v.motion_id = m.id and v.approve) as "approvals!",
+                  array(select v.reason from cs_motion_votes v
+                        where v.motion_id = m.id and not v.approve and v.reason is not null
+                        order by v.cast_at) as "reasons!",
+                  own.approve as "own_approve?",
+                  to_char(own.cast_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as own_on
+           from cs_motions m
+           left join cs_motion_votes own on own.motion_id = m.id and own.membership_id = $2
+           where m.poll_id = $1 and m.kind = 'poll_certification'
+           order by m.created_at desc
+           limit 1"#,
+        poll as PollId,
+        cs_member as Option<MembershipId>
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(AppError::internal)?
+    else {
+        return Ok(None);
+    };
+    let own_decision = match (row.own_approve, row.own_on) {
+        (Some(true), Some(on)) => Some(format!("Vous avez certifié ce résultat le {on}.")),
+        (Some(false), Some(on)) => Some(format!(
+            "Vous avez refusé de certifier ce résultat le {on}."
+        )),
+        _ => None,
+    };
+    Ok(Some(Certification {
+        majority: row.majority_required,
+        cs_size: row.cs_size,
+        last_day: row.last_day,
+        approvals: row.approvals,
+        reasons: row.reasons,
+        settled_on: row.settled_on,
+        viewer_may_decide: cs_member.is_some() && row.pending && own_decision.is_none(),
+        own_decision,
     }))
 }
 

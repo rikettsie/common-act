@@ -1,0 +1,8 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ poll.recipient_first_name }},
+
+Le résultat du vote « {{ poll.title }} » attend votre décision jusqu'au {{ poll.last_day }} inclus. À ce jour : {{ poll.progress() }}.
+
+Passé cette date, le sujet sera signalé à tous les membres comme « en retard de validation ».
+
+Certifier ou refuser : {{ poll.url }}{% endblock %}

@@ -16,7 +16,7 @@ use serde::Deserialize;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
-use crate::domain::enums::{SubjectStatus, SubjectVisibility};
+use crate::domain::enums::{DecisionOutcome, SubjectStatus, SubjectVisibility};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
@@ -442,7 +442,7 @@ async fn page_of_subjects(
     // relevance of a search, or the date the list is sorted by, in seconds.
     let rows = sqlx::query!(
         r#"with listed as (
-               select s.id, s.title, s.status, s.visibility, s.created_at,
+               select s.id, s.title, s.status, s.decision_outcome, s.visibility, s.created_at,
                       u.first_name, u.last_name,
                       (case when s.status = 'pending' and $3 then 0 else 1 end) as grp,
                       (case
@@ -475,11 +475,15 @@ async fn page_of_subjects(
            )
            select l.id as "id!: SubjectId", l.title as "title!",
                   l.status as "status!: SubjectStatus",
+                  l.decision_outcome as "outcome: DecisionOutcome",
                   l.visibility as "visibility!: SubjectVisibility",
                   l.first_name, l.last_name,
                   to_char(l.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
-                  (l.status = 'pending'
-                   and l.created_at < now() - make_interval(days => $4)) as "overdue!",
+                  ((l.status = 'pending'
+                   and l.created_at < now() - make_interval(days => $4))
+                   or exists (select 1 from cs_motions cm
+                              where cm.subject_id = l.id and cm.status = 'pending'
+                                and cm.deadline < now())) as "overdue!",
                   array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id
                         where st.subject_id = l.id order by t.name) as "tags!",
                   l.grp as "grp!", l.sort_key as "sort_key!"
@@ -520,7 +524,7 @@ async fn page_of_subjects(
             title: row.title,
             author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
             created_on: row.created_on,
-            badge: status_badge(row.status),
+            badge: status_badge(row.status, row.outcome),
             overdue: row.overdue,
             private: row.visibility == SubjectVisibility::Private,
             tags: row

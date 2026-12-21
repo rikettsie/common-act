@@ -791,6 +791,241 @@ pub fn poll_closed_email(
     })
 }
 
+/// A closed poll's frozen totals, as emails 10 and 11 show them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrozenResults {
+    /// Tantièmes that voted yes.
+    pub yes: i64,
+    /// Tantièmes that voted no.
+    pub no: i64,
+    /// Tantièmes that abstained.
+    pub abstain: i64,
+    /// Households that voted.
+    pub voters: i64,
+    /// Households called to vote.
+    pub electors: i64,
+    /// The tantièmes of the households that voted, in whole percent.
+    pub turnout_percent: i64,
+}
+
+impl FrozenResults {
+    /// « 1 foyer sur 2 a voté », « 3 foyers sur 4 ont voté ».
+    pub fn turnout(&self) -> String {
+        if self.voters == 1 {
+            format!("1 foyer sur {} a voté", self.electors)
+        } else {
+            format!("{} foyers sur {} ont voté", self.voters, self.electors)
+        }
+    }
+}
+
+/// A certified result as email 10 shows it (`trmails/10-resultat-certifie.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollCertifiedMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// The proposal, as paragraphs.
+    pub proposal: &'a [String],
+    /// Whether the proposal was adopted.
+    pub adopted: bool,
+    /// The outcome, as « proposition adoptée ».
+    pub outcome: &'a str,
+    /// The frozen totals.
+    pub results: &'a FrozenResults,
+    /// The subject's page (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_certified.html")]
+struct PollCertifiedHtml<'a> {
+    poll: &'a PollCertifiedMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_certified.txt")]
+struct PollCertifiedText<'a> {
+    poll: &'a PollCertifiedMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 10 (`trmails/10-resultat-certifie.md`): the CS certified a result.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn poll_certified_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &PollCertifiedMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    let subject = if poll.adopted {
+        format!("Décision adoptée : « {} »", poll.title)
+    } else {
+        format!("Proposition rejetée : « {} »", poll.title)
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject,
+        text: PollCertifiedText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: PollCertifiedHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+/// A refused certification as email 11 shows it
+/// (`trmails/11-resultat-non-certifie.md`): the reasons, unsigned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollNotCertifiedMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// The CS members' reasons for refusing.
+    pub reasons: &'a [String],
+    /// The frozen totals.
+    pub results: &'a FrozenResults,
+    /// The subject's page (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_not_certified.html")]
+struct PollNotCertifiedHtml<'a> {
+    poll: &'a PollNotCertifiedMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/poll_not_certified.txt")]
+struct PollNotCertifiedText<'a> {
+    poll: &'a PollNotCertifiedMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 11 (`trmails/11-resultat-non-certifie.md`): the CS refused to
+/// certify a result; the subject stays open.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn poll_not_certified_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &PollNotCertifiedMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Vote non certifié : « {} »", poll.title),
+        text: PollNotCertifiedText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: PollNotCertifiedHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
+/// A certification still waiting, as email 09 shows it
+/// (`trmails/09-rappel-cs.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CertificationReminderMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subject's title.
+    pub title: &'a str,
+    /// The last day to certify, as « 12/01/2027 ».
+    pub last_day: &'a str,
+    /// Certifications so far.
+    pub approvals: i64,
+    /// Certifications needed.
+    pub majority: i64,
+    /// The subject's page, where to decide (sign-in required).
+    pub url: &'a str,
+}
+
+impl CertificationReminderMention<'_> {
+    /// « 1 certification sur les 2 nécessaires ».
+    pub fn progress(&self) -> String {
+        let noun = if self.approvals == 1 {
+            "certification"
+        } else {
+            "certifications"
+        };
+        format!(
+            "{} {noun} sur les {} nécessaires",
+            self.approvals, self.majority
+        )
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/certification_reminder.html")]
+struct CertificationReminderHtml<'a> {
+    poll: &'a CertificationReminderMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/certification_reminder.txt")]
+struct CertificationReminderText<'a> {
+    poll: &'a CertificationReminderMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 09, certification variant (`trmails/09-rappel-cs.md`): a CS
+/// member has not decided on a result yet.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn certification_reminder_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    poll: &CertificationReminderMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("Rappel : résultat à certifier jusqu'au {}", poll.last_day),
+        text: CertificationReminderText {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+        html: CertificationReminderHtml {
+            poll,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
