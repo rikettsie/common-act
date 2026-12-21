@@ -204,6 +204,11 @@
   .logo { display: inline-flex; flex: none; }
   .logo img:not([hidden]) { display: block; height: auto; }
   .login-logo { margin: 8px 0 4px; }
+  /* The line art has white-filled hands: on a dark ground, invert it into
+     light lines rather than show a white patch. */
+  @media (prefers-color-scheme: dark) {
+    .logo-line-only { filter: invert(1); }
+  }
   .landing-logo { margin: 24px 0 8px; }
 
   /* ——— Text ——— */
