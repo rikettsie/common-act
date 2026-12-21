@@ -93,6 +93,50 @@ async fn changes_are_saved_and_each_recorded_with_old_and_new_values(db: PgPool)
 }
 
 #[sqlx::test]
+async fn the_syndic_firm_address_is_saved_and_recorded(db: PgPool) {
+    let building = building(&db).await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        "/settings/identity",
+        &building.cs_cookie,
+        &[
+            ("name", "demo"),
+            ("address", ""),
+            ("welcome_text", ""),
+            ("syndic_name", "Cabinet Gestion"),
+            ("syndic_address", " 5 avenue du Siège, 75008 Paris "),
+        ],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+    let address: String =
+        sqlx::query_scalar("select syndic_address from communities where id = $1")
+            .bind(building.community.id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(address, "5 avenue du Siège, 75008 Paris");
+    let fields: Vec<String> = events(&db)
+        .await
+        .iter()
+        .map(|data| data["field"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(fields, ["syndic_name", "syndic_address"]);
+    let page = get(
+        &building.app,
+        "demo",
+        "/settings",
+        Some(&building.cs_cookie),
+    )
+    .await;
+    assert!(
+        page.body
+            .contains("value=\"5 avenue du Siège, 75008 Paris\"")
+    );
+}
+
+#[sqlx::test]
 async fn saving_unchanged_values_records_nothing(db: PgPool) {
     let building = building(&db).await;
     building.save("Résidence Démo", "", "", "").await;
