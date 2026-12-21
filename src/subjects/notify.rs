@@ -29,6 +29,7 @@ struct Context {
     date: String,
     title: String,
     visibility: SubjectVisibility,
+    tags: Vec<String>,
     status: SubjectStatus,
     recipient_is_author: bool,
     community_name: String,
@@ -43,6 +44,14 @@ impl Context {
             SubjectVisibility::Private => None,
         }
     }
+
+    /// The tags an email may show: none for a private subject.
+    fn shown_tags(&self) -> &[String] {
+        match self.visibility {
+            SubjectVisibility::Public => &self.tags,
+            SubjectVisibility::Private => &[],
+        }
+    }
 }
 
 async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobError> {
@@ -53,6 +62,8 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "date!",
                   s.title, s.status as "status: SubjectStatus",
                   s.visibility as "visibility: SubjectVisibility",
+                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id
+                        where st.subject_id = s.id order by t.name) as "tags!",
                   (s.author_membership_id = rm.id) as "recipient_is_author!",
                   c.name as community_name, c.subdomain
            from subjects s
@@ -83,6 +94,7 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
         date: row.date,
         title: row.title,
         visibility: row.visibility,
+        tags: row.tags,
         status: row.status,
         recipient_is_author: row.recipient_is_author,
         community_name: row.community_name,
@@ -119,6 +131,7 @@ pub async fn send_subject_pending<M: Mailer>(
         date: &context.date,
         title: context.shown_title(),
         url: &url,
+        tags: context.shown_tags(),
     };
     let to = context
         .email
@@ -155,6 +168,7 @@ pub async fn send_subject_opened<M: Mailer>(
         date: &context.date,
         title: context.shown_title(),
         url: &url,
+        tags: context.shown_tags(),
     };
     let to = context
         .email
@@ -202,6 +216,7 @@ pub async fn send_subject_reminder<M: Mailer>(
         date: &context.date,
         title: context.shown_title(),
         url: &url,
+        tags: context.shown_tags(),
     };
     let to = context
         .email

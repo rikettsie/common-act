@@ -12,7 +12,7 @@ Voir le sujet : {{ subject.url }}
 Un nouveau sujet est ouvert à {{ footer.community_name }} :
 
 {{ title }}
-Proposé par {{ subject.author }}
+Proposé par {{ subject.author }}{% if !subject.tags.is_empty() %} · {{ subject.tags.join(", ") }}{% endif %}
 
 Lire et participer : {{ subject.url }}
 {%- endif %}

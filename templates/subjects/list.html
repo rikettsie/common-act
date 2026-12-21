@@ -13,6 +13,7 @@
       <p class="meta">
         <span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span>
         {% if subject.private %}<span class="badge private">Privé</span>{% endif %}
+        {% for tag in subject.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
         {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
         <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
       </p>

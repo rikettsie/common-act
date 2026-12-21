@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select tag_id as \"id: TagId\" from subject_tags where subject_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TagId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subject_tags",
+            "name": "tag_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c684355ab1a6492d83903467fa9364d536fc03e92a70b8b089546806c81638d9"
+}

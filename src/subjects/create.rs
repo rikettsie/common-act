@@ -22,6 +22,7 @@ use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
 use crate::subjects::participants::{self, ParticipantChoice, choices, chosen};
+use crate::subjects::tags::{self, tag_names};
 use crate::subjects::view::Viewer;
 
 const MAX_TITLE_CHARS: usize = 200;
@@ -42,6 +43,8 @@ struct NewSubjectInput {
     /// `None` when the visibility sent is neither public nor private.
     visibility: Option<SubjectVisibility>,
     ticked: Vec<String>,
+    /// Comma-separated tag names.
+    tags: String,
 }
 
 impl NewSubjectInput {
@@ -62,6 +65,7 @@ impl NewSubjectInput {
                     }
                 }
                 "participant" => input.ticked.push(value),
+                "tags" => input.tags = value,
                 _ => {}
             }
         }
@@ -182,6 +186,10 @@ pub(crate) async fn create_subject(
             Vec::new()
         }
     };
+    let tag_names = tag_names(&input.tags).unwrap_or_else(|tag_errors| {
+        errors.extend(tag_errors);
+        Vec::new()
+    });
     let Some(visibility) = input.visibility.filter(|_| errors.is_empty()) else {
         drop(tx);
         return page(&state, &community, &user, input, errors).await;
@@ -217,6 +225,18 @@ pub(crate) async fn create_subject(
         &people,
     )
     .await?;
+    // Already checked against the limit: a new subject has no tag yet.
+    if let Err(error) = tags::attach(
+        &mut tx,
+        community.id,
+        subject,
+        viewer.membership_id,
+        &tag_names,
+    )
+    .await?
+    {
+        return Err(AppError::internal(error));
+    }
     tell_the_cs(&mut tx, community.id, subject, viewer.membership_id).await?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("subject proposed");

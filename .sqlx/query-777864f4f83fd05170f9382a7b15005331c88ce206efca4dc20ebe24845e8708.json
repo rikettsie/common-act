@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.id as \"id: SubjectId\", s.title, s.status as \"status: SubjectStatus\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $4)) as \"overdue!\",\n                  s.visibility as \"visibility: SubjectVisibility\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.community_id = $1\n             and (s.opened_at is not null or s.author_membership_id = $2 or $3)\n             and (s.visibility = 'public' or s.author_membership_id = $2 or $3\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $2))\n           order by (s.status = 'pending' and $3) desc, s.created_at desc",
+  "query": "select s.id as \"id: SubjectId\", s.title, s.status as \"status: SubjectStatus\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $4)) as \"overdue!\",\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id\n                        where st.subject_id = s.id order by t.name) as \"tags!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.community_id = $1\n             and (s.opened_at is not null or s.author_membership_id = $2 or $3)\n             and (s.visibility = 'public' or s.author_membership_id = $2 or $3\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $2))\n           order by (s.status = 'pending' and $3) desc, s.created_at desc",
   "describe": {
     "columns": [
       {
@@ -106,6 +106,12 @@
             "name": "visibility"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "tags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -124,8 +130,9 @@
       true,
       null,
       null,
-      false
+      false,
+      null
     ]
   },
-  "hash": "153d7dd712c28e1e25da1e3b9213582b6725fdcddf5d001d804aaf2e3a518e27"
+  "hash": "777864f4f83fd05170f9382a7b15005331c88ce206efca4dc20ebe24845e8708"
 }

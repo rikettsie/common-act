@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from subject_tags where subject_id = $1 and tag_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d6da9ecf5b22c6ea8e32d9afec2c451d7c4bf3eb08ee2376165862f06e4f9e95"
+}
