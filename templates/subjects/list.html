@@ -2,6 +2,7 @@
 {% block title %}Sujets{% endblock %}
 {% block content %}
   <h1>Sujets</h1>
+  <p><a class="button" href="/subjects/new">Proposer un sujet</a></p>
   {% if subjects.is_empty() %}
   <p>Aucun sujet pour l'instant.</p>
   {% else %}

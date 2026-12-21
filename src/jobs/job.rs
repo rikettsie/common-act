@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgExecutor;
 
-use crate::domain::ids::{CommunityId, MembershipId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
 use crate::history::CommunityEventId;
 use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
 
@@ -20,6 +20,8 @@ pub enum Job {
     InvitationEmail(InvitationEmail),
     /// Send email 02: an owner invites a co-member.
     CoMemberInvitationEmail(CoMemberInvitationEmail),
+    /// Send email 04: a new subject waits for the CS.
+    SubjectPendingEmail(SubjectEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -76,7 +78,19 @@ pub struct CoMemberInvitationEmail {
     pub owner_membership_id: MembershipId,
 }
 
+/// Payload of the subject emails: which subject, to whom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubjectEmail {
+    /// The community.
+    pub community_id: CommunityId,
+    /// The subject.
+    pub subject_id: SubjectId,
+    /// Who receives this email.
+    pub recipient: MembershipId,
+}
+
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -91,6 +105,7 @@ impl Job {
             Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
             Self::InvitationEmail(_) => INVITATION_EMAIL,
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
+            Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
         }
     }
 
@@ -100,6 +115,7 @@ impl Job {
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
+            Self::SubjectPendingEmail(payload) => serde_json::to_value(payload),
         }
     }
 
@@ -123,6 +139,9 @@ impl Job {
                 .map_err(malformed),
             CO_MEMBER_INVITATION_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::CoMemberInvitationEmail)
+                .map_err(malformed),
+            SUBJECT_PENDING_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectPendingEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }

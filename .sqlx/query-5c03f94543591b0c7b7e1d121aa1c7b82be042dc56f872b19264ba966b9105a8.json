@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id: MembershipId\"\n           from cs_mandates c join memberships m on m.id = c.membership_id\n           where c.community_id = $1 and c.ended_on is null and m.status = 'active'\n             and m.id <> $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5c03f94543591b0c7b7e1d121aa1c7b82be042dc56f872b19264ba966b9105a8"
+}

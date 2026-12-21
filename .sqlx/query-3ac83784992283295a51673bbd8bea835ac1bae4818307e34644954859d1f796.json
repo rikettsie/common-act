@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into subject_events (community_id, subject_id, actor_kind, actor_membership_id, kind, data)\n         values ($1, $2, 'member', $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ac83784992283295a51673bbd8bea835ac1bae4818307e34644954859d1f796"
+}

@@ -8,11 +8,18 @@ use axum::routing::get;
 
 use crate::app::AppState;
 
+pub(crate) mod create;
+pub(crate) mod history;
+pub mod notify;
 pub(crate) mod view;
 
 /// The subject routes.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/subjects", get(view::subject_list))
+        .route(
+            "/subjects/new",
+            get(create::new_subject_form).post(create::create_subject),
+        )
         .route("/subjects/{subject_id}", get(view::subject_page))
 }

@@ -346,6 +346,75 @@ pub fn co_member_invitation_email(
     })
 }
 
+/// A subject as the subject emails (04, 05, 09) mention it: never its
+/// description (`trmails/README.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubjectMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// Who proposed the subject.
+    pub author: &'a str,
+    /// When it was proposed, as « 12/06/2026 ».
+    pub date: &'a str,
+    /// Its title.
+    pub title: &'a str,
+    /// Its page in the application (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_pending.html")]
+struct SubjectPendingHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_pending.txt")]
+struct SubjectPendingText<'a> {
+    subject: &'a SubjectMention<'a>,
+    footer: &'a Footer,
+}
+
+fn members_footer(community_name: &str, privacy_url: &str) -> Footer {
+    Footer {
+        kind: FooterKind::NoPersonalLinks,
+        community_name: community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    }
+}
+
+/// Email 04 (`trmails/04-sujet-en-attente.md`): a new subject waits for
+/// the CS.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_pending_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("À valider : « {} »", subject.title),
+        text: SubjectPendingText {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectPendingHtml {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -553,6 +622,34 @@ mod tests {
             assert!(body.contains("https://demo.commonact.fr/invitation/abc/decline"));
             assert!(body.contains(DO_NOT_FORWARD));
             assert!(!body.contains("tantième"), "no tantièmes in email 02");
+        }
+    }
+
+    fn mention() -> SubjectMention<'static> {
+        SubjectMention {
+            recipient_first_name: "Claire",
+            author: "Alice Martin",
+            date: "20/12/2026",
+            title: "Remplacer l'interphone",
+            url: "https://demo.commonact.fr/subjects/abc",
+        }
+    }
+
+    #[test]
+    fn pending_subject_email_names_the_subject_and_links_to_it() {
+        let email = subject_pending_email(
+            "claire@example.org".parse().unwrap(),
+            "Résidence Démo",
+            "https://demo.commonact.fr/privacy",
+            &mention(),
+        )
+        .unwrap();
+        assert_eq!(email.subject, "À valider : « Remplacer l'interphone »");
+        for body in [&email.text, &email.html] {
+            assert!(body.contains("Bonjour Claire"));
+            assert!(body.contains("Alice Martin a proposé un nouveau sujet le 20/12/2026"));
+            assert!(body.contains("https://demo.commonact.fr/subjects/abc"));
+            assert!(!body.contains(DO_NOT_FORWARD));
         }
     }
 }

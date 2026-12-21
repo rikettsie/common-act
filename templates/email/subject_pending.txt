@@ -1,0 +1,10 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ subject.recipient_first_name }},
+
+{{ subject.author }} a proposé un nouveau sujet le {{ subject.date }} :
+
+{{ subject.title }}
+
+Il est en attente de validation. Un seul membre du conseil syndical suffit pour l'ouvrir.
+
+Voir et valider le sujet : {{ subject.url }}{% endblock %}

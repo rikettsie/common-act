@@ -12,6 +12,7 @@ use crate::jobs::{ClaimedJob, JobError, JobRunner};
 use crate::links::Links;
 use crate::lots::notify::send_tantiemes_changed;
 use crate::mail::Mailer;
+use crate::subjects::notify::send_subject_pending;
 
 /// Runs the application's jobs, with what their handlers need.
 pub struct AppJobRunner<M: Mailer> {
@@ -42,6 +43,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             Job::CoMemberInvitationEmail(payload) => {
                 send_co_member_invitation(&self.db, self.mailer.as_ref(), &self.links, payload)
                     .await
+            }
+            Job::SubjectPendingEmail(payload) => {
+                send_subject_pending(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
         }
     }

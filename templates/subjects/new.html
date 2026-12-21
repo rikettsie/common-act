@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Proposer un sujet{% endblock %}
+{% block content %}
+  <p><a href="/subjects">Sujets</a></p>
+  <h1>Proposer un sujet</h1>
+  <p class="lede">Un membre du conseil syndical le validera avant qu'il soit ouvert à tous. En attendant, vous seul et le conseil syndical le voyez, et vous pouvez le retirer.</p>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/subjects/new">
+    <p>
+      <label for="title">Titre</label>
+      <input id="title" name="title" required maxlength="200" value="{{ form.title }}">
+    </p>
+    <p>
+      <label for="description">Description</label>
+      <textarea id="description" name="description" required rows="10" maxlength="20000">{{ form.description }}</textarea>
+      <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
+    </p>
+    <button type="submit">Proposer le sujet</button>
+  </form>
+{% endblock %}
