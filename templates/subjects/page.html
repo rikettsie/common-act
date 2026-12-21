@@ -17,7 +17,7 @@
     <ul class="tag-list" aria-label="Étiquettes">
       {% for tag in tags %}
       <li>
-        <span class="tag">{{ tag.name }}</span>
+        <a class="tag" href="{{ tag.url }}">{{ tag.name }}</a>
         {% if can_tag %}<form method="post" action="/subjects/{{ subject.id }}/tags/{{ tag.id }}/remove"><button type="submit" class="link" aria-label="Retirer l'étiquette {{ tag.name }}">×</button></form>{% endif %}
       </li>
       {% endfor %}

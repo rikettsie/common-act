@@ -88,12 +88,16 @@ async fn the_author_tags_a_subject_and_everyone_sees_it(db: PgPool) {
     let path = format!("/subjects/{}", building.subject);
     let page = building.page(&db, building.bob, &path).await;
     assert!(
-        page.body.contains("class=\"tag\">Travaux<"),
+        page.body
+            .contains("class=\"tag\" href=\"/subjects?status=all&#38;tag=Travaux\">Travaux<"),
         "{}",
         page.body
     );
     let list = building.page(&db, building.bob, "/subjects").await;
-    assert!(list.body.contains("class=\"tag\">Travaux<"));
+    assert!(
+        list.body
+            .contains("class=\"tag\" href=\"/subjects?tag=Travaux\">Travaux<")
+    );
 }
 
 #[sqlx::test]

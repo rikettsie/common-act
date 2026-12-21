@@ -21,6 +21,7 @@ use crate::domain::ids::{CommunityId, MembershipId, SubjectId, TagId};
 use crate::error::AppError;
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
+use crate::subjects::list::{StatusView, tag_url};
 use crate::subjects::view::{
     PageExtras, ShownSubject, Viewer, render_subject_page, visible_subject,
 };
@@ -34,6 +35,8 @@ const MAX_TAG_CHARS: usize = 40;
 pub(crate) struct TagView {
     pub(crate) id: TagId,
     pub(crate) name: String,
+    /// Every subject with this tag, in the list.
+    pub(crate) url: String,
 }
 
 /// A tag name as typed, trimmed and checked. Commas are refused: the
@@ -126,6 +129,7 @@ pub(crate) async fn tags_of(
         .into_iter()
         .map(|row| TagView {
             id: row.id,
+            url: tag_url(StatusView::All, &row.name),
             name: row.name,
         })
         .collect())
