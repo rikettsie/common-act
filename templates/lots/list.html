@@ -28,7 +28,8 @@
     </tbody>
   </table>
   {% if !owners.is_empty() %}
-  <h2>Propriétaires</h2>
+  <h2 id="owners">Propriétaires</h2>
+  {% if let Some(summary) = declined_summary() %}<p class="declined-summary"><span class="badge declined">{{ summary }}</span> Ils ne reçoivent plus de message ; chacun peut revenir de lui-même depuis la page de connexion.</p>{% endif %}
   {% if !controller_named %}
   <p>Les invitations seront possibles une fois le responsable du traitement des données désigné par l'administrateur de la plateforme (voir la <a href="/privacy">note d'information</a>).</p>
   {% else if has_owners_to_invite() %}
@@ -48,7 +49,7 @@
         <td data-label="Lots">{{ owner.lots.join(", ") }}</td>
         <td data-label="Tantièmes">{{ owner.weight.get() }}</td>
         <td data-label="Téléphones">{% for (number, href) in owner.phone_links() %}<a href="{{ href }}">{{ number }}</a><br>{% endfor %}<a href="/owners/{{ owner.membership_id }}/phones">{% if owner.phone_numbers.is_empty() %}Ajouter{% else %}Modifier{% endif %}</a></td>
-        <td data-label="Statut">{{ owner.status }}</td>
+        <td data-label="Statut">{% if owner.declined %}<span class="badge declined">{{ owner.status }}</span>{% else %}{{ owner.status }}{% endif %}</td>
         <td class="actions">{% if owner.can_invite && controller_named %}<form method="post" action="/owners/{{ owner.membership_id }}/invite"><button type="submit">Inviter</button></form>{% endif %}</td>
       </tr>
       {% endfor %}

@@ -92,6 +92,10 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
             text(data, "subdomain")
         ),
         "setting_changed" => setting(data),
+        "member_return_requested" => format!(
+            "Demande de retour après un refus, nouvelle invitation envoyée : {}",
+            name("membership_id")
+        ),
         "phone_numbers_changed" => format!("Téléphones modifiés : {}", name("membership_id")),
         "syndic_changed" => match text(data, "action") {
             "contact_removed" => format!("Contact du Syndic retiré : {}", name("membership_id")),
