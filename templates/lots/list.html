@@ -55,6 +55,15 @@
   </table>
   {% endif %}
   {% endif %}
+  {% if !lots.is_empty() && !awaiting_lots.is_empty() %}
+  <h2>En attente de lots</h2>
+  <p>Ces propriétaires n'ont encore aucun lot, comme le premier membre du conseil syndical quand la copropriété vient d'ouvrir. Attribuez-leur leurs lots avec « Attribuer un propriétaire » ou « Changer de propriétaire » dans la liste des lots.</p>
+  <ul>
+    {% for owner in awaiting_lots %}
+    <li>{{ owner.name }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if !former_owners.is_empty() %}
   <h2>Propriétaires sans lot</h2>
   <p>Ces personnes ne possèdent plus aucun lot, par exemple après une vente. Les retirer met fin à leur accès ; leurs contributions restent.</p>
