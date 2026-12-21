@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  p.status as \"poll_status: PollStatus\", p.deadline > now() as \"before_deadline!\",\n                  p.question, p.is_anonymous, p.subject_id,\n                  to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  s.title, c.name as community_name, c.subdomain, rm.user_id as \"user_id: UserId\",\n                  e.weight as \"weight?\",\n                  partner.first_name as \"partner_first?\", partner.last_name as \"partner_last?\"\n           from polls p\n           join subjects s on s.id = p.subject_id\n           join communities c on c.id = p.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = p.community_id\n           join users r on r.id = rm.user_id\n           left join poll_electors e\n                  on e.poll_id = p.id\n                 and e.owner_membership_id = coalesce(rm.owner_membership_id, rm.id)\n           -- The other active member of the household, who shares the vote.\n           left join lateral (\n               select pu.first_name, pu.last_name\n               from memberships pm join users pu on pu.id = pm.user_id\n               where pm.status = 'active' and pm.id <> rm.id\n                 and (pm.id = coalesce(rm.owner_membership_id, rm.id)\n                      or pm.owner_membership_id = coalesce(rm.owner_membership_id, rm.id))\n               limit 1\n           ) partner on true\n           where p.id = $1 and p.community_id = $2",
+  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  p.status as \"poll_status: PollStatus\", p.deadline > now() as \"before_deadline!\",\n                  p.question, p.is_anonymous, p.subject_id as \"subject: SubjectId\",\n                  to_char((p.deadline at time zone 'Europe/Paris') - interval '1 day',\n                          'DD/MM/YYYY') as \"last_day!\",\n                  s.title, c.name as community_name, c.subdomain, rm.user_id as \"user_id: UserId\",\n                  e.weight as \"weight?\",\n                  exists (select 1 from poll_votes v\n                          where v.poll_id = p.id\n                            and v.owner_membership_id = e.owner_membership_id) as \"household_voted!\",\n                  (select count(*) from poll_votes v where v.poll_id = p.id) as \"voters!\",\n                  (select count(*) from poll_electors a where a.poll_id = p.id) as \"electors!\",\n                  (select coalesce(sum(a.weight), 0) from poll_votes v\n                   join poll_electors a on a.poll_id = v.poll_id\n                                       and a.owner_membership_id = v.owner_membership_id\n                   where v.poll_id = p.id)::bigint as \"voters_weight!\",\n                  (select coalesce(sum(a.weight), 0) from poll_electors a\n                   where a.poll_id = p.id)::bigint as \"electors_weight!\",\n                  partner.first_name as \"partner_first?\", partner.last_name as \"partner_last?\"\n           from polls p\n           join subjects s on s.id = p.subject_id\n           join communities c on c.id = p.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = p.community_id\n           join users r on r.id = rm.user_id\n           left join poll_electors e\n                  on e.poll_id = p.id\n                 and e.owner_membership_id = coalesce(rm.owner_membership_id, rm.id)\n           -- The other active member of the household, who shares the vote.\n           left join lateral (\n               select pu.first_name, pu.last_name\n               from memberships pm join users pu on pu.id = pm.user_id\n               where pm.status = 'active' and pm.id <> rm.id\n                 and (pm.id = coalesce(rm.owner_membership_id, rm.id)\n                      or pm.owner_membership_id = coalesce(rm.owner_membership_id, rm.id))\n               limit 1\n           ) partner on true\n           where p.id = $1 and p.community_id = $2",
   "describe": {
     "columns": [
       {
@@ -97,7 +97,7 @@
       },
       {
         "ordinal": 7,
-        "name": "subject_id",
+        "name": "subject: SubjectId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -169,6 +169,36 @@
       },
       {
         "ordinal": 14,
+        "name": "household_voted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "voters!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "electors!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "voters_weight!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "electors_weight!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
         "name": "partner_first?",
         "type_info": "Text",
         "origin": {
@@ -179,7 +209,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 20,
         "name": "partner_last?",
         "type_info": "Text",
         "origin": {
@@ -212,9 +242,14 @@
       false,
       false,
       true,
+      null,
+      null,
+      null,
+      null,
+      null,
       true,
       true
     ]
   },
-  "hash": "af756fc8a190ad7a83402340875ca1ef95d529aba0ecc92a685cea8ba55f62e6"
+  "hash": "78059493c9873627a6374b780cd7135994cc86913ef63923c2e72671e65ca4d7"
 }

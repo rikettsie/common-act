@@ -7,8 +7,10 @@ use std::time::Duration;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
-use crate::jobs::job::{InvitationEmail, Job, SubjectEmail, SubjectReminderEmail, enqueue_job};
+use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
+use crate::jobs::job::{
+    InvitationEmail, Job, PollEmail, SubjectEmail, SubjectReminderEmail, enqueue_job,
+};
 
 /// An unanswered invitation is reminded once, this many days after it was sent.
 const INVITATION_REMINDER_AFTER_DAYS: i32 = 10;
@@ -37,6 +39,8 @@ pub struct SweepReport {
     pub invitation_reminders: u64,
     /// Reminders to the CS about pending subjects queued.
     pub subject_reminders: u64,
+    /// Vote reminders to households that have not voted queued.
+    pub vote_reminders: u64,
 }
 
 /// Whether a sweep ran.
@@ -69,8 +73,9 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let recovered = recover_stuck_jobs(&mut tx).await?;
     let purged = purge_old_jobs(&mut tx).await?;
     let invitation_reminders = queue_invitation_reminders(&mut tx).await?;
-    let subject_reminders =
-        queue_subject_reminders(&mut tx, time::OffsetDateTime::now_utc()).await?;
+    let now = time::OffsetDateTime::now_utc();
+    let subject_reminders = queue_subject_reminders(&mut tx, now).await?;
+    let vote_reminders = queue_vote_reminders(&mut tx, now).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -79,6 +84,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         purged,
         invitation_reminders,
         subject_reminders,
+        vote_reminders,
     }))
 }
 
@@ -190,6 +196,56 @@ pub async fn queue_subject_reminders(
         let dedup = format!(
             "subject_reminder:{}:{}:{}",
             reminder.subject, reminder.today, reminder.recipient
+        );
+        if enqueue_job(&mut *conn, &job, Some(&dedup)).await?.is_some() {
+            queued += 1;
+        }
+    }
+    Ok(queued)
+}
+
+/// Queues email 07 for every owner and active co-member of a household
+/// called to vote that has not voted yet, from 9:00 in Paris the day before
+/// the last day, until the vote is over (`trmails/07`). The last day is part
+/// of the key, so a deadline pushed back brings a new reminder.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub async fn queue_vote_reminders(
+    conn: &mut PgConnection,
+    now: time::OffsetDateTime,
+) -> Result<u64, sqlx::Error> {
+    let due = sqlx::query!(
+        r#"select p.id as "poll: PollId", p.community_id as "community: CommunityId",
+                  m.id as "recipient: MembershipId",
+                  ((p.deadline at time zone 'Europe/Paris')::date - 1)::text as "last_day!"
+           from polls p
+           join poll_electors e on e.poll_id = p.id
+           join memberships m on m.status = 'active'
+                              and (m.id = e.owner_membership_id
+                                   or (m.owner_membership_id = e.owner_membership_id
+                                       and m.role = 'co_member'))
+           where p.status = 'open' and p.deadline > $1
+             and $1 >= ((((p.deadline at time zone 'Europe/Paris')::date - 2)::timestamp
+                         + time '09:00') at time zone 'Europe/Paris')
+             and not exists (select 1 from poll_votes v
+                             where v.poll_id = p.id
+                               and v.owner_membership_id = e.owner_membership_id)"#,
+        now
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut queued = 0;
+    for reminder in &due {
+        let job = Job::PollReminderEmail(PollEmail {
+            community_id: reminder.community,
+            poll_id: reminder.poll,
+            recipient: reminder.recipient,
+        });
+        let dedup = format!(
+            "vote_reminder:{}:{}:{}",
+            reminder.poll, reminder.last_day, reminder.recipient
         );
         if enqueue_job(&mut *conn, &job, Some(&dedup)).await?.is_some() {
             queued += 1;

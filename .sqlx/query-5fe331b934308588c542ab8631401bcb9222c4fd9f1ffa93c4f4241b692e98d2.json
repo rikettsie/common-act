@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id as \"poll: PollId\", p.community_id as \"community: CommunityId\",\n                  m.id as \"recipient: MembershipId\",\n                  ((p.deadline at time zone 'Europe/Paris')::date - 1)::text as \"last_day!\"\n           from polls p\n           join poll_electors e on e.poll_id = p.id\n           join memberships m on m.status = 'active'\n                              and (m.id = e.owner_membership_id\n                                   or (m.owner_membership_id = e.owner_membership_id\n                                       and m.role = 'co_member'))\n           where p.status = 'open' and p.deadline > $1\n             and $1 >= ((((p.deadline at time zone 'Europe/Paris')::date - 2)::timestamp\n                         + time '09:00') at time zone 'Europe/Paris')\n             and not exists (select 1 from poll_votes v\n                             where v.poll_id = p.id\n                               and v.owner_membership_id = e.owner_membership_id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "poll: PollId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "community: CommunityId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "community_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "5fe331b934308588c542ab8631401bcb9222c4fd9f1ffa93c4f4241b692e98d2"
+}
