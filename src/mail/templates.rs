@@ -415,6 +415,60 @@ pub fn subject_pending_email(
     })
 }
 
+#[derive(Template)]
+#[template(path = "email/subject_opened.html")]
+struct SubjectOpenedHtml<'a> {
+    subject: &'a SubjectMention<'a>,
+    for_author: bool,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_opened.txt")]
+struct SubjectOpenedText<'a> {
+    subject: &'a SubjectMention<'a>,
+    for_author: bool,
+    footer: &'a Footer,
+}
+
+/// Email 05 (`trmails/05-sujet-ouvert.md`): a subject is open; its author
+/// gets the short variant.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_opened_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectMention<'_>,
+    for_author: bool,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: if for_author {
+            format!("Votre sujet est ouvert : « {} »", subject.title)
+        } else {
+            format!("Nouveau sujet : « {} »", subject.title)
+        },
+        text: SubjectOpenedText {
+            subject,
+            for_author,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectOpenedHtml {
+            subject,
+            for_author,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -651,5 +705,31 @@ mod tests {
             assert!(body.contains("https://demo.commonact.fr/subjects/abc"));
             assert!(!body.contains(DO_NOT_FORWARD));
         }
+    }
+
+    #[test]
+    fn opened_subject_email_has_a_short_variant_for_its_author() {
+        let email = |for_author| {
+            subject_opened_email(
+                "claire@example.org".parse().unwrap(),
+                "Résidence Démo",
+                "https://demo.commonact.fr/privacy",
+                &mention(),
+                for_author,
+            )
+            .unwrap()
+        };
+        let to_members = email(false);
+        assert_eq!(
+            to_members.subject,
+            "Nouveau sujet : « Remplacer l'interphone »"
+        );
+        assert!(to_members.text.contains("Proposé par Alice Martin"));
+        let to_author = email(true);
+        assert_eq!(
+            to_author.subject,
+            "Votre sujet est ouvert : « Remplacer l'interphone »"
+        );
+        assert!(to_author.text.contains("Votre sujet a été validé"));
     }
 }

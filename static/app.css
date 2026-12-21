@@ -239,6 +239,8 @@
   .subjects .title:hover { text-decoration: underline; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--soft); font-size: .9rem; margin: 6px 0 14px; }
   .prose p:last-child { margin-bottom: 0; }
+  .actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; }
+  .actions-row form { margin: 0; }
 
   /* ——— Buttons ——— */
   button, .button {

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  a.first_name as author_first, a.last_name as author_last,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"date!\",\n                  s.title, s.status as \"status: SubjectStatus\",\n                  c.name as community_name, c.subdomain\n           from subjects s\n           join communities c on c.id = s.community_id\n           join memberships am on am.id = s.author_membership_id\n           join users a on a.id = am.user_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           where s.id = $1 and s.community_id = $2",
+  "query": "select r.email::text as \"email?\", r.first_name as recipient_first_name,\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  a.first_name as author_first, a.last_name as author_last,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"date!\",\n                  s.title, s.status as \"status: SubjectStatus\",\n                  (s.author_membership_id = rm.id) as \"recipient_is_author!\",\n                  c.name as community_name, c.subdomain\n           from subjects s\n           join communities c on c.id = s.community_id\n           join memberships am on am.id = s.author_membership_id\n           join users a on a.id = am.user_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           where s.id = $1 and s.community_id = $2",
   "describe": {
     "columns": [
       {
@@ -112,6 +112,12 @@
       },
       {
         "ordinal": 8,
+        "name": "recipient_is_author!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
         "name": "community_name",
         "type_info": "Text",
         "origin": {
@@ -122,7 +128,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "subdomain",
         "type_info": "Text",
         "origin": {
@@ -149,9 +155,10 @@
       null,
       false,
       false,
+      null,
       false,
       false
     ]
   },
-  "hash": "8a774e3ade2498bdb47c8905e70d220c70fffb13390511e1c05ba196ef1baa58"
+  "hash": "b729ddf58dcad72e41e1ea2281c2ac55e15f6cf7eb3573c85c61009755d5f7f2"
 }

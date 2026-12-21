@@ -12,7 +12,7 @@ use crate::jobs::job::SubjectEmail;
 use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
-use crate::mail::templates::{SubjectMention, subject_pending_email};
+use crate::mail::templates::{SubjectMention, subject_opened_email, subject_pending_email};
 
 fn retryable(error: impl std::fmt::Display) -> JobError {
     JobError::Retryable(format!("subject email: {error}"))
@@ -26,6 +26,7 @@ struct Context {
     date: String,
     title: String,
     status: SubjectStatus,
+    recipient_is_author: bool,
     community_name: String,
     subdomain: String,
 }
@@ -37,6 +38,7 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
                   a.first_name as author_first, a.last_name as author_last,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "date!",
                   s.title, s.status as "status: SubjectStatus",
+                  (s.author_membership_id = rm.id) as "recipient_is_author!",
                   c.name as community_name, c.subdomain
            from subjects s
            join communities c on c.id = s.community_id
@@ -66,6 +68,7 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
         date: row.date,
         title: row.title,
         status: row.status,
+        recipient_is_author: row.recipient_is_author,
         community_name: row.community_name,
         subdomain: row.subdomain,
     }))
@@ -107,6 +110,48 @@ pub async fn send_subject_pending<M: Mailer>(
         .map_err(|_| JobError::Permanent("subject email: invalid address".to_owned()))?;
     let message = subject_pending_email(to, &context.community_name, &privacy_url, &mention)
         .map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// Runs the `email.subject_opened` job (email 05): the short variant for
+/// the subject's author, the full one for every other member.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_subject_opened<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    let Some(context) = context(db, job).await? else {
+        tracing::info!("subject email not sent: recipient not active");
+        return Ok(());
+    };
+    let subdomain = Subdomain::from_host_label(&context.subdomain).map_err(retryable)?;
+    let url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
+    let privacy_url = links.community_url(&subdomain, "/privacy");
+    let mention = SubjectMention {
+        recipient_first_name: &context.recipient_first_name,
+        author: &context.author,
+        date: &context.date,
+        title: &context.title,
+        url: &url,
+    };
+    let to = context
+        .email
+        .parse()
+        .map_err(|_| JobError::Permanent("subject email: invalid address".to_owned()))?;
+    let message = subject_opened_email(
+        to,
+        &context.community_name,
+        &privacy_url,
+        &mention,
+        context.recipient_is_author,
+    )
+    .map_err(retryable)?;
     mailer.send(&message).await?;
     Ok(())
 }

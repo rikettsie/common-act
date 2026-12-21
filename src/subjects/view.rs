@@ -143,9 +143,11 @@ pub(crate) async fn subject_list(
 
 /// A subject as its page shows it.
 pub(crate) struct ShownSubject {
+    pub(crate) id: SubjectId,
     pub(crate) title: String,
     pub(crate) paragraphs: Vec<String>,
     pub(crate) author: String,
+    pub(crate) author_id: MembershipId,
     pub(crate) created_on: String,
     pub(crate) status: SubjectStatus,
     pub(crate) overdue: bool,
@@ -165,6 +167,7 @@ pub(crate) async fn visible_subject(
 ) -> Result<ShownSubject, AppError> {
     let row = sqlx::query!(
         r#"select s.title, s.description, s.status as "status: SubjectStatus",
+                  s.author_membership_id as "author_id: MembershipId",
                   u.first_name, u.last_name,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   (s.status = 'pending'
@@ -185,9 +188,11 @@ pub(crate) async fn visible_subject(
     .map_err(AppError::internal)?
     .ok_or(AppError::NotFound)?;
     Ok(ShownSubject {
+        id,
         title: row.title,
         paragraphs: paragraphs(&row.description),
         author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
+        author_id: row.author_id,
         created_on: row.created_on,
         status: row.status,
         overdue: row.overdue,
@@ -200,6 +205,44 @@ struct SubjectPage {
     layout: Layout,
     subject: ShownSubject,
     badge: Badge,
+    can_validate: bool,
+    can_withdraw: bool,
+}
+
+/// What the viewer may do on a pending subject: a CS member validates it,
+/// unless they proposed it and are not alone on the CS; its author may
+/// withdraw it.
+async fn pending_actions(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    subject: &ShownSubject,
+) -> Result<(bool, bool), AppError> {
+    if subject.status != SubjectStatus::Pending {
+        return Ok((false, false));
+    }
+    let is_author = subject.author_id == viewer.membership_id;
+    let can_validate = viewer.is_cs && (!is_author || cs_size(conn, community).await? == 1);
+    Ok((can_validate, is_author))
+}
+
+/// How many members hold a current CS mandate.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn cs_size(
+    conn: &mut PgConnection,
+    community: CommunityId,
+) -> Result<i64, AppError> {
+    sqlx::query_scalar!(
+        r#"select count(*) as "count!" from cs_mandates
+           where community_id = $1 and ended_on is null"#,
+        community as CommunityId
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -214,10 +257,14 @@ pub(crate) async fn subject_page(
         return Err(AppError::NotFound);
     };
     let subject = visible_subject(&mut conn, community.id, viewer, id).await?;
+    let (can_validate, can_withdraw) =
+        pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let page = SubjectPage {
         layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
         badge: status_badge(subject.status),
         subject,
+        can_validate,
+        can_withdraw,
     };
     Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }

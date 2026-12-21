@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set status = 'withdrawn', closed_at = now(), updated_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc4a9d0996a4f81ca3111c29cbd66ca7587fe5e46af3fc678ede1fe57972d585"
+}

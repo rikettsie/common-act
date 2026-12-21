@@ -11,4 +11,19 @@
   <div class="card prose">
     {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
   </div>
+  {% if can_validate || can_withdraw %}
+  <div class="actions-row">
+    {% if can_validate %}
+    <form method="post" action="/subjects/{{ subject.id }}/validate">
+      <button type="submit">Valider et ouvrir le sujet</button>
+    </form>
+    {% endif %}
+    {% if can_withdraw %}
+    <form method="post" action="/subjects/{{ subject.id }}/withdraw">
+      <button type="submit" class="secondary">Retirer mon sujet</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if can_validate %}<p><small>Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.</small></p>{% endif %}
+  {% endif %}
 {% endblock %}

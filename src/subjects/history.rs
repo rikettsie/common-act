@@ -12,12 +12,18 @@ use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 pub(crate) enum SubjectEvent {
     /// Proposed by a member.
     Created,
+    /// Validated by a CS member: now open.
+    Validated,
+    /// Withdrawn by its author while pending.
+    Withdrawn,
 }
 
 impl SubjectEvent {
     fn kind(self) -> &'static str {
         match self {
             Self::Created => "created",
+            Self::Validated => "validated",
+            Self::Withdrawn => "withdrawn",
         }
     }
 }

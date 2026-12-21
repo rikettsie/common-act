@@ -22,6 +22,8 @@ pub enum Job {
     CoMemberInvitationEmail(CoMemberInvitationEmail),
     /// Send email 04: a new subject waits for the CS.
     SubjectPendingEmail(SubjectEmail),
+    /// Send email 05: a subject was opened.
+    SubjectOpenedEmail(SubjectEmail),
 }
 
 /// Payload of [`Job::LoginLinkEmail`].
@@ -91,6 +93,7 @@ pub struct SubjectEmail {
 
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
 const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
+const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
 /// The `jobs.kind` of [`Job::CoMemberInvitationEmail`], also used to count
 /// an owner's recent invitations.
 pub(crate) const CO_MEMBER_INVITATION_EMAIL: &str = "email.co_member_invitation";
@@ -106,6 +109,7 @@ impl Job {
             Self::InvitationEmail(_) => INVITATION_EMAIL,
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
             Self::SubjectPendingEmail(_) => SUBJECT_PENDING_EMAIL,
+            Self::SubjectOpenedEmail(_) => SUBJECT_OPENED_EMAIL,
         }
     }
 
@@ -115,7 +119,9 @@ impl Job {
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
-            Self::SubjectPendingEmail(payload) => serde_json::to_value(payload),
+            Self::SubjectPendingEmail(payload) | Self::SubjectOpenedEmail(payload) => {
+                serde_json::to_value(payload)
+            }
         }
     }
 
@@ -142,6 +148,9 @@ impl Job {
                 .map_err(malformed),
             SUBJECT_PENDING_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectPendingEmail)
+                .map_err(malformed),
+            SUBJECT_OPENED_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::SubjectOpenedEmail)
                 .map_err(malformed),
             other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
         }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5)) as \"overdue!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5)) as \"overdue!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)",
   "describe": {
     "columns": [
       {
@@ -54,6 +54,17 @@
       },
       {
         "ordinal": 3,
+        "name": "author_id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "author_membership_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "first_name",
         "type_info": "Text",
         "origin": {
@@ -64,7 +75,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "last_name",
         "type_info": "Text",
         "origin": {
@@ -75,13 +86,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "created_on!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "overdue!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -100,11 +111,12 @@
       false,
       false,
       false,
+      false,
       true,
       true,
       null,
       null
     ]
   },
-  "hash": "348412648b7df345e78871640983bcb153c2286d55d53fae3f4ca7357182615d"
+  "hash": "9aca07b6209b9cc24dc4ee96ef5d71db8e86ed5b11c62cb8e57e698ee18f49d5"
 }

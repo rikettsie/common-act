@@ -1,0 +1,14 @@
+{% extends "email/layout.html" %}
+{% block title %}Nouveau sujet : « {{ subject.title }} »{% endblock %}
+{% block content %}
+    <p>Bonjour {{ subject.recipient_first_name }},</p>
+    {% if for_author %}
+    <p>Votre sujet a été validé et est maintenant ouvert à tous les membres :</p>
+    <p><strong>{{ subject.title }}</strong></p>
+    <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir le sujet</a></p>
+    {% else %}
+    <p>Un nouveau sujet est ouvert à {{ footer.community_name }} :</p>
+    <p><strong>{{ subject.title }}</strong><br>Proposé par {{ subject.author }}</p>
+    <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Lire et participer</a></p>
+    {% endif %}
+{% endblock %}
