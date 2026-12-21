@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select abandon_reason as \"reason!\" from subjects where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reason!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "abandon_reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5ed806e430108402fdb32504827562d810dc31afa2f4adb416cd2776d65d5f8f"
+}

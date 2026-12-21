@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id from cs_motions\n         where subject_id = $1 and community_id = $2 and kind = 'subject_abandonment'\n           and status = 'pending'\n         for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "86c4bddd50bd83d8bc41d72067ea0ae25ba2d9933b6ec2101d877b4ef32a7bed"
+}

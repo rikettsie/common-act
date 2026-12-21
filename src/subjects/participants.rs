@@ -215,6 +215,7 @@ pub(crate) fn open_to_new_participants(status: SubjectStatus) -> bool {
         | SubjectStatus::HandedToSyndic
         | SubjectStatus::Acknowledged
         | SubjectStatus::Done
+        | SubjectStatus::Closed
         | SubjectStatus::Abandoned
         | SubjectStatus::Withdrawn => false,
     }

@@ -13,7 +13,8 @@ use crate::links::Links;
 use crate::lots::list::display_name;
 use crate::mail::Mailer;
 use crate::mail::templates::{
-    SubjectMention, subject_opened_email, subject_pending_email, subject_reminder_email,
+    SubjectAbandonedMention, SubjectMention, subject_abandoned_email, subject_opened_email,
+    subject_pending_email, subject_reminder_email,
 };
 use crate::subjects::view::OVERDUE_AFTER_DAYS;
 
@@ -231,6 +232,52 @@ pub async fn send_subject_reminder<M: Mailer>(
         OVERDUE_AFTER_DAYS,
     )
     .map_err(retryable)?;
+    mailer.send(&message).await?;
+    Ok(())
+}
+
+/// Runs the `email.subject_abandoned` job: tells the author why the CS
+/// abandoned their subject, unless it was not abandoned after all.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] if the database, the template or the mailer fails.
+pub async fn send_subject_abandoned<M: Mailer>(
+    db: &PgPool,
+    mailer: &M,
+    links: &Links,
+    job: SubjectEmail,
+) -> Result<(), JobError> {
+    let Some(context) = context(db, job).await? else {
+        tracing::info!("subject email not sent: recipient not active");
+        return Ok(());
+    };
+    if context.status != SubjectStatus::Abandoned {
+        tracing::info!("abandonment email not sent: subject not abandoned");
+        return Ok(());
+    }
+    let reason = sqlx::query_scalar!(
+        r#"select abandon_reason as "reason!" from subjects where id = $1"#,
+        job.subject_id as SubjectId
+    )
+    .fetch_one(db)
+    .await
+    .map_err(retryable)?;
+    let subdomain = Subdomain::from_host_label(&context.subdomain).map_err(retryable)?;
+    let url = links.community_url(&subdomain, &format!("/subjects/{}", job.subject_id));
+    let privacy_url = links.community_url(&subdomain, "/privacy");
+    let mention = SubjectAbandonedMention {
+        recipient_first_name: &context.recipient_first_name,
+        title: context.shown_title(),
+        reason: &reason,
+        url: &url,
+    };
+    let to = context
+        .email
+        .parse()
+        .map_err(|_| JobError::Permanent("subject email: invalid address".to_owned()))?;
+    let message = subject_abandoned_email(to, &context.community_name, &privacy_url, &mention)
+        .map_err(retryable)?;
     mailer.send(&message).await?;
     Ok(())
 }

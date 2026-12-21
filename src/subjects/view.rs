@@ -29,6 +29,9 @@ use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
+use crate::subjects::ending::{
+    Abandonment, is_busy, may_close, may_propose_abandonment, may_reopen, pending_abandonment,
+};
 use crate::subjects::participants::{
     ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
 };
@@ -97,6 +100,7 @@ pub(crate) fn status_badge(status: SubjectStatus, outcome: Option<DecisionOutcom
         SubjectStatus::HandedToSyndic => ("Transmis au Syndic", "poll"),
         SubjectStatus::Acknowledged => ("Pris en compte par le Syndic", "poll"),
         SubjectStatus::Done => ("Réalisé", "done"),
+        SubjectStatus::Closed => ("Clos", "wait"),
         SubjectStatus::Abandoned => ("Abandonné", "wait"),
         SubjectStatus::Withdrawn => ("Retiré par son auteur", "wait"),
     };
@@ -115,6 +119,12 @@ pub(crate) struct ShownSubject {
     pub(crate) overdue: bool,
     /// Adopted or rejected, once decided.
     pub(crate) outcome: Option<DecisionOutcome>,
+    /// When it closed, was decided, abandoned or withdrawn, as « 12/01/2027 ».
+    pub(crate) closed_on: Option<String>,
+    /// The note left when closing it.
+    pub(crate) closing_note: Option<String>,
+    /// Why the CS abandoned it.
+    pub(crate) abandon_reason: Option<String>,
     /// When its author last corrected it.
     pub(crate) edited_on: Option<String>,
     pub(crate) visibility: SubjectVisibility,
@@ -151,7 +161,9 @@ pub(crate) async fn visible_subject(
                   (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
                    from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,
                   s.visibility as "visibility: SubjectVisibility",
-                  s.decision_outcome as "outcome: DecisionOutcome"
+                  s.decision_outcome as "outcome: DecisionOutcome",
+                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,
+                  s.closing_note, s.abandon_reason
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -182,6 +194,9 @@ pub(crate) async fn visible_subject(
         edited_on: row.edited_on,
         visibility: row.visibility,
         outcome: row.outcome,
+        closed_on: row.closed_on,
+        closing_note: row.closing_note,
+        abandon_reason: row.abandon_reason,
     })
 }
 
@@ -213,6 +228,10 @@ struct SubjectPage {
     poll: Option<PollView>,
     can_open_poll: bool,
     can_edit_poll: bool,
+    can_close: bool,
+    can_reopen: bool,
+    can_propose_abandonment: bool,
+    abandonment: Option<Abandonment>,
 }
 
 impl SubjectPage {
@@ -276,6 +295,15 @@ pub(crate) struct PageExtras {
     /// A refused certification decision: the reason as typed, and why.
     pub(crate) certification_draft: String,
     pub(crate) certification_error: Option<String>,
+    /// A refused closing: the note as typed, and why.
+    pub(crate) closing_draft: String,
+    pub(crate) closing_error: Option<String>,
+    /// A refused abandonment proposal: the reason as typed, and why.
+    pub(crate) abandon_draft: String,
+    pub(crate) abandon_error: Option<String>,
+    /// A refused opposition to an abandonment: the reason, and why.
+    pub(crate) abandon_vote_draft: String,
+    pub(crate) abandon_vote_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -339,6 +367,11 @@ pub(crate) async fn render_subject_page(
     let can_edit_poll = poll
         .as_ref()
         .is_some_and(|poll| may_edit(viewer, &subject, poll.status));
+    let busy = is_busy(&mut conn, id).await?;
+    let can_close = !busy && may_close(viewer, &subject);
+    let can_reopen = may_reopen(viewer, &subject);
+    let can_propose_abandonment = !busy && may_propose_abandonment(viewer, &subject);
+    let abandonment = pending_abandonment(&mut conn, id, cs_member).await?;
     let tags = tags_of(&mut conn, id).await?;
     let can_tag = may_tag(viewer, &subject);
     let tag_suggestions = if can_tag {
@@ -356,6 +389,9 @@ pub(crate) async fn render_subject_page(
         || extras.participant_error.is_some()
         || extras.tag_error.is_some()
         || extras.certification_error.is_some()
+        || extras.closing_error.is_some()
+        || extras.abandon_error.is_some()
+        || extras.abandon_vote_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -381,6 +417,10 @@ pub(crate) async fn render_subject_page(
         history,
         poll,
         can_open_poll,
+        can_close,
+        can_reopen,
+        can_propose_abandonment,
+        abandonment,
         can_edit_poll,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())

@@ -29,13 +29,14 @@ use crate::subjects::view::{Badge, OVERDUE_AFTER_DAYS, Viewer, status_badge};
 const PAGE_SIZE: usize = 100;
 
 /// Every subject status (a test checks none is missing).
-const STATUSES: [SubjectStatus; 8] = [
+const STATUSES: [SubjectStatus; 9] = [
     SubjectStatus::Pending,
     SubjectStatus::Open,
     SubjectStatus::Decided,
     SubjectStatus::HandedToSyndic,
     SubjectStatus::Acknowledged,
     SubjectStatus::Done,
+    SubjectStatus::Closed,
     SubjectStatus::Abandoned,
     SubjectStatus::Withdrawn,
 ];
@@ -53,7 +54,7 @@ pub(crate) enum StatusView {
     Current,
     /// Decided, handed to the Syndic, acknowledged or done.
     Decided,
-    /// Abandoned or withdrawn.
+    /// Ended without a decision: closed, abandoned or withdrawn.
     Closed,
     All,
 }
@@ -86,7 +87,7 @@ impl StatusView {
         match self {
             Self::Current => "En cours",
             Self::Decided => "Décidés",
-            Self::Closed => "Abandonnés ou retirés",
+            Self::Closed => "Clos, abandonnés ou retirés",
             Self::All => "Tous",
         }
     }
@@ -99,7 +100,9 @@ impl StatusView {
             | SubjectStatus::HandedToSyndic
             | SubjectStatus::Acknowledged
             | SubjectStatus::Done => Self::Decided,
-            SubjectStatus::Abandoned | SubjectStatus::Withdrawn => Self::Closed,
+            SubjectStatus::Closed | SubjectStatus::Abandoned | SubjectStatus::Withdrawn => {
+                Self::Closed
+            }
         }
     }
 

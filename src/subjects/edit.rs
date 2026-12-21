@@ -29,6 +29,7 @@ pub(crate) fn editable(status: SubjectStatus) -> bool {
         | SubjectStatus::HandedToSyndic
         | SubjectStatus::Acknowledged
         | SubjectStatus::Done
+        | SubjectStatus::Closed
         | SubjectStatus::Abandoned
         | SubjectStatus::Withdrawn => false,
     }

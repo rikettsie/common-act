@@ -17,6 +17,7 @@
                 "handed_to_syndic",
                 "acknowledged",
                 "done",
+                "closed",
                 "abandoned",
                 "withdrawn"
               ]

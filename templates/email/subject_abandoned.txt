@@ -1,0 +1,10 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ subject.recipient_first_name }},
+
+Le conseil syndical a abandonné {% if let Some(title) = subject.title %}votre sujet « {{ title }} »{% else %}votre sujet privé{% endif %}, à la majorité de ses membres.
+
+Motif : {{ subject.reason }}
+
+Le sujet reste consultable, et vous pouvez toujours y commenter.
+
+Voir le sujet : {{ subject.url }}{% endblock %}

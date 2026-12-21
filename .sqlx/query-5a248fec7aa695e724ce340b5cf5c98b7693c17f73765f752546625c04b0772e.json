@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select cs_size, majority_required from cs_motions where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cs_size",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "cs_size"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "majority_required",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "majority_required"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "5a248fec7aa695e724ce340b5cf5c98b7693c17f73765f752546625c04b0772e"
+}

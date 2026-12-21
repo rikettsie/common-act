@@ -1026,6 +1026,70 @@ pub fn certification_reminder_email(
     })
 }
 
+/// An abandoned subject, as its author's email shows it
+/// (`trmails/17-sujet-abandonne.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubjectAbandonedMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// Its title; `None` for a private subject, whose title never leaves
+    /// the application.
+    pub title: Option<&'a str>,
+    /// The CS's reason.
+    pub reason: &'a str,
+    /// The subject's page (sign-in required).
+    pub url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_abandoned.html")]
+struct SubjectAbandonedHtml<'a> {
+    subject: &'a SubjectAbandonedMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/subject_abandoned.txt")]
+struct SubjectAbandonedText<'a> {
+    subject: &'a SubjectAbandonedMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 17 (`trmails/17-sujet-abandonne.md`): the CS abandoned the
+/// recipient's subject, with its reason.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn subject_abandoned_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    subject: &SubjectAbandonedMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    let title = match subject.title {
+        Some(title) => format!("Sujet abandonné : « {title} »"),
+        None => "Votre sujet privé a été abandonné".to_owned(),
+    };
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: title,
+        text: SubjectAbandonedText {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+        html: SubjectAbandonedHtml {
+            subject,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
