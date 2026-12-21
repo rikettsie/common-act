@@ -255,7 +255,7 @@ async fn template_can_be_downloaded(db: PgPool) {
     assert_eq!(reply.status, StatusCode::OK);
     assert_eq!(
         reply.body,
-        "\u{feff}lot;description;tantiemes;nom;prenom;email\r\n"
+        "\u{feff}lot;description;tantiemes;nom;prenom;email;telephones\r\n"
     );
 }
 

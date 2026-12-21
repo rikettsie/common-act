@@ -3,6 +3,7 @@
 
 pub mod enums;
 pub mod ids;
+pub(crate) mod phone;
 pub mod poll_outcome;
 pub mod subdomain;
 pub mod tantiemes;

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: MembershipId\", contact_phone_numbers as \"numbers!\"\n           from memberships\n           where community_id = $1 and role = 'owner' and contact_phone_numbers is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "numbers!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "16938b05ee6ce79a89b86da1dfc8a464bb74f3a0b76dc0b6a400c49667dabdb9"
+}

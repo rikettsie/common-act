@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select contact_phone_numbers from memberships\n           where id = $1 and community_id = $2 and role = 'owner'\n             and status in ('listed', 'invited', 'active')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c51e56834961a191c81f1bbe2c9cbd9f9c7e6cb909278fb8eb5fab7886a9746d"
+}

@@ -11,8 +11,10 @@ use crate::app::AppState;
 use crate::auth::cs_member::CsMember;
 use crate::domain::enums::MembershipStatus;
 use crate::domain::ids::{CommunityId, LotId, MembershipId};
+use crate::domain::phone::phone_links;
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::error::AppError;
+use crate::household::phones::numbers_by_owner;
 use crate::layout::{Layout, Section};
 use crate::privacy::data_controller;
 
@@ -50,6 +52,14 @@ struct OwnerSummary {
     can_invite: bool,
     lots: Vec<String>,
     weight: TantiemesTotal,
+    /// Their phone numbers, which only the CS sees (0041).
+    phone_numbers: Vec<String>,
+}
+
+impl OwnerSummary {
+    fn phone_links(&self) -> Vec<(&str, String)> {
+        phone_links(&self.phone_numbers)
+    }
 }
 
 /// An owner who owns no lot today.
@@ -217,6 +227,7 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
                         can_invite: owner.status == MembershipStatus::Listed,
                         lots: Vec::new(),
                         weight: TantiemesTotal::ZERO,
+                        phone_numbers: Vec::new(),
                     },
                 ));
                 summaries.len() - 1
@@ -288,9 +299,18 @@ pub(crate) async fn render_lots_page(
     } else {
         StatusCode::OK
     };
+    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    let mut phones = numbers_by_owner(&mut conn, cs.community.id).await?;
+    drop(conn);
     let page = LotsPage {
         layout: Layout::cs(&cs, Section::Lots),
-        owners: owner_summaries(&lots)?,
+        owners: owner_summaries(&lots)?
+            .into_iter()
+            .map(|mut owner| {
+                owner.phone_numbers = phones.remove(&owner.membership_id).unwrap_or_default();
+                owner
+            })
+            .collect(),
         total: total_tantiemes(&lots)?,
         lots,
         former_owners,

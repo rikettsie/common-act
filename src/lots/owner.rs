@@ -18,6 +18,7 @@ use crate::app::AppState;
 use crate::auth::cs_member::CsMember;
 use crate::domain::enums::MembershipRole;
 use crate::domain::ids::{CommunityId, LotId, LotOwnershipId, MembershipId};
+use crate::domain::phone::phone_numbers;
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
 use crate::layout::{Layout, Section};
@@ -34,6 +35,9 @@ pub(crate) struct OwnerForm {
     last_name: String,
     first_name: String,
     email: String,
+    /// A new person's phone numbers, one per line (0041).
+    #[serde(default)]
+    phone_numbers: String,
 }
 
 /// An owner offered in the list.
@@ -75,6 +79,7 @@ enum NewOwner {
     Person {
         email: lettre::Address,
         name: PersonName,
+        phone_numbers: Option<Vec<String>>,
     },
 }
 
@@ -181,18 +186,23 @@ fn read_new_owner(form: &OwnerForm) -> Result<NewOwner, Vec<String>> {
     let email = fields::email(&form.email);
     let last_name = fields::person_name(&form.last_name, "Nom");
     let first_name = fields::person_name(&form.first_name, "Prénom");
-    match (email, last_name, first_name) {
-        (Ok(email), Ok(last_name), Ok(first_name)) => Ok(NewOwner::Person {
+    let phones = phone_numbers(&form.phone_numbers);
+    match (email, last_name, first_name, phones) {
+        (Ok(email), Ok(last_name), Ok(first_name), Ok(phone_numbers)) => Ok(NewOwner::Person {
             email,
             name: PersonName {
                 first_name,
                 last_name,
             },
+            phone_numbers,
         }),
-        (email, last_name, first_name) => Err([email.err(), last_name.err(), first_name.err()]
-            .into_iter()
-            .flatten()
-            .collect()),
+        (email, last_name, first_name, phones) => {
+            Err([email.err(), last_name.err(), first_name.err()]
+                .into_iter()
+                .flatten()
+                .chain(phones.err().into_iter().flatten())
+                .collect())
+        }
     }
 }
 
@@ -288,7 +298,11 @@ async fn resolve_owner(
                 Err("Propriétaire inconnu.".to_owned())
             })
         }
-        NewOwner::Person { email, name } => {
+        NewOwner::Person {
+            email,
+            name,
+            phone_numbers,
+        } => {
             let other_role = sqlx::query_scalar!(
                 r#"select m.role as "role: MembershipRole" from memberships m
                    join users u on u.id = m.user_id
@@ -307,7 +321,18 @@ async fn resolve_owner(
             let user = find_or_create_user(conn, &email, Some(&name))
                 .await
                 .map_err(AppError::internal)?;
-            Ok(Ok(owner_membership(conn, community, user).await?))
+            let membership = owner_membership(conn, community, user).await?;
+            // An owner already listed keeps the numbers they have.
+            sqlx::query!(
+                "update memberships set contact_phone_numbers = $2
+                 where id = $1 and contact_phone_numbers is null",
+                membership as MembershipId,
+                phone_numbers.as_deref()
+            )
+            .execute(&mut *conn)
+            .await
+            .map_err(AppError::internal)?;
+            Ok(Ok(membership))
         }
     }
 }

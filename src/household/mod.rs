@@ -10,6 +10,7 @@ use crate::app::AppState;
 pub(crate) mod co_member;
 pub mod email;
 pub(crate) mod page;
+pub(crate) mod phones;
 
 /// The household routes.
 pub(crate) fn routes() -> Router<AppState> {
@@ -20,4 +21,5 @@ pub(crate) fn routes() -> Router<AppState> {
             "/household/co-member/remove",
             post(co_member::remove_household_co_member),
         )
+        .route("/household/phones", post(phones::save_own_numbers))
 }

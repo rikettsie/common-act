@@ -309,7 +309,18 @@ async fn store(
         let user = find_or_create_user(conn, &owner.email, Some(&owner.name))
             .await
             .map_err(AppError::internal)?;
-        owners.push(owner_membership(conn, community, user).await?);
+        let membership = owner_membership(conn, community, user).await?;
+        if !owner.phone_numbers.is_empty() {
+            sqlx::query!(
+                "update memberships set contact_phone_numbers = $2 where id = $1",
+                membership as MembershipId,
+                &owner.phone_numbers
+            )
+            .execute(&mut *conn)
+            .await
+            .map_err(AppError::internal)?;
+        }
+        owners.push(membership);
     }
     for lot in &file.lots {
         let owner = lot.owner.map(|index| owners[index]);
