@@ -336,3 +336,32 @@ async fn worker_finishes_the_job_in_progress_on_shutdown(db: PgPool) {
         .unwrap();
     assert_eq!(row(&db, id).await.status, JobStatus::Done);
 }
+
+#[sqlx::test]
+async fn a_kind_unknown_to_this_version_is_left_for_a_newer_one(db: PgPool) {
+    use common_act::config::Config;
+    use common_act::jobs::runner::AppJobRunner;
+    use common_act::links::Links;
+    use common_act::mail::fake::FakeMailer;
+
+    // As during a deployment: a newer instance queued a kind this one does
+    // not know yet. The job must come back later, not die.
+    let id = add(&db, "email.from_a_newer_version").await;
+    let config = Config::from_lookup(|name| match name {
+        "DATABASE_URL" => Some("postgres://unused/none".to_owned()),
+        _ => None,
+    })
+    .unwrap();
+    let runner = Arc::new(AppJobRunner::new(
+        db.clone(),
+        Arc::new(FakeMailer::default()),
+        Links::from_config(&config),
+    ));
+    process_next(&db, &runner, "old-instance", &WorkerSettings::default())
+        .await
+        .unwrap();
+    let job = row(&db, id).await;
+    assert_eq!(job.status, JobStatus::Pending);
+    assert_eq!(job.attempts, 1);
+    assert!(job.seconds_until_run > 0.0, "retried later");
+}

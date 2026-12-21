@@ -144,8 +144,10 @@ impl Job {
     ///
     /// # Errors
     ///
-    /// Returns [`JobError::Permanent`] for an unknown kind or a malformed
-    /// payload: retrying would never help.
+    /// Returns [`JobError::Permanent`] for a malformed payload: retrying
+    /// would never help. Returns [`JobError::Retryable`] for an unknown kind:
+    /// a newer instance of the application, running alongside during a
+    /// deployment, may know it.
     pub fn from_claimed(job: &ClaimedJob) -> Result<Self, JobError> {
         let malformed = |_| JobError::Permanent(format!("malformed payload for {}", job.kind));
         match job.kind.as_str() {
@@ -170,7 +172,9 @@ impl Job {
             SUBJECT_REMINDER_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::SubjectReminderEmail)
                 .map_err(malformed),
-            other => Err(JobError::Permanent(format!("unknown job kind {other:?}"))),
+            // Another instance of the application, newer than this one, may
+            // know this kind (during a deployment): leave it for it to run.
+            other => Err(JobError::Retryable(format!("unknown job kind {other:?}"))),
         }
     }
 }
@@ -293,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_kind_is_a_permanent_failure() {
+    fn unknown_kind_is_retried_for_a_newer_instance() {
         let claimed = ClaimedJob {
             id: JobId(1),
             kind: "nothing.known".to_owned(),
@@ -302,7 +306,7 @@ mod tests {
         };
         assert!(matches!(
             Job::from_claimed(&claimed),
-            Err(JobError::Permanent(_))
+            Err(JobError::Retryable(_))
         ));
     }
 }
