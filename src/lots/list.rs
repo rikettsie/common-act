@@ -42,6 +42,8 @@ pub(crate) struct OwnerView {
     pub(crate) unanswered: bool,
     /// Whether their household has an active co-member.
     pub(crate) has_co_member: bool,
+    /// When they declined their invitation, as a date in Paris.
+    pub(crate) declined_on: Option<String>,
 }
 
 /// One owner's line in the summary.
@@ -50,6 +52,8 @@ struct OwnerSummary {
     name: String,
     status: String,
     can_invite: bool,
+    /// They declined: shown as a badge, and counted above the list.
+    declined: bool,
     lots: Vec<String>,
     weight: TantiemesTotal,
     /// Their phone numbers, which only the CS sees (0041).
@@ -132,6 +136,10 @@ pub(crate) async fn current_lots<'c>(
                   to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as reminded_on,
                   coalesce(m.invited_at < now() - interval '90 days', false) as "unanswered!",
+                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
+                   from community_events e
+                   where e.kind = 'member_declined' and e.community_id = l.community_id
+                     and e.data->>'membership_id' = m.id::text) as declined_on,
                   exists (select 1 from memberships cm
                           where cm.owner_membership_id = m.id and cm.status = 'active')
                       as "has_co_member!"
@@ -165,6 +173,7 @@ pub(crate) async fn current_lots<'c>(
                     reminded_on: row.reminded_on,
                     unanswered: row.unanswered,
                     has_co_member: row.has_co_member,
+                    declined_on: row.declined_on.clone(),
                 }),
         })
         .collect())
@@ -198,7 +207,10 @@ fn status_label(owner: &OwnerView) -> String {
             "membre de l'espace, avec un co-membre".to_owned()
         }
         MembershipStatus::Active => "membre de l'espace".to_owned(),
-        MembershipStatus::Declined => "a refusé l'invitation".to_owned(),
+        MembershipStatus::Declined => match &owner.declined_on {
+            Some(date) => format!("A refusé le {date}"),
+            None => "A refusé".to_owned(),
+        },
         MembershipStatus::Removed => "retrait enregistré".to_owned(),
     }
 }
@@ -225,6 +237,7 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
                         name: owner.name.clone(),
                         status: status_label(owner),
                         can_invite: owner.status == MembershipStatus::Listed,
+                        declined: owner.status == MembershipStatus::Declined,
                         lots: Vec::new(),
                         weight: TantiemesTotal::ZERO,
                         phone_numbers: Vec::new(),
@@ -265,6 +278,15 @@ struct LotsPage {
 impl LotsPage {
     fn has_owners_to_invite(&self) -> bool {
         self.owners.iter().any(|owner| owner.can_invite)
+    }
+
+    /// « 2 propriétaires ont refusé l'invitation », or nothing.
+    fn declined_summary(&self) -> Option<String> {
+        match self.owners.iter().filter(|owner| owner.declined).count() {
+            0 => None,
+            1 => Some("1 propriétaire a refusé l'invitation".to_owned()),
+            count => Some(format!("{count} propriétaires ont refusé l'invitation")),
+        }
     }
 }
 

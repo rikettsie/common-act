@@ -8,6 +8,7 @@ use crate::app::AppState;
 
 pub(crate) mod answer;
 pub mod email;
+pub(crate) mod rejoin;
 pub(crate) mod removal;
 pub(crate) mod send;
 
@@ -15,6 +16,10 @@ pub(crate) mod send;
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/owners/invite", post(send::invite_all))
+        .route(
+            "/rejoin",
+            get(rejoin::rejoin_form).post(rejoin::ask_to_rejoin),
+        )
         .route("/owners/{membership_id}/invite", post(send::invite_owner))
         .route(
             "/owners/{membership_id}/phones",

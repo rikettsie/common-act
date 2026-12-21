@@ -245,6 +245,7 @@
   .badge.poll { background: var(--poll-bg); color: var(--poll-ink); }
   .badge.done { background: var(--done-bg); color: var(--done-ink); }
   .badge.private { background: var(--ink); color: var(--bg); }
+  .badge.declined { background: var(--alert-bg); color: var(--alert-ink); }
   /* A rectangle framed in the text colour, unlike the pill-shaped status
      badges, so a tag reads clearly as a label. */
   .tag {
