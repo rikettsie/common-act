@@ -8,7 +8,7 @@
     {% for error in errors %}<li>{{ error }}</li>{% endfor %}
   </ul>
   {% endif %}
-  <form method="post" action="/settings/identity">
+  <form method="post" action="/settings/identity" data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}>
     <h2>Copropriété</h2>
     <p><label for="name">Nom</label> <input id="name" name="name" required maxlength="120" value="{{ form.name }}"></p>
     <p><label for="address">Adresse</label> <input id="address" name="address" maxlength="300" value="{{ form.address }}"></p>
@@ -30,7 +30,7 @@
     <li>
       {{ contact.name }}{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %} ({{ contact.email }})
       {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
-      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}">
+      <form method="post" action="/settings/syndic-contacts/{{ contact.id }}" data-track-changes>
         <label for="job_title-{{ contact.id }}">Fonction</label>
         <input id="job_title-{{ contact.id }}" name="job_title" maxlength="100" value="{% if let Some(job_title) = contact.job_title %}{{ job_title }}{% endif %}">
         <label for="description-{{ contact.id }}">Description</label>

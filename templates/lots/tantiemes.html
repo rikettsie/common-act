@@ -5,7 +5,7 @@
   <h1>Tantièmes du lot {{ lot_number }}</h1>
   <p>Valeur actuelle : {{ current }} tantièmes généraux.</p>
   {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
-  <form method="post" action="/lots/{{ lot_id }}/tantiemes">
+  <form method="post" action="/lots/{{ lot_id }}/tantiemes" data-track-changes{% if error.is_some() %} data-unsaved{% endif %}>
     <label for="tantiemes">Nouvelle valeur</label>
     <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ value }}">
     <button type="submit">Enregistrer</button>

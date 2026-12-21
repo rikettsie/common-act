@@ -29,6 +29,7 @@
   --on-accent: light-dark(#ffffff, #111233);
   --yes: light-dark(#3a3fa0, #9ea3ff);
   --no: light-dark(#bb7f0d, #f0b44a);
+  --changed: light-dark(#bb7f0d, #f0b44a);
   --abstain: light-dark(#bfc0cf, #5a5760);
   --track: light-dark(#e6e6f0, #323036);
   --alert-bg: light-dark(#fdeccf, #4a3510);
@@ -285,9 +286,13 @@
   }
   button.link { min-height: 0; border: 0; background: none; color: var(--accent); font-weight: 400; }
   button:hover, .button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .no-changes { display: block; margin-top: 6px; color: var(--soft); }
+  .no-changes[hidden] { display: none; }
 
   /* ——— Forms ——— */
   label { display: block; font-weight: 700; margin: 0 0 4px; }
+  label[data-changed]::after { content: " · modifié"; color: var(--alert-ink); font-weight: 400; font-size: .85em; }
   input[type="checkbox"] + label { display: inline; font-weight: 400; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   select, textarea {
@@ -307,6 +312,10 @@
   input:focus-visible, select:focus-visible, textarea:focus-visible {
     border-color: var(--accent);
   }
+  /* A field edited but not saved yet (static/js/forms.js); after the field
+     rules above, with as much specificity, so its border wins. */
+  input[data-changed]:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select[data-changed], textarea[data-changed] { border-left: 6px solid var(--changed); }
   input[type="checkbox"] { width: 22px; height: 22px; vertical-align: -5px; margin: 0 8px 0 0; accent-color: var(--accent); }
   input[type="file"] { font: inherit; padding: 8px 0; }
   form p { margin: 0 0 16px; }

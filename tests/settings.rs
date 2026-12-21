@@ -117,6 +117,38 @@ async fn empty_name_or_too_long_values_are_refused(db: PgPool) {
     assert!(events(&db).await.is_empty());
 }
 
+/// The identity form, as `<form …>` up to its closing tag.
+fn identity_form(body: &str) -> &str {
+    let start = body
+        .find("<form method=\"post\" action=\"/settings/identity\"")
+        .unwrap();
+    &body[start..start + body[start..].find("</form>").unwrap()]
+}
+
+#[sqlx::test]
+async fn the_settings_form_waits_for_a_change_before_saving(db: PgPool) {
+    let building = building(&db).await;
+    let page = get(
+        &building.app,
+        "demo",
+        "/settings",
+        Some(&building.cs_cookie),
+    )
+    .await;
+    let form = identity_form(&page.body);
+    assert!(form.contains("data-track-changes"), "{form}");
+    assert!(!form.contains("data-unsaved"), "{form}");
+}
+
+#[sqlx::test]
+async fn a_refused_save_keeps_the_settings_form_ready_to_save(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building.save(" ", "", "", "").await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let form = identity_form(&reply.body);
+    assert!(form.contains("data-track-changes data-unsaved"), "{form}");
+}
+
 #[sqlx::test]
 async fn welcome_text_appears_on_the_home_page_as_escaped_paragraphs(db: PgPool) {
     let building = building(&db).await;
