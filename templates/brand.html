@@ -9,3 +9,7 @@
   <img class="logo-print" hidden src="{{ layout.asset("brand/logo-line.svg") }}" alt="" width="{{ size }}" height="{{ size }}">
 </span>
 {%- endmacro -%}
+{#- The line art alone, on screen and in print: for discreet places such as the footer. -#}
+{%- macro line_logo(layout, size, class) -%}
+<span class="logo {{ class }}"><img class="logo-line-only" src="{{ layout.asset("brand/logo-line.svg") }}" alt="" width="{{ size }}" height="{{ size }}"></span>
+{%- endmacro -%}
