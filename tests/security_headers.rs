@@ -99,3 +99,32 @@ fn no_page_template_has_inline_script_or_style() {
         "inline script or style in {offenders:?}"
     );
 }
+
+/// What a browser sends for a form when the referrer policy hides the
+/// origin: the login form must still go through.
+#[sqlx::test]
+async fn a_form_sent_with_a_null_origin_by_the_same_site_goes_through(db: PgPool) {
+    support::community(&db, "demo").await;
+    let send = |fetch_site: &'static str| {
+        let db = db.clone();
+        async move {
+            app(&db)
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri("/login")
+                        .header(HOST, "demo.localhost")
+                        .header("origin", "null")
+                        .header("sec-fetch-site", fetch_site)
+                        .header("content-type", "application/x-www-form-urlencoded")
+                        .body(Body::from("email=owner%40example.test"))
+                        .unwrap(),
+                )
+                .await
+                .unwrap()
+                .status()
+        }
+    };
+    assert_eq!(send("same-origin").await, StatusCode::OK);
+    assert_eq!(send("cross-site").await, StatusCode::FORBIDDEN);
+}
