@@ -5,6 +5,7 @@
   <h1>{{ subject.title }}</h1>
   <p class="meta">
     <span class="badge {{ badge.style }}">{{ badge.label }}</span>
+    {% if subject.is_private() %}<span class="badge private">Sujet privé</span>{% endif %}
     {% if subject.overdue %}<span class="badge wait">En retard de validation</span>{% endif %}
     <span>Proposé par {{ subject.author }} le {{ subject.created_on }}</span>
     {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
@@ -26,7 +27,40 @@
     </form>
     {% endif %}
   </div>
-  {% if can_validate %}<p><small>Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.</small></p>{% endif %}
+  {% if can_validate %}<p><small>{% if subject.is_private() %}Une fois ouvert, le sujet est visible de ses participants et du conseil syndical, qui en sont prévenus par e-mail, sans son titre.{% else %}Une fois ouvert, le sujet est visible de tous les membres, qui en sont prévenus par e-mail.{% endif %}</small></p>{% endif %}
+  {% endif %}
+
+  {% if subject.is_private() %}
+  <section class="card participants" id="participants" aria-labelledby="participants-title">
+    <h2 id="participants-title">Participants</h2>
+    <p>Ce sujet est privé : seuls {{ subject.author }}, qui l'a proposé, ses participants et le conseil syndical y ont accès. Il sert à discuter : il n'aura pas de scrutin et ne deviendra jamais public.</p>
+    {% if participants.is_empty() %}
+    <p>Aucun participant pour l'instant.</p>
+    {% else %}
+    <ul>
+      {% for name in participants %}<li>{{ name }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if !participant_choices.is_empty() %}
+    <details{% if extras.participant_error.is_some() %} open{% endif %}>
+      <summary>Ajouter des participants</summary>
+      {% if let Some(error) = extras.participant_error %}<p role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="/subjects/{{ subject.id }}/participants">
+        <fieldset>
+          <legend>Personnes à ajouter</legend>
+          {% for choice in participant_choices %}
+          <p>
+            <input type="checkbox" id="participant-{{ choice.membership_id }}" name="participant" value="{{ choice.membership_id }}">
+            <label for="participant-{{ choice.membership_id }}">{{ choice.label }}</label>
+          </p>
+          {% endfor %}
+        </fieldset>
+        <p><small>Une fois le sujet ouvert, chaque personne ajoutée en est prévenue par e-mail, sans son titre.</small></p>
+        <button type="submit">Ajouter</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
   {% endif %}
 
   <section class="discussion" id="discussion" aria-labelledby="discussion-title"
@@ -85,7 +119,7 @@
       </p>
       <button type="submit">Publier</button>
     </form>
-    {% if viewer_is_cs %}
+    {% if viewer_is_cs && !subject.is_private() %}
     <details class="moderate syndic-form"{% if extras.syndic_error.is_some() %} open{% endif %}>
       <summary>Enregistrer une réponse du Syndic</summary>
       <form method="post" action="/subjects/{{ subject.id }}/syndic-response">

@@ -1,7 +1,7 @@
 {% extends "email/layout.txt" %}
 {% block content %}Bonjour {{ subject.recipient_first_name }},
 
-Le sujet « {{ subject.title }} », proposé par {{ subject.author }} le {{ subject.date }}, attend une validation depuis {{ days }} jours.
+{% if let Some(title) = subject.title %}Le sujet « {{ title }} »{% else %}Un sujet privé{% endif %}, proposé par {{ subject.author }} le {{ subject.date }}, attend une validation depuis {{ days }} jours.
 
 Un seul membre du conseil syndical suffit pour l'ouvrir. Passé {{ overdue_after }} jours, il est signalé à tous les membres comme « en retard de validation ».
 

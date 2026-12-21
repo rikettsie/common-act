@@ -1,0 +1,151 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  (s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5)) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,\n                  s.visibility as \"visibility: SubjectVisibility\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2\n             and (s.opened_at is not null or s.author_membership_id = $3 or $4)\n             and (s.visibility = 'public' or s.author_membership_id = $3 or $4\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "author_id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "author_membership_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "overdue!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "edited_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "visibility: SubjectVisibility",
+        "type_info": {
+          "Custom": {
+            "name": "subject_visibility",
+            "kind": {
+              "Enum": [
+                "public",
+                "private"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "visibility"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "c743e68a47247979a27ef8309909925feca0c86826d350171c44fdc55a310a07"
+}

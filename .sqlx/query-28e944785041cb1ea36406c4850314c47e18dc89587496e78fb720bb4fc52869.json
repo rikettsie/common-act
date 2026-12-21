@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select status as \"status: SubjectStatus\",\n                  author_membership_id as \"author: MembershipId\"\n           from subjects\n           where id = $1 and community_id = $2\n           for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "author: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "author_membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "28e944785041cb1ea36406c4850314c47e18dc89587496e78fb720bb4fc52869"
+}

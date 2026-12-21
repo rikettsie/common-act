@@ -4,7 +4,7 @@
 
 use sqlx::PgPool;
 
-use crate::domain::enums::{MembershipStatus, SubjectStatus};
+use crate::domain::enums::{MembershipStatus, SubjectStatus, SubjectVisibility};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
@@ -28,10 +28,21 @@ struct Context {
     author: String,
     date: String,
     title: String,
+    visibility: SubjectVisibility,
     status: SubjectStatus,
     recipient_is_author: bool,
     community_name: String,
     subdomain: String,
+}
+
+impl Context {
+    /// The title an email may show: none for a private subject.
+    fn shown_title(&self) -> Option<&str> {
+        match self.visibility {
+            SubjectVisibility::Public => Some(&self.title),
+            SubjectVisibility::Private => None,
+        }
+    }
 }
 
 async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobError> {
@@ -41,6 +52,7 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
                   a.first_name as author_first, a.last_name as author_last,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "date!",
                   s.title, s.status as "status: SubjectStatus",
+                  s.visibility as "visibility: SubjectVisibility",
                   (s.author_membership_id = rm.id) as "recipient_is_author!",
                   c.name as community_name, c.subdomain
            from subjects s
@@ -70,6 +82,7 @@ async fn context(db: &PgPool, job: SubjectEmail) -> Result<Option<Context>, JobE
         author: display_name(row.author_first.as_deref(), row.author_last.as_deref()),
         date: row.date,
         title: row.title,
+        visibility: row.visibility,
         status: row.status,
         recipient_is_author: row.recipient_is_author,
         community_name: row.community_name,
@@ -104,7 +117,7 @@ pub async fn send_subject_pending<M: Mailer>(
         recipient_first_name: &context.recipient_first_name,
         author: &context.author,
         date: &context.date,
-        title: &context.title,
+        title: context.shown_title(),
         url: &url,
     };
     let to = context
@@ -140,7 +153,7 @@ pub async fn send_subject_opened<M: Mailer>(
         recipient_first_name: &context.recipient_first_name,
         author: &context.author,
         date: &context.date,
-        title: &context.title,
+        title: context.shown_title(),
         url: &url,
     };
     let to = context
@@ -187,7 +200,7 @@ pub async fn send_subject_reminder<M: Mailer>(
         recipient_first_name: &context.recipient_first_name,
         author: &context.author,
         date: &context.date,
-        title: &context.title,
+        title: context.shown_title(),
         url: &url,
     };
     let to = context

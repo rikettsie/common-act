@@ -1,8 +1,10 @@
 //! Who sees which subject, the list of subjects and a subject's page.
 //!
 //! A subject still `pending` (or `withdrawn` before opening) is seen only
-//! by its author and the CS; once opened, by every owner and co-member.
-//! The Syndic sees no subject yet (0033). Private subjects come with 0021.
+//! by its author and the CS. Once opened, a public subject is seen by every
+//! owner and co-member, a private one (0021) by its author, its
+//! participants and the CS. The Syndic sees no subject yet (0033), and
+//! never a private one.
 
 use askama::Template;
 use axum::extract::{Path, State};
@@ -13,7 +15,7 @@ use sqlx::PgConnection;
 use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
-use crate::domain::enums::{MembershipRole, SubjectStatus};
+use crate::domain::enums::{MembershipRole, SubjectStatus, SubjectVisibility};
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
@@ -22,6 +24,9 @@ use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
+use crate::subjects::participants::{
+    ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
+};
 
 /// A subject still pending after this many days is flagged as overdue.
 pub(crate) const OVERDUE_AFTER_DAYS: i32 = 7;
@@ -96,6 +101,7 @@ struct ListedSubject {
     created_on: String,
     badge: Badge,
     overdue: bool,
+    private: bool,
 }
 
 #[derive(Template)]
@@ -121,12 +127,16 @@ pub(crate) async fn subject_list(
                   u.first_name, u.last_name,
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   (s.status = 'pending'
-                   and s.created_at < now() - make_interval(days => $4)) as "overdue!"
+                   and s.created_at < now() - make_interval(days => $4)) as "overdue!",
+                  s.visibility as "visibility: SubjectVisibility"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
-           where s.community_id = $1 and s.visibility = 'public'
+           where s.community_id = $1
              and (s.opened_at is not null or s.author_membership_id = $2 or $3)
+             and (s.visibility = 'public' or s.author_membership_id = $2 or $3
+                  or exists (select 1 from subject_participants p
+                             where p.subject_id = s.id and p.membership_id = $2))
            order by (s.status = 'pending' and $3) desc, s.created_at desc"#,
         community.id as CommunityId,
         viewer.membership_id as MembershipId,
@@ -145,6 +155,7 @@ pub(crate) async fn subject_list(
             created_on: row.created_on,
             badge: status_badge(row.status),
             overdue: row.overdue,
+            private: row.visibility == SubjectVisibility::Private,
         })
         .collect();
     let page = ListPage {
@@ -166,6 +177,13 @@ pub(crate) struct ShownSubject {
     pub(crate) overdue: bool,
     /// When its author last corrected it.
     pub(crate) edited_on: Option<String>,
+    pub(crate) visibility: SubjectVisibility,
+}
+
+impl ShownSubject {
+    pub(crate) fn is_private(&self) -> bool {
+        self.visibility == SubjectVisibility::Private
+    }
 }
 
 /// The subject `id` of `community`, if `viewer` may see it.
@@ -188,12 +206,16 @@ pub(crate) async fn visible_subject(
                   (s.status = 'pending'
                    and s.created_at < now() - make_interval(days => $5)) as "overdue!",
                   (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
-                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on
+                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,
+                  s.visibility as "visibility: SubjectVisibility"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
-           where s.id = $1 and s.community_id = $2 and s.visibility = 'public'
-             and (s.opened_at is not null or s.author_membership_id = $3 or $4)"#,
+           where s.id = $1 and s.community_id = $2
+             and (s.opened_at is not null or s.author_membership_id = $3 or $4)
+             and (s.visibility = 'public' or s.author_membership_id = $3 or $4
+                  or exists (select 1 from subject_participants p
+                             where p.subject_id = s.id and p.membership_id = $3))"#,
         id as SubjectId,
         community as CommunityId,
         viewer.membership_id as MembershipId,
@@ -214,6 +236,7 @@ pub(crate) async fn visible_subject(
         status: row.status,
         overdue: row.overdue,
         edited_on: row.edited_on,
+        visibility: row.visibility,
     })
 }
 
@@ -232,6 +255,10 @@ struct SubjectPage {
     viewer_id: MembershipId,
     /// CS members may hide other members' comments.
     viewer_is_cs: bool,
+    /// For a private subject: its participants, by name.
+    participants: Vec<String>,
+    /// Who may still be added, when the viewer may add people.
+    participant_choices: Vec<ParticipantChoice>,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -281,6 +308,8 @@ pub(crate) struct PageExtras {
     /// A refused Syndic response, as typed, and why.
     pub(crate) syndic_draft: SyndicResponseForm,
     pub(crate) syndic_error: Option<String>,
+    /// Why adding participants was refused.
+    pub(crate) participant_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -315,9 +344,23 @@ pub(crate) async fn render_subject_page(
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id).await?;
     let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
+    let (participants, participant_choices) = if subject.is_private() {
+        let may_add = (subject.author_id == viewer.membership_id || viewer.is_cs)
+            && open_to_new_participants(subject.status);
+        let offered = if may_add {
+            let excluded = already_in(&mut conn, id).await?;
+            choices(&mut conn, community.id, &excluded).await?
+        } else {
+            Vec::new()
+        };
+        (names_of(&mut conn, id).await?, offered)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let status = if extras.comment_error.is_some()
         || extras.hide_error.is_some()
         || extras.syndic_error.is_some()
+        || extras.participant_error.is_some()
     {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -334,6 +377,8 @@ pub(crate) async fn render_subject_page(
         extras,
         viewer_id: viewer.membership_id,
         viewer_is_cs: viewer.is_cs,
+        participants,
+        participant_choices,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

@@ -1,9 +1,13 @@
 {% extends "email/layout.html" %}
-{% block title %}À valider : « {{ subject.title }} »{% endblock %}
+{% block title %}{% if let Some(title) = subject.title %}À valider : « {{ title }} »{% else %}À valider : un nouveau sujet privé{% endif %}{% endblock %}
 {% block content %}
     <p>Bonjour {{ subject.recipient_first_name }},</p>
+    {% if let Some(title) = subject.title %}
     <p>{{ subject.author }} a proposé un nouveau sujet le {{ subject.date }} :</p>
-    <p><strong>{{ subject.title }}</strong></p>
+    <p><strong>{{ title }}</strong></p>
+    {% else %}
+    <p>{{ subject.author }} a proposé un nouveau sujet privé le {{ subject.date }}.</p>
+    {% endif %}
     <p>Il est en attente de validation. Un seul membre du conseil syndical suffit pour l'ouvrir.</p>
     <p><a href="{{ subject.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir et valider le sujet</a></p>
 {% endblock %}

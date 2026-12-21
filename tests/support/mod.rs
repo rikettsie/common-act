@@ -327,6 +327,47 @@ pub async fn data_controller(db: &PgPool, community: Uuid) {
 
 /// A public subject by `author`, created `days_ago` days ago; `opened`
 /// moves it to `open`, validated by the author for simplicity.
+/// A private subject of `author`, `opened` or still pending, with
+/// `participants` (memberships) added by the author.
+pub async fn private_subject(
+    db: &PgPool,
+    community: Uuid,
+    author: Uuid,
+    title: &str,
+    participants: &[Uuid],
+    opened: bool,
+) -> Uuid {
+    let subject: Uuid = sqlx::query_scalar(
+        "insert into subjects (community_id, author_membership_id, title, description, visibility,
+                               status, opened_at, opened_by_membership_id)
+         values ($1, $2, $3, 'Texte privé.', 'private',
+                 case when $4 then 'open'::subject_status else 'pending'::subject_status end,
+                 case when $4 then now() end, case when $4 then $2 end)
+         returning id",
+    )
+    .bind(community)
+    .bind(author)
+    .bind(title)
+    .bind(opened)
+    .fetch_one(db)
+    .await
+    .expect("insert private subject");
+    for participant in participants {
+        sqlx::query(
+            "insert into subject_participants (subject_id, membership_id, community_id, added_by)
+             values ($1, $2, $3, $4)",
+        )
+        .bind(subject)
+        .bind(participant)
+        .bind(community)
+        .bind(author)
+        .execute(db)
+        .await
+        .expect("insert participant");
+    }
+    subject
+}
+
 pub async fn public_subject(
     db: &PgPool,
     community: Uuid,

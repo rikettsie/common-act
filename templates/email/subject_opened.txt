@@ -1,17 +1,29 @@
 {% extends "email/layout.txt" %}
 {% block content %}Bonjour {{ subject.recipient_first_name }},
 
+{% if let Some(title) = subject.title -%}
 {% if for_author -%}
 Votre sujet a été validé et est maintenant ouvert à tous les membres :
 
-{{ subject.title }}
+{{ title }}
 
 Voir le sujet : {{ subject.url }}
 {%- else -%}
 Un nouveau sujet est ouvert à {{ footer.community_name }} :
 
-{{ subject.title }}
+{{ title }}
 Proposé par {{ subject.author }}
 
 Lire et participer : {{ subject.url }}
+{%- endif %}
+{%- else -%}
+{% if for_author -%}
+Votre sujet privé a été validé : ses participants y ont maintenant accès.
+
+Voir le sujet : {{ subject.url }}
+{%- else -%}
+{{ subject.author }} a ouvert un sujet privé à {{ footer.community_name }}, et vous y avez accès. Seuls ses participants et le conseil syndical le voient.
+
+Voir le sujet : {{ subject.url }}
+{%- endif %}
 {%- endif %}{% endblock %}

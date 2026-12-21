@@ -1,5 +1,6 @@
 //! A pending subject's two ways out in this version: a CS member validates
-//! it (`open`, email 05 to every member), or its author withdraws it.
+//! it (`open`, email 05 to every member, or for a private subject to its
+//! author, participants and the CS), or its author withdraws it.
 //! Refusing a subject is an abandonment by a CS majority (0031).
 
 use axum::extract::{Path, State};
@@ -34,7 +35,7 @@ async fn lock_pending(
         r#"select status as "status: SubjectStatus",
                   author_membership_id as "author: MembershipId"
            from subjects
-           where id = $1 and community_id = $2 and visibility = 'public'
+           where id = $1 and community_id = $2
            for update"#,
         subject as SubjectId,
         community as CommunityId
@@ -90,23 +91,34 @@ pub(crate) async fn validate_subject(
     )
     .await
     .map_err(AppError::internal)?;
-    tell_every_member(&mut tx, community.id, subject).await?;
+    tell_who_sees_it(&mut tx, community.id, subject).await?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("subject validated");
     Ok(back_to(subject))
 }
 
-/// Queues email 05 for every active owner and co-member; its author gets
-/// the short variant, chosen at send time.
-async fn tell_every_member(
+/// Queues email 05 for every active owner and co-member who may see the
+/// now open subject: all of them for a public subject; its author, its
+/// participants and the CS for a private one. Its author gets the short
+/// variant, chosen at send time.
+async fn tell_who_sees_it(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
 ) -> Result<(), AppError> {
     let members = sqlx::query_scalar!(
-        r#"select id as "id: MembershipId" from memberships
-           where community_id = $1 and status = 'active' and role in ('owner', 'co_member')"#,
-        community as CommunityId
+        r#"select m.id as "id: MembershipId"
+           from memberships m join subjects s on s.id = $2
+           where m.community_id = $1 and m.status = 'active'
+             and m.role in ('owner', 'co_member')
+             and (s.visibility = 'public'
+                  or m.id = s.author_membership_id
+                  or exists (select 1 from subject_participants p
+                             where p.subject_id = s.id and p.membership_id = m.id)
+                  or exists (select 1 from cs_mandates c
+                             where c.membership_id = m.id and c.ended_on is null))"#,
+        community as CommunityId,
+        subject as SubjectId
     )
     .fetch_all(&mut *conn)
     .await

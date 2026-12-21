@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select author_membership_id as \"id!: MembershipId\" from subjects where id = $1\n           union\n           select membership_id from subject_participants where subject_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: MembershipId",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "79f0729c45d6183e9b7bf7995d5e8627a2523e50a8eb4cc2092544a06fdf3bfc"
+}

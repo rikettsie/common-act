@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: MembershipId\" from memberships\n           where community_id = $1 and status = 'active' and role in ('owner', 'co_member')",
+  "query": "select membership_id as \"id: MembershipId\" from cs_mandates\n           where community_id = $1 and ended_on is null",
   "describe": {
     "columns": [
       {
@@ -9,8 +9,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "memberships",
-            "name": "id"
+            "table": "cs_mandates",
+            "name": "membership_id"
           }
         }
       }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "cbae0b599655df5e4103373cd3fcdc8562293390728f2ffcc8e409ea398bb69a"
+  "hash": "dd3290a6e1ebc1b6e31c37c01ce350e0247484bd22772923b82b7194eba67e52"
 }

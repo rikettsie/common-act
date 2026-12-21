@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select status as \"status: SubjectStatus\",\n                  author_membership_id as \"author: MembershipId\"\n           from subjects\n           where id = $1 and community_id = $2 and visibility = 'public'\n           for update",
+  "query": "select status as \"status: SubjectStatus\" from subjects where id = $1 for update",
   "describe": {
     "columns": [
       {
@@ -29,29 +29,16 @@
             "name": "status"
           }
         }
-      },
-      {
-        "ordinal": 1,
-        "name": "author: MembershipId",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "subjects",
-            "name": "author_membership_id"
-          }
-        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
     "nullable": [
-      false,
       false
     ]
   },
-  "hash": "d2687f39c834ae13ed57d2fca10a11359fbed60042c57ae8b57e832e82934658"
+  "hash": "58486f819cac87d09d94275acfc205f77afc769a8af6bc6dd4fc8f645b9ffca6"
 }

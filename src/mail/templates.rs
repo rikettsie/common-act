@@ -356,8 +356,9 @@ pub struct SubjectMention<'a> {
     pub author: &'a str,
     /// When it was proposed, as « 12/06/2026 ».
     pub date: &'a str,
-    /// Its title.
-    pub title: &'a str,
+    /// Its title; `None` for a private subject, whose title never leaves
+    /// the application (`trmails/README.md`).
+    pub title: Option<&'a str>,
     /// Its page in the application (sign-in required).
     pub url: &'a str,
 }
@@ -401,7 +402,10 @@ pub fn subject_pending_email(
         to,
         from_name: format!("Conseil syndical – {community_name}"),
         reply_to: vec![],
-        subject: format!("À valider : « {} »", subject.title),
+        subject: match subject.title {
+            Some(title) => format!("À valider : « {title} »"),
+            None => "À valider : un nouveau sujet privé".to_owned(),
+        },
         text: SubjectPendingText {
             subject,
             footer: &footer,
@@ -449,10 +453,11 @@ pub fn subject_opened_email(
         to,
         from_name: format!("Conseil syndical – {community_name}"),
         reply_to: vec![],
-        subject: if for_author {
-            format!("Votre sujet est ouvert : « {} »", subject.title)
-        } else {
-            format!("Nouveau sujet : « {} »", subject.title)
+        subject: match (subject.title, for_author) {
+            (Some(title), true) => format!("Votre sujet est ouvert : « {title} »"),
+            (Some(title), false) => format!("Nouveau sujet : « {title} »"),
+            (None, true) => "Votre sujet privé est ouvert".to_owned(),
+            (None, false) => "Un sujet privé vous est ouvert".to_owned(),
         },
         text: SubjectOpenedText {
             subject,
@@ -745,7 +750,7 @@ mod tests {
             recipient_first_name: "Claire",
             author: "Alice Martin",
             date: "20/12/2026",
-            title: "Remplacer l'interphone",
+            title: Some("Remplacer l'interphone"),
             url: "https://demo.commonact.fr/subjects/abc",
         }
     }

@@ -13,6 +13,7 @@ pub(crate) mod create;
 pub(crate) mod edit;
 pub(crate) mod history;
 pub mod notify;
+pub(crate) mod participants;
 pub(crate) mod view;
 pub(crate) mod workflow;
 
@@ -56,5 +57,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/subjects/{subject_id}/withdraw",
             post(workflow::withdraw_subject),
+        )
+        .route(
+            "/subjects/{subject_id}/participants",
+            post(participants::add_participants),
         )
 }

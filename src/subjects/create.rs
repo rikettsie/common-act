@@ -1,6 +1,7 @@
 //! Proposing a subject: owners and co-members (CS included), not the
 //! Syndic. The subject starts `pending`; the CS is told (email 04), except
-//! its author.
+//! its author. A private subject (0021) comes with the participants its
+//! author chose; its visibility never changes afterwards.
 
 use askama::Template;
 use axum::Form;
@@ -13,12 +14,14 @@ use sqlx::PgConnection;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
+use crate::domain::enums::SubjectVisibility;
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
+use crate::subjects::participants::{self, ParticipantChoice, choices, chosen};
 use crate::subjects::view::Viewer;
 
 const MAX_TITLE_CHARS: usize = 200;
@@ -31,11 +34,55 @@ pub(crate) struct SubjectForm {
     pub(crate) description: String,
 }
 
+/// The new-subject form as typed: the subject, its visibility and, for a
+/// private one, the ticked participants.
+#[derive(Debug, Default)]
+struct NewSubjectInput {
+    form: SubjectForm,
+    /// `None` when the visibility sent is neither public nor private.
+    visibility: Option<SubjectVisibility>,
+    ticked: Vec<String>,
+}
+
+impl NewSubjectInput {
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        let mut input = Self {
+            visibility: Some(SubjectVisibility::Public),
+            ..Self::default()
+        };
+        for (name, value) in pairs {
+            match name.as_str() {
+                "title" => input.form.title = value,
+                "description" => input.form.description = value,
+                "visibility" => {
+                    input.visibility = match value.as_str() {
+                        "public" => Some(SubjectVisibility::Public),
+                        "private" => Some(SubjectVisibility::Private),
+                        _ => None,
+                    }
+                }
+                "participant" => input.ticked.push(value),
+                _ => {}
+            }
+        }
+        input
+    }
+
+    fn is_private(&self) -> bool {
+        self.visibility == Some(SubjectVisibility::Private)
+    }
+
+    fn is_ticked(&self, choice: &ParticipantChoice) -> bool {
+        self.ticked.contains(&choice.membership_id.to_string())
+    }
+}
+
 #[derive(Template)]
 #[template(path = "subjects/new.html")]
 struct NewSubjectPage {
     layout: Layout,
-    form: SubjectForm,
+    input: NewSubjectInput,
+    participant_choices: Vec<ParticipantChoice>,
     errors: Vec<String>,
 }
 
@@ -65,10 +112,13 @@ async fn page(
     state: &AppState,
     community: &CurrentCommunity,
     user: &CurrentUser,
-    form: SubjectForm,
+    input: NewSubjectInput,
     errors: Vec<String>,
 ) -> Result<Response, AppError> {
     let layout = Layout::for_viewer(state, community, Some(user), Section::Subjects).await?;
+    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    let author = std::iter::once(user.membership_id).collect();
+    let participant_choices = choices(&mut conn, community.id, &author).await?;
     let status = if errors.is_empty() {
         StatusCode::OK
     } else {
@@ -76,7 +126,8 @@ async fn page(
     };
     let page = NewSubjectPage {
         layout,
-        form,
+        input,
+        participant_choices,
         errors,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
@@ -93,14 +144,11 @@ pub(crate) async fn new_subject_form(
         .await?
         .ok_or(AppError::NotFound)?;
     drop(conn);
-    page(
-        &state,
-        &community,
-        &user,
-        SubjectForm::default(),
-        Vec::new(),
-    )
-    .await
+    let input = NewSubjectInput {
+        visibility: Some(SubjectVisibility::Public),
+        ..NewSubjectInput::default()
+    };
+    page(&state, &community, &user, input, Vec::new()).await
 }
 
 /// `POST /subjects/new`.
@@ -108,25 +156,45 @@ pub(crate) async fn create_subject(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
-    Form(form): Form<SubjectForm>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Result<Response, AppError> {
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let viewer = Viewer::of(&mut tx, community.id, &user)
         .await?
         .ok_or(AppError::NotFound)?;
-    let (form, errors) = checked(form);
-    if !errors.is_empty() {
+    let input = NewSubjectInput::from_pairs(pairs);
+    let (form, mut errors) = checked(input.form);
+    let input = NewSubjectInput { form, ..input };
+    let author = std::iter::once(viewer.membership_id).collect();
+    let offered = choices(&mut tx, community.id, &author).await?;
+    let people = match (input.visibility, chosen(&input.ticked, &offered)) {
+        (None, _) => {
+            errors.push("Choisissez si le sujet est public ou privé.".to_owned());
+            Vec::new()
+        }
+        (Some(SubjectVisibility::Public), _) if !input.ticked.is_empty() => {
+            errors.push("Les participants ne concernent qu'un sujet privé.".to_owned());
+            Vec::new()
+        }
+        (Some(_), Ok(people)) => people,
+        (Some(_), Err(error)) => {
+            errors.push(error);
+            Vec::new()
+        }
+    };
+    let Some(visibility) = input.visibility.filter(|_| errors.is_empty()) else {
         drop(tx);
-        return page(&state, &community, &user, form, errors).await;
-    }
+        return page(&state, &community, &user, input, errors).await;
+    };
     let subject = sqlx::query_scalar!(
         r#"insert into subjects (community_id, author_membership_id, title, description, visibility)
-           values ($1, $2, $3, $4, 'public')
+           values ($1, $2, $3, $4, $5)
            returning id as "id: SubjectId""#,
         community.id as CommunityId,
         viewer.membership_id as MembershipId,
-        form.title,
-        form.description
+        input.form.title,
+        input.form.description,
+        visibility as SubjectVisibility
     )
     .fetch_one(&mut *tx)
     .await
@@ -141,6 +209,14 @@ pub(crate) async fn create_subject(
     )
     .await
     .map_err(AppError::internal)?;
+    participants::add(
+        &mut tx,
+        community.id,
+        subject,
+        viewer.membership_id,
+        &people,
+    )
+    .await?;
     tell_the_cs(&mut tx, community.id, subject, viewer.membership_id).await?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("subject proposed");
