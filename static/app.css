@@ -252,6 +252,8 @@
   .moderate { margin-top: 6px; font-size: .9rem; }
   .moderate summary { cursor: pointer; color: var(--soft); }
   .moderate form { margin-top: 8px; }
+  .comment.syndic { border-left: 4px solid var(--accent); }
+  .syndic-form { margin-top: 16px; }
   .actions-row form { margin: 0; }
 
   /* ——— Buttons ——— */

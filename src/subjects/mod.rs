@@ -42,6 +42,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(comments::hide_comment),
         )
         .route(
+            "/subjects/{subject_id}/syndic-response",
+            post(comments::record_syndic_response),
+        )
+        .route(
             "/subjects/{subject_id}/edit",
             get(edit::edit_subject_form).post(edit::edit_subject),
         )

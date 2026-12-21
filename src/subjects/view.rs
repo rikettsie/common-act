@@ -20,7 +20,7 @@ use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
-use crate::subjects::comments::{CommentView, comments_of};
+use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
 
 /// A subject still pending after this many days is flagged as overdue.
@@ -278,6 +278,9 @@ pub(crate) struct PageExtras {
     pub(crate) comment_error: Option<String>,
     /// A refused hiding: which comment, and why.
     pub(crate) hide_error: Option<(CommentId, String)>,
+    /// A refused Syndic response, as typed, and why.
+    pub(crate) syndic_draft: SyndicResponseForm,
+    pub(crate) syndic_error: Option<String>,
 }
 
 /// `GET /subjects/{subject_id}`.
@@ -312,7 +315,10 @@ pub(crate) async fn render_subject_page(
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id).await?;
     let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
-    let status = if extras.comment_error.is_some() || extras.hide_error.is_some() {
+    let status = if extras.comment_error.is_some()
+        || extras.hide_error.is_some()
+        || extras.syndic_error.is_some()
+    {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK

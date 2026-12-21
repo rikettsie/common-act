@@ -20,6 +20,8 @@ pub(crate) enum SubjectEvent {
     Withdrawn,
     /// A CS member hid a comment: `{comment_id, reason}`.
     CommentHidden,
+    /// A CS member recorded the Syndic's answer: `{comment_id, received_on}`.
+    SyndicResponseRecorded,
 }
 
 impl SubjectEvent {
@@ -30,6 +32,7 @@ impl SubjectEvent {
             Self::Validated => "validated",
             Self::Withdrawn => "withdrawn",
             Self::CommentHidden => "comment_hidden",
+            Self::SyndicResponseRecorded => "syndic_response_recorded",
         }
     }
 }

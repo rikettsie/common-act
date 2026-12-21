@@ -36,6 +36,9 @@ pub(crate) struct CommentView {
     pub(crate) deleted: bool,
     /// Why the CS hid it, if it did.
     pub(crate) hidden_reason: Option<String>,
+    /// For a Syndic response recorded by a CS member: when the Syndic
+    /// answered, as « 12/06/2026 ».
+    pub(crate) syndic_response_on: Option<String>,
 }
 
 /// The comments of `subject`, oldest first.
@@ -50,6 +53,10 @@ pub(crate) async fn comments_of(
     let rows = sqlx::query!(
         r#"select c.id as "id: CommentId", c.body, c.deleted_at is not null as "deleted!",
                   c.hidden_reason,
+                  (select to_char((e.data->>'received_on')::date, 'DD/MM/YYYY')
+                   from subject_events e
+                   where e.subject_id = c.subject_id and e.kind = 'syndic_response_recorded'
+                     and e.data->>'comment_id' = c.id::text) as syndic_response_on,
                   c.author_membership_id as "author_id: MembershipId",
                   u.first_name, u.last_name,
                   to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as "written!",
@@ -79,6 +86,7 @@ pub(crate) async fn comments_of(
             edited_on: row.edited_on,
             deleted: row.deleted,
             hidden_reason: row.hidden_reason,
+            syndic_response_on: row.syndic_response_on,
         })
         .collect())
 }
@@ -386,6 +394,83 @@ pub(crate) async fn hide_comment(
     .map_err(AppError::internal)?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("comment hidden by the CS");
+    Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
+}
+
+/// The Syndic response form, as typed by a CS member.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct SyndicResponseForm {
+    pub(crate) received_on: String,
+    pub(crate) body: String,
+}
+
+/// `POST /subjects/{subject_id}/syndic-response`: a CS member records what
+/// the Syndic answered, until the Syndic can sign in (0033).
+pub(crate) async fn record_syndic_response(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path(subject): Path<SubjectId>,
+    Form(form): Form<SyndicResponseForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    visible_subject(&mut tx, community.id, viewer, subject).await?;
+    if !viewer.is_cs {
+        return Err(AppError::Forbidden);
+    }
+    let body = checked_body(&form.body);
+    let received_on = time::Date::parse(
+        form.received_on.trim(),
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .map_err(|_| "Indiquez la date de la réponse du Syndic.".to_owned())
+    .and_then(|date| {
+        if date > time::OffsetDateTime::now_utc().date() {
+            Err("La date de la réponse ne peut pas être dans le futur.".to_owned())
+        } else {
+            Ok(date)
+        }
+    });
+    let (body, received_on) = match (body, received_on) {
+        (Ok(body), Ok(date)) => (body, date),
+        (body, date) => {
+            drop(tx);
+            let errors: Vec<String> = [body.err(), date.err()].into_iter().flatten().collect();
+            let extras = PageExtras {
+                syndic_error: Some(errors.join(" ")),
+                syndic_draft: form,
+                ..PageExtras::default()
+            };
+            return render_subject_page(&state, community, user, subject, extras).await;
+        }
+    };
+    let comment = sqlx::query_scalar!(
+        r#"insert into comments (community_id, subject_id, author_membership_id, kind, body)
+           values ($1, $2, $3, 'syndic_response', $4)
+           returning id as "id: CommentId""#,
+        community.id as CommunityId,
+        subject as SubjectId,
+        viewer.membership_id as MembershipId,
+        body
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    record_subject_event(
+        &mut tx,
+        community.id,
+        subject,
+        viewer.membership_id,
+        SubjectEvent::SyndicResponseRecorded,
+        json!({ "comment_id": comment, "received_on": received_on.to_string() }),
+    )
+    .await
+    .map_err(AppError::internal)?;
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("syndic response recorded");
     Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
 }
 

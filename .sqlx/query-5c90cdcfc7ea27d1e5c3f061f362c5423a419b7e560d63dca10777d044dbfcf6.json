@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select c.id as \"id: CommentId\", c.body, c.deleted_at is not null as \"deleted!\",\n                  c.hidden_reason,\n                  c.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"written!\",\n                  to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on\n           from comments c\n           join memberships m on m.id = c.author_membership_id\n           join users u on u.id = m.user_id\n           where c.subject_id = $1\n           order by c.created_at, c.id",
+  "query": "select c.id as \"id: CommentId\", c.body, c.deleted_at is not null as \"deleted!\",\n                  c.hidden_reason,\n                  (select to_char((e.data->>'received_on')::date, 'DD/MM/YYYY')\n                   from subject_events e\n                   where e.subject_id = c.subject_id and e.kind = 'syndic_response_recorded'\n                     and e.data->>'comment_id' = c.id::text) as syndic_response_on,\n                  c.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(c.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"written!\",\n                  to_char(c.edited_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as edited_on\n           from comments c\n           join memberships m on m.id = c.author_membership_id\n           join users u on u.id = m.user_id\n           where c.subject_id = $1\n           order by c.created_at, c.id",
   "describe": {
     "columns": [
       {
@@ -44,6 +44,12 @@
       },
       {
         "ordinal": 4,
+        "name": "syndic_response_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
         "name": "author_id: MembershipId",
         "type_info": "Uuid",
         "origin": {
@@ -54,7 +60,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "first_name",
         "type_info": "Text",
         "origin": {
@@ -65,7 +71,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "last_name",
         "type_info": "Text",
         "origin": {
@@ -76,13 +82,13 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "written!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "edited_on",
         "type_info": "Text",
         "origin": "Expression"
@@ -98,6 +104,7 @@
       false,
       null,
       true,
+      null,
       false,
       true,
       true,
@@ -105,5 +112,5 @@
       null
     ]
   },
-  "hash": "e51587c6178e947362f0a84ad4f0da91db3b5538ce15fe8e55afb04ceeecfe7f"
+  "hash": "5c90cdcfc7ea27d1e5c3f061f362c5423a419b7e560d63dca10777d044dbfcf6"
 }

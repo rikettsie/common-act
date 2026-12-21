@@ -438,3 +438,74 @@ mod moderation {
         assert_eq!(reply.status, StatusCode::NOT_FOUND);
     }
 }
+
+mod syndic_response {
+    use super::*;
+
+    async fn record(building: &Building, db: &PgPool, who: Uuid, date: &str, body: &str) -> Reply {
+        let cookie = sign_in(db, who).await;
+        post_form(
+            &building.app,
+            "demo",
+            &format!("/subjects/{}/syndic-response", building.open),
+            &cookie,
+            &[("received_on", date), ("body", body)],
+        )
+        .await
+    }
+
+    #[sqlx::test]
+    async fn a_cs_member_records_the_syndic_s_answer(db: PgPool) {
+        let building = building(&db).await;
+        let reply = record(
+            &building,
+            &db,
+            building.cs,
+            "2026-12-18",
+            "Un devis est demandé à l'entreprise.",
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+        let kind: String = sqlx::query_scalar("select kind::text from comments")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(kind, "syndic_response");
+        let page = building.page(&db, building.neighbour, building.open).await;
+        assert!(page.contains("Réponse du Syndic</span> <span>du 18/12/2026, transmise par"));
+        assert!(page.contains("Un devis est demandé"));
+        let events: i64 = sqlx::query_scalar(
+            "select count(*) from subject_events where kind = 'syndic_response_recorded'",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(events, 1);
+    }
+
+    #[sqlx::test]
+    async fn only_the_cs_records_it(db: PgPool) {
+        let building = building(&db).await;
+        let page = building.page(&db, building.neighbour, building.open).await;
+        assert!(!page.contains("Enregistrer une réponse du Syndic"));
+        let reply = record(&building, &db, building.neighbour, "2026-12-18", "Faux").await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN);
+        assert_eq!(count(&db).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn a_date_and_a_text_are_required(db: PgPool) {
+        let building = building(&db).await;
+        let reply = record(&building, &db, building.cs, "", " ").await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("Le commentaire est vide."));
+        assert!(
+            reply
+                .body
+                .contains("Indiquez la date de la réponse du Syndic.")
+        );
+        let future = record(&building, &db, building.cs, "2999-01-01", "Texte").await;
+        assert!(future.body.contains("ne peut pas être dans le futur"));
+        assert_eq!(count(&db).await, 0);
+    }
+}

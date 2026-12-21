@@ -36,8 +36,12 @@
     {% else %}
     <ol class="comments">
       {% for comment in comments %}
-      <li class="comment card" id="comment-{{ comment.id }}">
+      <li class="comment card{% if comment.syndic_response_on.is_some() %} syndic{% endif %}" id="comment-{{ comment.id }}">
+        {% if let Some(date) = comment.syndic_response_on %}
+        <p class="meta"><span class="badge poll">Réponse du Syndic</span> <span>du {{ date }}, transmise par {{ comment.author }}</span></p>
+        {% else %}
         <p class="meta"><strong>{{ comment.author }}</strong> <span>le {{ comment.written }}</span>{% if let Some(date) = comment.edited_on %}<span>modifié le {{ date }}</span>{% endif %}</p>
+        {% endif %}
         {% if let Some(reason) = comment.hidden_reason %}
         <p><em>Masqué par le conseil syndical : {{ reason }}</em></p>
         {% else if comment.deleted %}
@@ -78,5 +82,23 @@
       </p>
       <button type="submit">Publier</button>
     </form>
+    {% if viewer_is_cs %}
+    <details class="moderate syndic-form"{% if extras.syndic_error.is_some() %} open{% endif %}>
+      <summary>Enregistrer une réponse du Syndic</summary>
+      <form method="post" action="/subjects/{{ subject.id }}/syndic-response">
+        {% if let Some(error) = extras.syndic_error %}<p role="alert">{{ error }}</p>{% endif %}
+        <p>
+          <label for="received_on">Date de la réponse</label>
+          <input id="received_on" name="received_on" type="date" required value="{{ extras.syndic_draft.received_on }}">
+        </p>
+        <p>
+          <label for="syndic_body">Réponse du Syndic</label>
+          <textarea id="syndic_body" name="body" required rows="5" maxlength="10000">{{ extras.syndic_draft.body }}</textarea>
+          <small>Recopiez ou résumez ce que le Syndic a répondu ; elle s'affiche à part dans la discussion.</small>
+        </p>
+        <button type="submit" class="secondary">Enregistrer la réponse</button>
+      </form>
+    </details>
+    {% endif %}
   </section>
 {% endblock %}
