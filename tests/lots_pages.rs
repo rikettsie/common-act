@@ -97,3 +97,31 @@ async fn community_without_lots_says_so(db: PgPool) {
     let reply = get(&app(&db), "demo", "/lots", Some(&cookie)).await;
     assert!(reply.body.contains("Aucun lot"));
 }
+
+#[sqlx::test]
+async fn first_cs_member_of_a_new_community_is_not_shown_as_a_former_owner(db: PgPool) {
+    let community = support::community(&db, "demo").await;
+    let first = support::owner(&db, community.id, "first@demo.test").await;
+    support::cs_mandate(&db, &community, first).await.unwrap();
+    let cookie = sign_in(&db, first).await;
+
+    let body = get(&app(&db), "demo", "/lots", Some(&cookie)).await.body;
+    assert!(body.contains("Aucun lot n'est encore enregistré"));
+    assert!(!body.contains("Propriétaires sans lot"), "{body}");
+    assert!(!body.contains("mettez d'abord fin"), "{body}");
+}
+
+#[sqlx::test]
+async fn owner_who_never_had_a_lot_waits_for_lots_without_a_removal_offer(db: PgPool) {
+    let community = support::community(&db, "demo").await;
+    let first = support::owner(&db, community.id, "first@demo.test").await;
+    support::cs_mandate(&db, &community, first).await.unwrap();
+    support::lot(&db, community.id, "1", 100).await;
+    let cookie = sign_in(&db, first).await;
+
+    let body = get(&app(&db), "demo", "/lots", Some(&cookie)).await.body;
+    let waiting = &body[body.find("En attente de lots").expect("section shown")..];
+    assert!(!body.contains("Propriétaires sans lot"), "{body}");
+    assert!(!waiting.contains("/remove"), "{waiting}");
+    assert!(!waiting.contains("mettez d'abord fin"), "{waiting}");
+}

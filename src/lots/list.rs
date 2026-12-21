@@ -52,28 +52,34 @@ struct OwnerSummary {
     weight: TantiemesTotal,
 }
 
-/// An owner who no longer owns any lot, typically after a sale.
-pub(crate) struct FormerOwner {
+/// An owner who owns no lot today.
+pub(crate) struct OwnerWithoutLot {
     pub(crate) membership_id: MembershipId,
     pub(crate) name: String,
     /// A current CS mandate must end (0016) before they can be removed.
     pub(crate) has_cs_mandate: bool,
+    /// Whether they ever owned one. Those who did are former owners, typically
+    /// after a sale; those who never did wait for their lots, like the first
+    /// CS member of a community that just opened.
+    pub(crate) ever_owned_a_lot: bool,
 }
 
 /// Owners of `community` still listed, invited or active who own no lot
-/// today: the CS can remove them.
+/// today.
 ///
 /// # Errors
 ///
 /// Returns the database error.
-pub(crate) async fn former_owners<'c>(
+pub(crate) async fn owners_without_lot<'c>(
     executor: impl PgExecutor<'c>,
     community: CommunityId,
-) -> Result<Vec<FormerOwner>, sqlx::Error> {
+) -> Result<Vec<OwnerWithoutLot>, sqlx::Error> {
     let rows = sqlx::query!(
         r#"select m.id as "id: MembershipId", u.first_name, u.last_name,
                   exists (select 1 from cs_mandates c
-                          where c.membership_id = m.id and c.ended_on is null) as "has_cs_mandate!"
+                          where c.membership_id = m.id and c.ended_on is null) as "has_cs_mandate!",
+                  exists (select 1 from lot_ownerships o
+                          where o.owner_membership_id = m.id) as "ever_owned_a_lot!"
            from memberships m
            join users u on u.id = m.user_id
            where m.community_id = $1 and m.role = 'owner'
@@ -87,10 +93,11 @@ pub(crate) async fn former_owners<'c>(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|row| FormerOwner {
+        .map(|row| OwnerWithoutLot {
             membership_id: row.id,
             name: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
             has_cs_mandate: row.has_cs_mandate,
+            ever_owned_a_lot: row.ever_owned_a_lot,
         })
         .collect())
 }
@@ -234,8 +241,10 @@ struct LotsPage {
     lots: Vec<LotView>,
     owners: Vec<OwnerSummary>,
     total: TantiemesTotal,
-    /// Owners left without a lot, whom the CS may remove.
-    former_owners: Vec<FormerOwner>,
+    /// Owners left without a lot, typically after a sale: the CS may remove them.
+    former_owners: Vec<OwnerWithoutLot>,
+    /// Owners who never had a lot yet: the CS assigns them their lots.
+    awaiting_lots: Vec<OwnerWithoutLot>,
     /// Invitations need a data controller (gdpr.md).
     controller_named: bool,
     /// The outcome of the last action, when it could not be done.
@@ -269,6 +278,11 @@ pub(crate) async fn render_lots_page(
         .await
         .map_err(AppError::internal)?
         .is_some();
+    let (former_owners, awaiting_lots) = owners_without_lot(&state.db, cs.community.id)
+        .await
+        .map_err(AppError::internal)?
+        .into_iter()
+        .partition(|owner| owner.ever_owned_a_lot);
     let status = if notice.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -279,9 +293,8 @@ pub(crate) async fn render_lots_page(
         owners: owner_summaries(&lots)?,
         total: total_tantiemes(&lots)?,
         lots,
-        former_owners: former_owners(&state.db, cs.community.id)
-            .await
-            .map_err(AppError::internal)?,
+        former_owners,
+        awaiting_lots,
         controller_named,
         notice,
     };
