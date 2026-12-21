@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update memberships set contact_job_title = $2, contact_description = $3 where id = $1",
+  "query": "update users set first_name = $2, last_name = $3 where id = $1",
   "describe": {
     "columns": [],
     "parameters": {
@@ -12,5 +12,5 @@
     },
     "nullable": []
   },
-  "hash": "ebc5e70769b842c6b21e27139f736cf0191d8b894a437eace3fe5b38a61a0910"
+  "hash": "e4607fd163ec53cd0a250e59e80e4b8142c399f0b7df58896e6c44af6ec747d6"
 }

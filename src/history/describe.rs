@@ -60,6 +60,7 @@ fn setting(data: &Value) -> String {
         "name" => ("Nom de la copropriété", true),
         "address" => ("Adresse", true),
         "syndic_name" => ("Nom du cabinet du Syndic", true),
+        "syndic_address" => ("Adresse du siège du cabinet du Syndic", true),
         "welcome_text" => ("Texte d'accueil modifié", false),
         "data_controller" => ("Responsable du traitement des données désigné", false),
         _ => ("Réglage modifié", false),

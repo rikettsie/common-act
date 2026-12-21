@@ -8,7 +8,10 @@
   <form method="post" action="/lots/{{ lot_id }}/tantiemes" data-track-changes{% if error.is_some() %} data-unsaved{% endif %}>
     <label for="tantiemes">Nouvelle valeur</label>
     <input id="tantiemes" name="tantiemes" required inputmode="numeric" pattern="[0-9]+" value="{{ value }}">
-    <button type="submit">Enregistrer</button>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/lots">Annuler</a>
+    </div>
   </form>
   <p>La correction est inscrite dans l'historique de la copropriété. Les autres membres du conseil syndical sont prévenus par e-mail, ainsi que le propriétaire du lot s'il est inscrit. Les scrutins déjà ouverts ne changent pas.</p>
 {% endblock %}

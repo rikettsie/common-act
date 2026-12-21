@@ -7,6 +7,7 @@ use axum::routing::{get, post};
 
 use crate::app::AppState;
 
+pub(crate) mod contact_edit;
 pub(crate) mod identity;
 pub(crate) mod syndic;
 
@@ -18,7 +19,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/settings/syndic-contacts", post(syndic::add_contact))
         .route(
             "/settings/syndic-contacts/{membership_id}",
-            post(syndic::update_contact),
+            post(contact_edit::update_contact),
+        )
+        .route(
+            "/settings/syndic-contacts/{membership_id}/edit",
+            get(contact_edit::edit_contact_form),
         )
         .route(
             "/settings/syndic-contacts/{membership_id}/remove",

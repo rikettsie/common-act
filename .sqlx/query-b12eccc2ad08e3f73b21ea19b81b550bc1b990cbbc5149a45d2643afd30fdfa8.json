@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id: MembershipId\", u.first_name, u.last_name, u.email::text as email,\n                  m.contact_job_title, m.contact_description, m.contact_phone_numbers\n           from memberships m join users u on u.id = m.user_id\n           where m.community_id = $1 and m.role = 'syndic'\n             and m.status in ('listed', 'invited', 'active')\n           order by u.last_name, u.first_name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "contact_job_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_job_title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "contact_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b12eccc2ad08e3f73b21ea19b81b550bc1b990cbbc5149a45d2643afd30fdfa8"
+}

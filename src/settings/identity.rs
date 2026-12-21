@@ -1,10 +1,10 @@
 //! `/settings`: the community's name, address and welcome text, and the
-//! Syndic's firm name. Each changed value is recorded with its old and new
+//! Syndic's firm name and head office address. Each changed value is recorded with its old and new
 //! value (none of them is personal data); an unchanged one records nothing.
 
 use askama::Template;
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
@@ -23,6 +23,7 @@ const MAX_NAME_CHARS: usize = 120;
 const MAX_ADDRESS_CHARS: usize = 300;
 const MAX_WELCOME_CHARS: usize = 2000;
 const MAX_FIRM_CHARS: usize = 120;
+const MAX_FIRM_ADDRESS_CHARS: usize = 300;
 
 /// The identity settings, as stored or as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -31,6 +32,9 @@ pub(crate) struct IdentityForm {
     address: String,
     welcome_text: String,
     syndic_name: String,
+    /// Absent from forms sent by pages older than this field.
+    #[serde(default)]
+    syndic_address: String,
 }
 
 #[derive(Template)]
@@ -42,6 +46,7 @@ struct SettingsPage {
     contacts: Vec<SyndicContact>,
     contact_form: ContactForm,
     contact_errors: Vec<String>,
+    notice: Option<&'static str>,
 }
 
 /// What the settings page shows besides the stored values: a form as
@@ -52,6 +57,8 @@ pub(crate) struct SettingsState {
     pub(crate) errors: Vec<String>,
     pub(crate) contact_form: ContactForm,
     pub(crate) contact_errors: Vec<String>,
+    /// A word about the last save, which went through.
+    pub(crate) notice: Option<&'static str>,
 }
 
 async fn stored_identity(
@@ -59,7 +66,7 @@ async fn stored_identity(
     community: CommunityId,
 ) -> Result<IdentityForm, AppError> {
     let row = sqlx::query!(
-        "select name, address, welcome_text, syndic_name from communities where id = $1",
+        "select name, address, welcome_text, syndic_name, syndic_address from communities where id = $1",
         community as CommunityId
     )
     .fetch_one(conn)
@@ -70,6 +77,7 @@ async fn stored_identity(
         address: row.address.unwrap_or_default(),
         welcome_text: row.welcome_text.unwrap_or_default(),
         syndic_name: row.syndic_name.unwrap_or_default(),
+        syndic_address: row.syndic_address.unwrap_or_default(),
     })
 }
 
@@ -97,16 +105,35 @@ pub(crate) async fn render_settings(
         contacts,
         contact_form: shown.contact_form,
         contact_errors: shown.contact_errors,
+        notice: shown.notice,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
+
+/// `GET /settings` query: which notice to show after a save.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct SettingsQuery {
+    notice: Option<String>,
+}
+
+/// Shown when a contact's address belonged to an account under another name.
+const KNOWN_PERSON_NOTICE: &str = "Cette adresse correspond à une personne déjà inscrite sur Common Act : le nom affiché est celui de son compte.";
 
 /// `GET /settings`.
 pub(crate) async fn settings_page(
     State(state): State<AppState>,
     cs: CsMember,
+    Query(query): Query<SettingsQuery>,
 ) -> Result<Response, AppError> {
-    render_settings(&state, cs, SettingsState::default()).await
+    let notice = match query.notice.as_deref() {
+        Some("known-person") => Some(KNOWN_PERSON_NOTICE),
+        Some(_) | None => None,
+    };
+    let shown = SettingsState {
+        notice,
+        ..SettingsState::default()
+    };
+    render_settings(&state, cs, shown).await
 }
 
 /// The form, trimmed, with browsers' `\r\n` made `\n`, and every problem.
@@ -116,6 +143,7 @@ fn normalize(form: IdentityForm) -> (IdentityForm, Vec<String>) {
         address: form.address.trim().to_owned(),
         welcome_text: form.welcome_text.replace("\r\n", "\n").trim().to_owned(),
         syndic_name: form.syndic_name.trim().to_owned(),
+        syndic_address: form.syndic_address.trim().to_owned(),
     };
     let too_long = |value: &str, max: usize, label: &str| {
         (value.chars().count() > max).then(|| format!("{label} : {max} caractères au plus."))
@@ -133,6 +161,11 @@ fn normalize(form: IdentityForm) -> (IdentityForm, Vec<String>) {
             "Texte d'accueil",
         ),
         too_long(&normalized.syndic_name, MAX_FIRM_CHARS, "Nom du cabinet"),
+        too_long(
+            &normalized.syndic_address,
+            MAX_FIRM_ADDRESS_CHARS,
+            "Adresse du siège du cabinet",
+        ),
     ]
     .into_iter()
     .flatten()
@@ -173,13 +206,15 @@ pub(crate) async fn save_identity(
         return Ok(Redirect::to("/settings").into_response());
     }
     sqlx::query!(
-        "update communities set name = $2, address = $3, welcome_text = $4, syndic_name = $5
+        "update communities set name = $2, address = $3, welcome_text = $4, syndic_name = $5,
+                                syndic_address = $6
          where id = $1",
         cs.community.id as CommunityId,
         new.name,
         optional(&new.address),
         optional(&new.welcome_text),
-        optional(&new.syndic_name)
+        optional(&new.syndic_name),
+        optional(&new.syndic_address)
     )
     .execute(&mut *tx)
     .await
@@ -189,6 +224,7 @@ pub(crate) async fn save_identity(
         ("address", &old.address, &new.address),
         ("welcome_text", &old.welcome_text, &new.welcome_text),
         ("syndic_name", &old.syndic_name, &new.syndic_name),
+        ("syndic_address", &old.syndic_address, &new.syndic_address),
     ];
     for (field, before, after) in changes
         .into_iter()
@@ -239,6 +275,7 @@ mod tests {
             address: "a".repeat(301),
             welcome_text: "Ligne 1\r\nLigne 2 ".to_owned(),
             syndic_name: " Cabinet ".to_owned(),
+            syndic_address: String::new(),
         });
         assert_eq!(form.welcome_text, "Ligne 1\nLigne 2");
         assert_eq!(form.syndic_name, "Cabinet");

@@ -264,6 +264,21 @@
   .comment.syndic { border-left: 4px solid var(--accent); }
   .syndic-form { margin-top: 16px; }
   .actions-row form { margin: 0; }
+  ul.contacts { list-style: none; padding: 0; }
+  /* A contact with its buttons beside it; below it when the line is too narrow. */
+  ul.contacts > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  ul.contacts > li:last-child { border-bottom: 0; }
+  ul.contacts .contact-details { flex: 1 1 20rem; }
+  ul.contacts .actions-row { flex: none; margin: 0; }
+  ul.contacts > li > form { flex: 1 1 100%; }
 
   /* ——— Buttons ——— */
   button, .button {

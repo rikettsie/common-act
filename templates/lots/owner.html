@@ -34,6 +34,9 @@
       <p><label for="email">E-mail</label> <input id="email" name="email" type="email" value="{{ form.email }}"></p>
     </fieldset>
     <p>Une vente datée d'aujourd'hui prend effet immédiatement ; une date passée prend effet à minuit ce jour-là. Aucun e-mail n'est envoyé : l'invitation du nouveau propriétaire se fait à part.</p>
-    <button type="submit">Enregistrer</button>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/lots">Annuler</a>
+    </div>
   </form>
 {% endblock %}

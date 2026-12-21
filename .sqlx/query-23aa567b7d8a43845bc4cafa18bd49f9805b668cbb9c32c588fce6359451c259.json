@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select name, address, welcome_text, syndic_name from communities where id = $1",
+  "query": "select name, address, welcome_text, syndic_name, syndic_address from communities where id = $1",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,17 @@
             "name": "syndic_name"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "syndic_address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "syndic_address"
+          }
+        }
       }
     ],
     "parameters": {
@@ -57,8 +68,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "cab52c797839678180f9bfdfb9deafe391ea116688e8b7f150b884474d018376"
+  "hash": "23aa567b7d8a43845bc4cafa18bd49f9805b668cbb9c32c588fce6359451c259"
 }
