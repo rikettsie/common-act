@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/rikettsie/common-act/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* **brand:** add logo and related details ([#31](https://github.com/rikettsie/common-act/issues/31)) ([cc1a1b7](https://github.com/rikettsie/common-act/commit/cc1a1b722afed676149648cb0d113db1a606dddf))
+* discuss subjects in comments, moderated by the CS ([ba2dcdb](https://github.com/rikettsie/common-act/commit/ba2dcdbe9e75a7055fa3f568e7b46e557caca63b))
+* edit syndic contacts and record the firm's address and phone numbers ([aeff463](https://github.com/rikettsie/common-act/commit/aeff463a33d7f34b0150c6762c363687adf8e17e))
+* mark edited fields and save only when something changed ([b773372](https://github.com/rikettsie/common-act/commit/b77337257cbc2c6f9f25b575c1969993ed06e0e6))
+* show the logo on the platform home page ([99bc1fe](https://github.com/rikettsie/common-act/commit/99bc1fe520459b11ffa4a4f2e79a1d8416f1c98e))
+
+
+### Bug Fixes
+
+* complete the same assembly instead of renewing its mandates ([36e87a3](https://github.com/rikettsie/common-act/commit/36e87a3aed33c183d09f91accb97c61b9653f711))
+* do not show a new community's first cs member as a former owner ([33c63d0](https://github.com/rikettsie/common-act/commit/33c63d0cb23da18aeac0fadab884647000242526))
+* **forms:** correctly manage referrer and origin ([3afe50f](https://github.com/rikettsie/common-act/commit/3afe50fb783b735b2f205ad13fb8b9810f02ef42))
+* say the cs helps shape a proposed subject before opening it ([9741488](https://github.com/rikettsie/common-act/commit/9741488ed8ce2d8dcefb73b20c29ce93d693cb4a))
+
 ## [0.3.0](https://github.com/rikettsie/common-act/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 
