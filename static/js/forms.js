@@ -62,8 +62,13 @@
     noChangesHint(form).hidden = ready;
   }
 
+  // `root` may itself be the form, as when htmx inserts an edit form.
   function setUp(root) {
-    root.querySelectorAll("form[data-track-changes]").forEach(updateSaveButton);
+    const forms = Array.from(root.querySelectorAll("form[data-track-changes]"));
+    if (root.matches("form[data-track-changes]")) {
+      forms.push(root);
+    }
+    forms.forEach(updateSaveButton);
   }
 
   function onEdit(event) {
