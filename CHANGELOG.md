@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/rikettsie/common-act/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* attach photos, audio and documents to comments ([65d388a](https://github.com/rikettsie/common-act/commit/65d388ad5fffe2018b5bfc2903494cf239e47acb))
+* keep a register of the decisions taken ([8a23a71](https://github.com/rikettsie/common-act/commit/8a23a71c7fe3c5a6ee6bd1c5d9ed579356c97623))
+* let people download their data and erase their account ([05f7c53](https://github.com/rikettsie/common-act/commit/05f7c53ee93f41ac51d8ae879744c7b45e0159e6))
+* send a daily digest of new comments ([634d7ea](https://github.com/rikettsie/common-act/commit/634d7ea593e71a926a68d66853d91ad4ead9843c))
+
 ## [0.6.0](https://github.com/rikettsie/common-act/compare/v0.5.0...v0.6.0) (2026-12-21)
 
 
