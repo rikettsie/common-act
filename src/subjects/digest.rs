@@ -176,10 +176,7 @@ async fn new_comments(
              and c.deleted_at is null and c.hidden_reason is null
              and c.created_at > coalesce(m.digest_sent_up_to, m.joined_at)
              and c.created_at <= (($3::date + time '19:00') at time zone 'Europe/Paris')
-             and (s.opened_at is not null or s.author_membership_id = $2 or $4)
-             and (s.visibility = 'public' or s.author_membership_id = $2 or $4
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = $2))
+             and can_see_subject(s.id, $2, $4)
            group by s.id
            order by max(c.created_at) desc"#,
         job.community_id as CommunityId,

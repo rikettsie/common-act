@@ -152,10 +152,7 @@ pub(crate) async fn suggestions(
            join subject_tags st on st.tag_id = t.id
            join subjects s on s.id = st.subject_id
            where t.community_id = $1
-             and (s.opened_at is not null or s.author_membership_id = $2 or $3)
-             and (s.visibility = 'public' or s.author_membership_id = $2 or $3
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = $2))
+             and can_see_subject(s.id, $2, $3)
            order by 1"#,
         community as CommunityId,
         viewer.membership_id as MembershipId,

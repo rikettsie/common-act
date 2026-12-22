@@ -173,10 +173,7 @@ pub(crate) async fn visible_subject(
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
            where s.id = $1 and s.community_id = $2
-             and (s.opened_at is not null or s.author_membership_id = $3 or $4)
-             and (s.visibility = 'public' or s.author_membership_id = $3 or $4
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = $3))"#,
+             and can_see_subject(s.id, $3, $4)"#,
         id as SubjectId,
         community as CommunityId,
         viewer.membership_id as MembershipId,
