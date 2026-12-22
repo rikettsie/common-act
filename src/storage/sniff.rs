@@ -4,7 +4,7 @@
 
 /// The kinds of files accepted as attachments (decisions.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileKind {
+pub(crate) enum FileKind {
     Jpeg,
     Png,
     Mp3,
@@ -15,7 +15,7 @@ pub enum FileKind {
 
 impl FileKind {
     /// The content type stored and served.
-    pub fn content_type(self) -> &'static str {
+    pub(crate) fn content_type(self) -> &'static str {
         match self {
             Self::Jpeg => "image/jpeg",
             Self::Png => "image/png",
@@ -27,7 +27,7 @@ impl FileKind {
     }
 
     /// The kind behind a stored content type.
-    pub fn from_content_type(content_type: &str) -> Option<Self> {
+    pub(crate) fn from_content_type(content_type: &str) -> Option<Self> {
         match content_type {
             "image/jpeg" => Some(Self::Jpeg),
             "image/png" => Some(Self::Png),
@@ -42,7 +42,7 @@ impl FileKind {
 
 /// Why a file is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refused {
+pub(crate) enum Refused {
     /// An iPhone photo format only Safari displays (decided 2026-12-22).
     Heic,
     /// Anything else.
@@ -54,7 +54,7 @@ pub enum Refused {
 /// # Errors
 ///
 /// Returns why the file is refused.
-pub fn recognize(bytes: &[u8]) -> Result<FileKind, Refused> {
+pub(crate) fn recognize(bytes: &[u8]) -> Result<FileKind, Refused> {
     let brand = (bytes.len() >= 12 && &bytes[4..8] == b"ftyp").then(|| &bytes[8..12]);
     match bytes {
         [0xFF, 0xD8, 0xFF, ..] => Ok(FileKind::Jpeg),

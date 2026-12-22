@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id from cs_motions\n         where subject_id = $1 and community_id = $2 and kind = 'subject_abandonment'\n           and status = 'pending'\n         for update",
+  "query": "select id as \"id: CsMotionId\" from cs_motions\n         where subject_id = $1 and community_id = $2 and kind = 'subject_abandonment'\n           and status = 'pending'\n         for update",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: CsMotionId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "86c4bddd50bd83d8bc41d72067ea0ae25ba2d9933b6ec2101d877b4ef32a7bed"
+  "hash": "396923a80cf59591696ec201f648815cc4237fc9b892d10e7cfeefba90ca7eff"
 }

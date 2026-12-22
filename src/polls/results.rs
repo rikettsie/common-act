@@ -124,7 +124,7 @@ fn recipient(context: &Context) -> Result<lettre::message::Mailbox, JobError> {
 /// # Errors
 ///
 /// Returns a [`JobError`] if the database, the template or the mailer fails.
-pub async fn send_poll_certified<M: Mailer>(
+pub(crate) async fn send_poll_certified<M: Mailer>(
     db: &PgPool,
     mailer: &M,
     links: &Links,
@@ -163,7 +163,7 @@ pub async fn send_poll_certified<M: Mailer>(
 /// # Errors
 ///
 /// Returns a [`JobError`] if the database, the template or the mailer fails.
-pub async fn send_poll_not_certified<M: Mailer>(
+pub(crate) async fn send_poll_not_certified<M: Mailer>(
     db: &PgPool,
     mailer: &M,
     links: &Links,
@@ -209,7 +209,7 @@ pub async fn send_poll_not_certified<M: Mailer>(
 /// # Errors
 ///
 /// Returns a [`JobError`] if the database, the template or the mailer fails.
-pub async fn send_certification_reminder<M: Mailer>(
+pub(crate) async fn send_certification_reminder<M: Mailer>(
     db: &PgPool,
     mailer: &M,
     links: &Links,

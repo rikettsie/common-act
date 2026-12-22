@@ -2,7 +2,8 @@
 
 #![allow(
     dead_code,
-    reason = "each test file uses a different subset of the helpers"
+    unreachable_pub,
+    reason = "helpers shared by every test crate, each of which uses only some of them"
 )]
 
 pub mod web;

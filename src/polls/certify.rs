@@ -15,7 +15,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::cs::motions::{Resolution, already_decided, record_decision, resolution, settle, tally};
 use crate::domain::enums::{DecisionOutcome, PollOutcome};
-use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
+use crate::domain::ids::{CommunityId, CsMotionId, MembershipId, PollId, SubjectId};
 use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, PollEmail, enqueue_job};
 use crate::routing::CurrentCommunity;
@@ -38,7 +38,7 @@ pub(crate) struct CertificationForm {
 
 /// The certification motion waiting on a subject.
 struct PendingMotion {
-    id: uuid::Uuid,
+    id: CsMotionId,
     poll: PollId,
     cs_size: i16,
     majority: i16,
@@ -131,7 +131,7 @@ async fn pending_motion(
     subject: SubjectId,
 ) -> Result<Option<PendingMotion>, AppError> {
     let row = sqlx::query!(
-        r#"select id, poll_id as "poll!: PollId", cs_size, majority_required
+        r#"select id as "id: CsMotionId", poll_id as "poll!: PollId", cs_size, majority_required
            from cs_motions
            where subject_id = $1 and community_id = $2 and kind = 'poll_certification'
              and status = 'pending'

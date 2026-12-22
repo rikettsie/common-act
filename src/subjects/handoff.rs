@@ -10,12 +10,11 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
-use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{DecisionOutcome, SubjectStatus};
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId, SyndicHandoffId};
 use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::routing::CurrentCommunity;
@@ -269,7 +268,7 @@ pub(crate) async fn record_for_syndic(
 
 /// A handoff, locked while a step is recorded.
 pub(crate) struct LockedHandoff {
-    pub(crate) id: Uuid,
+    pub(crate) id: SyndicHandoffId,
     pub(crate) acknowledged: bool,
     pub(crate) done: bool,
 }
@@ -284,7 +283,7 @@ pub(crate) async fn lock_handoff(
     subject: SubjectId,
 ) -> Result<Option<LockedHandoff>, AppError> {
     let row = sqlx::query!(
-        r#"select id, acknowledged_at is not null as "acknowledged!", done_at is not null as "done!"
+        r#"select id as "id: SyndicHandoffId", acknowledged_at is not null as "acknowledged!", done_at is not null as "done!"
            from syndic_handoffs where subject_id = $1
            for update"#,
         subject as SubjectId
@@ -332,7 +331,7 @@ pub(crate) async fn advance(
          set acknowledged_at = coalesce(acknowledged_at, now()),
              done_at = case when $2 then now() else done_at end
          where id = $1",
-        handoff.id,
+        handoff.id as SyndicHandoffId,
         step == SyndicStep::Done
     )
     .execute(&mut *conn)
@@ -382,7 +381,7 @@ pub(crate) async fn advance(
         sqlx::query!(
             "update tokens set revoked_at = now()
              where handoff_id = $1 and used_at is null and revoked_at is null",
-            handoff.id
+            handoff.id as SyndicHandoffId
         )
         .execute(&mut *conn)
         .await

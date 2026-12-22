@@ -33,8 +33,30 @@ impl Links {
     }
 }
 
+/// `text` percent-encoded for a URL query value or an RFC 6266 file name:
+/// every byte but the unreserved characters of RFC 3986 becomes `%XX`.
+pub(crate) fn percent_encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_unreserved_characters_stay_as_they_are() {
+        assert_eq!(super::percent_encode("a-b.c_d~e"), "a-b.c_d~e");
+        assert_eq!(
+            super::percent_encode("été & co/1"),
+            "%C3%A9t%C3%A9%20%26%20co%2F1"
+        );
+    }
+
     use super::*;
 
     fn links(scheme: PublicScheme, domain: &str, port: Option<u16>) -> Links {

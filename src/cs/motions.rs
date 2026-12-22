@@ -4,9 +4,8 @@
 //! motion opens.
 
 use sqlx::PgConnection;
-use uuid::Uuid;
 
-use crate::domain::ids::{CommunityId, MembershipId};
+use crate::domain::ids::{CommunityId, CsMotionId, MembershipId};
 use crate::error::AppError;
 
 /// Days a motion stays open, after the day it opens (decisions.md).
@@ -36,13 +35,13 @@ pub(crate) fn resolution(cs_size: i16, majority: i16, approvals: i64, refusals: 
 /// Whether `member` already decided on `motion`.
 pub(crate) async fn already_decided(
     conn: &mut PgConnection,
-    motion: Uuid,
+    motion: CsMotionId,
     member: MembershipId,
 ) -> Result<bool, AppError> {
     sqlx::query_scalar!(
         r#"select exists (select 1 from cs_motion_votes
                           where motion_id = $1 and membership_id = $2) as "exists!""#,
-        motion,
+        motion as CsMotionId,
         member as MembershipId
     )
     .fetch_one(conn)
@@ -54,7 +53,7 @@ pub(crate) async fn already_decided(
 pub(crate) async fn record_decision(
     conn: &mut PgConnection,
     community: CommunityId,
-    motion: Uuid,
+    motion: CsMotionId,
     member: MembershipId,
     approve: bool,
     reason: Option<&str>,
@@ -62,7 +61,7 @@ pub(crate) async fn record_decision(
     sqlx::query!(
         "insert into cs_motion_votes (motion_id, membership_id, community_id, approve, reason)
          values ($1, $2, $3, $4, $5)",
-        motion,
+        motion as CsMotionId,
         member as MembershipId,
         community as CommunityId,
         approve,
@@ -75,12 +74,15 @@ pub(crate) async fn record_decision(
 }
 
 /// Approvals and refusals on `motion` so far.
-pub(crate) async fn tally(conn: &mut PgConnection, motion: Uuid) -> Result<(i64, i64), AppError> {
+pub(crate) async fn tally(
+    conn: &mut PgConnection,
+    motion: CsMotionId,
+) -> Result<(i64, i64), AppError> {
     let row = sqlx::query!(
         r#"select count(*) filter (where approve) as "approvals!",
                   count(*) filter (where not approve) as "refusals!"
            from cs_motion_votes where motion_id = $1"#,
-        motion
+        motion as CsMotionId
     )
     .fetch_one(conn)
     .await
@@ -91,7 +93,7 @@ pub(crate) async fn tally(conn: &mut PgConnection, motion: Uuid) -> Result<(i64,
 /// Settles `motion` as approved or rejected.
 pub(crate) async fn settle(
     conn: &mut PgConnection,
-    motion: Uuid,
+    motion: CsMotionId,
     approved: bool,
 ) -> Result<(), AppError> {
     sqlx::query!(
@@ -100,7 +102,7 @@ pub(crate) async fn settle(
                            else 'rejected'::cs_motion_status end,
              resolved_at = now()
          where id = $1",
-        motion,
+        motion as CsMotionId,
         approved
     )
     .execute(conn)

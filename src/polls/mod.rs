@@ -7,12 +7,12 @@ use axum::routing::{get, post};
 
 use crate::app::AppState;
 
-pub mod certify;
-pub mod close;
+pub(crate) mod certify;
+pub(crate) mod close;
 pub(crate) mod config;
 pub(crate) mod email_vote;
-pub mod notify;
-pub mod results;
+pub(crate) mod notify;
+pub(crate) mod results;
 pub(crate) mod view;
 pub(crate) mod vote;
 

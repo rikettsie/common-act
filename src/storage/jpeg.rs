@@ -8,7 +8,7 @@
 /// The JPEG cannot be read: truncated, or not structured as a JPEG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("unreadable JPEG")]
-pub struct UnreadableJpeg;
+pub(crate) struct UnreadableJpeg;
 
 const SOI: u8 = 0xD8;
 const SOS: u8 = 0xDA;
@@ -26,7 +26,7 @@ const ORIENTATION_TAG: u16 = 0x0112;
 ///
 /// Returns [`UnreadableJpeg`] for a file that is not a well-formed JPEG up
 /// to its image data.
-pub fn strip_metadata(jpeg: &[u8]) -> Result<Vec<u8>, UnreadableJpeg> {
+pub(crate) fn strip_metadata(jpeg: &[u8]) -> Result<Vec<u8>, UnreadableJpeg> {
     if jpeg.get(..2) != Some(&[0xFF, SOI]) {
         return Err(UnreadableJpeg);
     }

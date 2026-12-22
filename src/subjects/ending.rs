@@ -9,7 +9,6 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
-use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
@@ -17,7 +16,7 @@ use crate::cs::motions::{
     MOTION_DAYS, Resolution, already_decided, record_decision, resolution, settle, tally,
 };
 use crate::domain::enums::SubjectStatus;
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommunityId, CsMotionId, MembershipId, SubjectId};
 use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::lots::list::display_name;
@@ -223,7 +222,7 @@ pub(crate) async fn propose_abandonment(
         return Err(DomainError::SubjectBusy.into());
     }
     let motion = sqlx::query_scalar!(
-        "insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,
+        r#"insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,
                                  proposal_reason, created_by, deadline)
          select $1, $2, 'subject_abandonment', count(*)::smallint, (count(*) / 2 + 1)::smallint,
                 $3, $4,
@@ -231,7 +230,7 @@ pub(crate) async fn propose_abandonment(
                  at time zone 'Europe/Paris')
          from cs_mandates c join memberships m on m.id = c.membership_id
          where c.community_id = $1 and c.ended_on is null and m.status = 'active'
-         returning id",
+         returning id as "id: CsMotionId""#,
         community.id as CommunityId,
         subject as SubjectId,
         reason,
@@ -305,10 +304,10 @@ pub(crate) async fn decide_abandonment(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     let Some(motion) = sqlx::query_scalar!(
-        "select id from cs_motions
+        r#"select id as "id: CsMotionId" from cs_motions
          where subject_id = $1 and community_id = $2 and kind = 'subject_abandonment'
            and status = 'pending'
-         for update",
+         for update"#,
         subject as SubjectId,
         community.id as CommunityId
     )
@@ -342,7 +341,7 @@ async fn decide(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
-    motion: Uuid,
+    motion: CsMotionId,
     member: MembershipId,
     approve: bool,
     reason: Option<&str>,
@@ -361,7 +360,7 @@ async fn decide(
     .map_err(AppError::internal)?;
     let size = sqlx::query!(
         "select cs_size, majority_required from cs_motions where id = $1",
-        motion
+        motion as CsMotionId
     )
     .fetch_one(&mut *conn)
     .await
@@ -380,7 +379,7 @@ async fn abandon(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
-    motion: Uuid,
+    motion: CsMotionId,
 ) -> Result<(), AppError> {
     settle(&mut *conn, motion, true).await?;
     let author = sqlx::query_scalar!(
@@ -390,7 +389,7 @@ async fn abandon(
            where id = $1
            returning author_membership_id as "author: MembershipId""#,
         subject as SubjectId,
-        motion
+        motion as CsMotionId
     )
     .fetch_one(&mut *conn)
     .await

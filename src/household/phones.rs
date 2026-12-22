@@ -146,7 +146,7 @@ pub(crate) async fn save_own_numbers(
     .await
     .map_err(|error| match error {
         AppError::NotFound => AppError::Forbidden,
-        other => other,
+        other @ (AppError::Forbidden | AppError::Internal(_) | AppError::Domain(_)) => other,
     })?;
     tx.commit().await.map_err(AppError::internal)?;
     Ok(Redirect::to("/household#phones").into_response())
