@@ -161,3 +161,66 @@ pub(crate) async fn platform_admin(
     .await?
     .ok_or_else(|| AdminError::NotPlatformAdmin(email.to_string()))
 }
+
+/// What `erase_account` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErasureOutcome {
+    /// The account was erased, with this many memberships (co-members
+    /// included).
+    Erased {
+        /// Memberships retired.
+        memberships: u64,
+    },
+    /// No account uses this address (perhaps already erased).
+    NoSuchAccount,
+}
+
+/// How many memberships erasing the account of `email` would retire, or
+/// `None` without such an account: the preview of `erase_account`.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub async fn erasure_preview(db: &PgPool, email: &Address) -> Result<Option<i64>, AdminError> {
+    Ok(sqlx::query_scalar!(
+        r#"select (select count(*) from memberships m
+                   where m.status <> 'removed'
+                     and (m.user_id = u.id
+                          or m.owner_membership_id in (select o.id from memberships o
+                                                       where o.user_id = u.id))) as "count!"
+           from users u where u.email = $1::text::citext"#,
+        email.to_string()
+    )
+    .fetch_optional(db)
+    .await?)
+}
+
+/// Erases the account of `email` on a request received by email (0038,
+/// `gdpr.md` §8), as the platform admin `acting_admin`.
+///
+/// # Errors
+///
+/// Returns [`AdminError::NotPlatformAdmin`] if `acting_admin` is not one,
+/// or the database error.
+pub async fn erase_account(
+    db: &PgPool,
+    email: &Address,
+    acting_admin: &Address,
+) -> Result<ErasureOutcome, AdminError> {
+    let mut tx = db.begin().await?;
+    let admin = platform_admin(&mut tx, acting_admin).await?;
+    let Some(user) = sqlx::query_scalar!(
+        r#"select id as "id: UserId" from users where email = $1::text::citext"#,
+        email.to_string()
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(ErasureOutcome::NoSuchAccount);
+    };
+    let memberships =
+        crate::gdpr::erase_account(&mut tx, user, crate::gdpr::Erasure::PlatformAdmin(admin))
+            .await?;
+    tx.commit().await?;
+    Ok(ErasureOutcome::Erased { memberships })
+}

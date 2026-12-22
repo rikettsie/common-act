@@ -97,6 +97,13 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
             name("membership_id")
         ),
         "phone_numbers_changed" => format!("Téléphones modifiés : {}", name("membership_id")),
+        "account_erased" => match text(data, "reason") {
+            "no_lot_left" => "Compte effacé : plus aucun lot depuis trois mois".to_owned(),
+            "platform_admin" => {
+                "Compte effacé à la demande de la personne, par l'administrateur".to_owned()
+            }
+            _ => "Compte supprimé par la personne".to_owned(),
+        },
         "syndic_changed" => match text(data, "action") {
             "contact_removed" => format!("Contact du Syndic retiré : {}", name("membership_id")),
             "contact_updated" => format!("Contact du Syndic modifié : {}", name("membership_id")),

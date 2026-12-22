@@ -8,7 +8,7 @@ use clap::{Parser, Subcommand};
 use common_act::admin::community::{CreationOutcome, FirstCsMember, NewCommunity};
 use common_act::admin::data_controller::DataController;
 use common_act::admin::subdomain::Location;
-use common_act::admin::{self, GrantOutcome, PersonName, RevokeOutcome};
+use common_act::admin::{self, ErasureOutcome, GrantOutcome, PersonName, RevokeOutcome};
 use common_act::app;
 use common_act::config::Config;
 use common_act::jobs::runner::AppJobRunner;
@@ -67,6 +67,18 @@ enum AdminCommand {
     },
     /// Open a community with its first CS member. Shows a preview unless --yes is given.
     CreateCommunity(Box<CreateCommunityArgs>),
+    /// Erase someone's account on a request received by email (GDPR): their
+    /// data is anonymized, their votes stay. Shows a preview unless --yes.
+    Anonymize {
+        /// Their email address.
+        email: String,
+        /// Email address of the platform administrator doing it.
+        #[arg(long = "as")]
+        acting_admin: String,
+        /// Erase it (without this flag, only a preview is shown).
+        #[arg(long)]
+        yes: bool,
+    },
     /// Name the person who answers for a community's personal data (GDPR),
     /// shown in invitations and on the privacy notice.
     SetDataController {
@@ -167,6 +179,29 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
             RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
         },
         AdminCommand::CreateCommunity(args) => create_community(&db, &config, *args).await?,
+        AdminCommand::Anonymize {
+            email,
+            acting_admin,
+            yes,
+        } => {
+            let address = parse_email(&email)?;
+            if yes {
+                match admin::erase_account(&db, &address, &parse_email(&acting_admin)?).await? {
+                    ErasureOutcome::Erased { memberships } => {
+                        println!("account of {email} erased ({memberships} memberships retired)");
+                    }
+                    ErasureOutcome::NoSuchAccount => println!("no account uses {email}"),
+                }
+            } else {
+                match admin::erasure_preview(&db, &address).await? {
+                    Some(count) => println!(
+                        "would erase the account of {email} and retire {count} memberships; \
+                         run again with --yes to do it"
+                    ),
+                    None => println!("no account uses {email}"),
+                }
+            }
+        }
         AdminCommand::SetDataController {
             community,
             name,
@@ -275,11 +310,16 @@ async fn serve(config: Config) -> anyhow::Result<()> {
         Arc::new(mailer),
         Links::from_config(&config),
     ));
-    let background = spawn_background_tasks(&db, runner, config.job_workers, &shutdown);
-
-    let state = app::AppState::new(db, config.base_domain.clone()).with_storage(
-        common_act::storage::DiskStorage::new(&config.attachments_dir),
+    let storage = common_act::storage::DiskStorage::new(&config.attachments_dir);
+    let background = spawn_background_tasks(
+        &db,
+        runner,
+        Arc::new(storage.clone()),
+        config.job_workers,
+        &shutdown,
     );
+
+    let state = app::AppState::new(db, config.base_domain.clone()).with_storage(storage);
     let served = app::serve(listener, app::router(state), shutdown.clone()).await;
     // Whatever stopped the server, background tasks stop with it.
     shutdown.cancel();
@@ -297,6 +337,7 @@ async fn serve(config: Config) -> anyhow::Result<()> {
 fn spawn_background_tasks(
     db: &sqlx::PgPool,
     runner: Arc<AppJobRunner<SmtpMailer>>,
+    storage: Arc<common_act::storage::DiskStorage>,
     workers: usize,
     shutdown: &CancellationToken,
 ) -> Vec<JoinHandle<()>> {
@@ -311,7 +352,11 @@ fn spawn_background_tasks(
             ))
         })
         .collect();
-    tasks.push(tokio::spawn(run_sweeper(db.clone(), shutdown.clone())));
+    tasks.push(tokio::spawn(run_sweeper(
+        db.clone(),
+        storage,
+        shutdown.clone(),
+    )));
     tasks
 }
 

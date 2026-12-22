@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into community_events (community_id, actor_kind, actor_user_id, kind, data)\n         values ($1, $2::text::actor_kind, $3, 'account_erased', $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92d84989141276c47167f8030fd34285e8ea1aa3f66b535cc917d14fdfa2b60a"
+}

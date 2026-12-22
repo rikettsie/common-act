@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cs_mandates set ended_on = greatest(current_date, ag_date)\n         where membership_id = $1 and ended_on is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c278848adc2c14bb90fce2c40b75b577947f4a2392051e85c6f84e5e3de459a8"
+}

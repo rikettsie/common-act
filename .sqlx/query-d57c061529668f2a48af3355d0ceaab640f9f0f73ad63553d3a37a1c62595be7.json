@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select (select count(*) from memberships m\n                   where m.status <> 'removed'\n                     and (m.user_id = u.id\n                          or m.owner_membership_id in (select o.id from memberships o\n                                                       where o.user_id = u.id))) as \"count!\"\n           from users u where u.email = $1::text::citext",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d57c061529668f2a48af3355d0ceaab640f9f0f73ad63553d3a37a1c62595be7"
+}

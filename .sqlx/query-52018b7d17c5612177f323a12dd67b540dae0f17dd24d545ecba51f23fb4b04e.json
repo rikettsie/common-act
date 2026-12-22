@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select status <> 'removed' as \"still_there!\" from memberships where id = $1\n           for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "still_there!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "52018b7d17c5612177f323a12dd67b540dae0f17dd24d545ecba51f23fb4b04e"
+}
