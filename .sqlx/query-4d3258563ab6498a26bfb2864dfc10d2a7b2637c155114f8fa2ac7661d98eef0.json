@@ -1,0 +1,186 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.id as \"subject: SubjectId\", s.title, p.question,\n                  p.outcome as \"outcome!: PollOutcome\",\n                  p.yes_weight as \"yes!\", p.no_weight as \"no!\", p.abstain_weight as \"abstain!\",\n                  p.total_weight as \"total!\", p.households_voted as \"voters!\",\n                  p.households_total as \"electors!\",\n                  to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"certified_on!\",\n                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id\n                        where st.subject_id = s.id order by t.name) as \"tags!\",\n                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,\n                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as acknowledged_on,\n                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on\n           from subjects s\n           join lateral (\n               select * from polls\n               where subject_id = s.id and status = 'certified'\n               order by certified_at desc limit 1\n           ) p on true\n           left join syndic_handoffs h on h.subject_id = s.id\n           where s.community_id = $1\n             and ($2 = 'all'\n                  or ($2 = 'adopted' and p.outcome = 'adopted')\n                  or ($2 = 'rejected' and p.outcome in ('rejected', 'rejected_no_votes')))\n             and ($3::text is null\n                  or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id\n                             where st.subject_id = s.id and t.name = $3::text::citext))\n             and ($4::date is null\n                  or p.certified_at >= ($4::date)::timestamp at time zone 'Europe/Paris')\n             and ($5::date is null\n                  or p.certified_at < ($5::date)::timestamp at time zone 'Europe/Paris')\n           order by p.certified_at desc, s.id desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "question",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "outcome!: PollOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "poll_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected",
+                "rejected_no_votes"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "yes!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "yes_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "no!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "no_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "abstain!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "abstain_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "total_weight"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "voters!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_voted"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "electors!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "polls",
+            "name": "households_total"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "certified_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "tags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "handed_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "acknowledged_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "done_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4d3258563ab6498a26bfb2864dfc10d2a7b2637c155114f8fa2ac7661d98eef0"
+}

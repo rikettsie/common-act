@@ -29,6 +29,7 @@ struct Context {
     question: String,
     community_name: String,
     subject_url: String,
+    register_url: String,
     privacy_url: String,
     outcome: PollOutcome,
     results: FrozenResults,
@@ -97,6 +98,7 @@ async fn context(db: &PgPool, links: &Links, job: &PollEmail) -> Result<Context,
         question: row.question,
         community_name: row.community_name,
         subject_url: links.community_url(&subdomain, &format!("/subjects/{}#poll", row.subject)),
+        register_url: links.community_url(&subdomain, "/decisions"),
         privacy_url: links.community_url(&subdomain, "/privacy"),
         outcome,
         results: FrozenResults {
@@ -142,6 +144,7 @@ pub async fn send_poll_certified<M: Mailer>(
         outcome: outcome_label(context.outcome),
         results: &context.results,
         url: &context.subject_url,
+        register_url: &context.register_url,
     };
     let message = poll_certified_email(
         recipient(&context)?,

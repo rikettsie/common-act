@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct extract(year from p.certified_at at time zone 'Europe/Paris')::int\n                  as \"year!\"\n           from polls p\n           where p.community_id = $1 and p.status = 'certified'\n           order by 1 desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "09949bd974a18824cb7353771b5081d7e9c653f104924230ad40bbde8b47ffce"
+}

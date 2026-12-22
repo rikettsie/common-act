@@ -16,4 +16,5 @@ Participation : {{ poll.results.turnout() }} ({{ poll.results.turnout_percent }}
 
 {% if poll.adopted %}Suite : la décision va être transmise au Syndic pour exécution. Vous pourrez suivre son avancement sur la page du sujet.{% else %}Suite : la proposition n'est pas retenue. La décision reste consignée sur la page du sujet.{% endif %}
 
-Voir le sujet : {{ poll.url }}{% endblock %}
+Voir le sujet : {{ poll.url }}
+Registre des décisions : {{ poll.register_url }}{% endblock %}

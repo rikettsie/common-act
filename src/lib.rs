@@ -8,6 +8,7 @@ pub mod auth;
 pub mod config;
 pub(crate) mod cs;
 pub mod database;
+pub(crate) mod decisions;
 pub mod domain;
 pub mod error;
 pub mod healthcheck;
