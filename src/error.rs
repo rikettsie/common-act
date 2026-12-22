@@ -28,6 +28,7 @@ pub enum AppError {
 /// What the rules of a subject refuse, each with its HTTP status and the
 /// French message the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[cfg_attr(test, derive(strum::EnumIter))]
 pub enum DomainError {
     /// A poll runs on the subject, or a CS decision is pending on it.
     #[error("the subject is busy with a poll or a CS motion")]
@@ -189,4 +190,39 @@ fn domain_error_page(error: DomainError) -> Response {
         error.message().to_owned()
     });
     (error.status(), Html(body)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strum::IntoEnumIterator;
+
+    #[test]
+    fn each_error_answers_with_its_own_status() {
+        assert_eq!(
+            AppError::NotFound.into_response().status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            AppError::Forbidden.into_response().status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            AppError::internal("database unreachable")
+                .into_response()
+                .status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    #[test]
+    fn every_domain_error_has_a_client_status_and_a_french_page() {
+        for error in DomainError::iter() {
+            let status = error.status();
+            assert!(status.is_client_error(), "{error:?} answers {status}");
+            assert!(!error.message().is_empty(), "{error:?} has no message");
+            let response = AppError::from(error).into_response();
+            assert_eq!(response.status(), status, "{error:?}");
+        }
+    }
 }

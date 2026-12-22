@@ -366,3 +366,106 @@ async fn the_text_and_anonymity_freeze_once_someone_voted(db: PgPool) {
         ("Proposition corrigée", false)
     );
 }
+
+#[sqlx::test]
+async fn the_form_suggests_a_deadline_two_weeks_away_and_only_while_no_poll_runs(db: PgPool) {
+    let building = building(&db).await;
+    let form = |who: Uuid| {
+        let db = db.clone();
+        let app = building.app.clone();
+        let path = format!("/subjects/{}/poll/new", building.subject);
+        async move { get(&app, "demo", &path, Some(&sign_in(&db, who).await)).await }
+    };
+    let page = form(building.alice).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(
+        page.body.contains(&in_days(&db, 14).await),
+        "the default last day"
+    );
+    assert_eq!(
+        form(building.bob).await.status,
+        StatusCode::FORBIDDEN,
+        "not the author nor the CS"
+    );
+    building
+        .open(
+            &db,
+            building.alice,
+            "Changer l'interphone ?",
+            &in_days(&db, 10).await,
+        )
+        .await;
+    assert_eq!(
+        form(building.alice).await.status,
+        StatusCode::FORBIDDEN,
+        "one poll at a time"
+    );
+}
+
+#[sqlx::test]
+async fn a_poll_needs_a_proposal_and_a_readable_last_day(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building.open(&db, building.alice, "   ", "demain").await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        reply
+            .body
+            .contains("Écrivez la proposition soumise au vote.")
+    );
+    assert!(reply.body.contains("Indiquez le dernier jour pour voter."));
+    let long = "a".repeat(5001);
+    let reply = building
+        .open(&db, building.alice, &long, &in_days(&db, 10).await)
+        .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("caractères au plus"));
+}
+
+#[sqlx::test]
+async fn the_edit_form_shows_the_running_poll_and_refuses_a_past_last_day(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .open(
+            &db,
+            building.alice,
+            "Changer l'interphone ?",
+            &in_days(&db, 10).await,
+        )
+        .await;
+    let page = get(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/poll/edit", building.subject),
+        Some(&sign_in(&db, building.paul).await),
+    )
+    .await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("Changer l&#39;interphone ?"));
+    let reply = building
+        .edit(
+            &db,
+            building.alice,
+            &[
+                ("question", "Changer l'interphone ?"),
+                ("last_day", &in_days(&db, -1).await),
+            ],
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("ne peut pas être passé"));
+    let unchanged = building
+        .edit(
+            &db,
+            building.alice,
+            &[
+                ("question", "Changer l'interphone ?"),
+                ("last_day", &in_days(&db, 10).await),
+            ],
+        )
+        .await;
+    assert_eq!(
+        unchanged.status,
+        StatusCode::SEE_OTHER,
+        "nothing to change, nothing recorded"
+    );
+}

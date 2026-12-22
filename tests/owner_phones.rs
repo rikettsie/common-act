@@ -275,3 +275,57 @@ async fn the_privacy_notice_mentions_the_phone_numbers(db: PgPool) {
     assert!(page.body.contains("téléphone"), "{}", page.body);
     assert!(page.body.contains("urgence"));
 }
+
+#[sqlx::test]
+async fn an_owner_s_own_invalid_number_is_refused_and_a_co_member_keeps_none(db: PgPool) {
+    let building = building(&db).await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        "/household/phones",
+        &sign_in(&db, building.alice).await,
+        &[("phone_numbers", "appelez-moi")],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("Numéro de téléphone invalide"));
+    let ana = support::co_member(
+        &db,
+        building.community.id,
+        building.alice,
+        "ana@example.test",
+    )
+    .await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        "/household/phones",
+        &sign_in(&db, ana).await,
+        &[("phone_numbers", "06 12 34 56 78")],
+    )
+    .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::FORBIDDEN,
+        "only the owner has numbers here"
+    );
+    assert_eq!(numbers_of(&db, building.alice).await, None);
+}
+
+#[sqlx::test]
+async fn the_cs_form_shows_the_owner_s_numbers(db: PgPool) {
+    let building = building(&db).await;
+    building
+        .set_by_cs(&db, building.alice, "06 12 34 56 78")
+        .await;
+    let stored = numbers_of(&db, building.alice).await.unwrap();
+    let form = get(
+        &building.app,
+        "demo",
+        &format!("/owners/{}/phones", building.alice),
+        Some(&sign_in(&db, building.paul).await),
+    )
+    .await;
+    assert_eq!(form.status, StatusCode::OK);
+    assert!(form.body.contains(&stored[0]), "{}", form.body);
+}

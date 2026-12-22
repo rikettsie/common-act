@@ -329,3 +329,37 @@ async fn the_cs_records_the_syndics_answer_for_them(db: PgPool) {
             .contains("Pris en compte par le Syndic, noté par le conseil syndical")
     );
 }
+
+#[sqlx::test]
+async fn a_broken_or_unknown_syndic_link_is_no_longer_valid(db: PgPool) {
+    building(&db, true).await;
+    for path in [
+        "/syndic/not-a-token",
+        &format!("/syndic/{}", "ab".repeat(32)),
+    ] {
+        let page = get(&app(&db), "demo", path, None).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert!(
+            page.body.contains("Ce lien n&#39;est plus valable"),
+            "{path}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn the_syndic_link_refuses_an_unknown_step_and_a_too_long_comment(db: PgPool) {
+    let building = building(&db, true).await;
+    building.hand_over(&db).await;
+    let link = syndic_link(&send_queued_emails(&db).await[0].text);
+    let unknown = syndic_post(&db, &link, "cancel", "").await;
+    assert_eq!(unknown.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(unknown.body.contains("valeur inconnue"));
+    let long = syndic_post(&db, &link, "acknowledge", &"a".repeat(10_001)).await;
+    assert_eq!(long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(long.body.contains("dépasse 10 000 caractères"));
+    assert_eq!(
+        building.status(&db).await,
+        "handed_to_syndic",
+        "nothing recorded"
+    );
+}
