@@ -526,3 +526,33 @@ pub(crate) async fn pending_abandonment(
         own_decision,
     }))
 }
+
+/// The ending section of a subject page: closing, reopening and
+/// abandoning, and an abandonment under way.
+pub(crate) struct EndingSection {
+    pub(crate) can_close: bool,
+    pub(crate) can_reopen: bool,
+    pub(crate) can_propose_abandonment: bool,
+    pub(crate) abandonment: Option<Abandonment>,
+}
+
+/// The ending section of `subject`, as `viewer` sees it (`cs_member`: their
+/// membership if they are on the CS).
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn ending_section(
+    conn: &mut PgConnection,
+    viewer: Viewer,
+    subject: &ShownSubject,
+    cs_member: Option<MembershipId>,
+) -> Result<EndingSection, AppError> {
+    let busy = is_busy(&mut *conn, subject.id).await?;
+    Ok(EndingSection {
+        can_close: !busy && may_close(viewer, subject),
+        can_reopen: may_reopen(viewer, subject),
+        can_propose_abandonment: !busy && may_propose_abandonment(viewer, subject),
+        abandonment: pending_abandonment(&mut *conn, subject.id, cs_member).await?,
+    })
+}

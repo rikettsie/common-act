@@ -1,0 +1,56 @@
+{% if let Some(handoff) = syndic_section.handoff %}
+<section class="card handoff" id="handoff" aria-labelledby="handoff-title">
+  <h2 id="handoff-title">Transmission au Syndic</h2>
+  <p>Transmis le {{ handoff.handed_on }} par {{ handoff.handed_by }}. Demande :</p>
+  <div class="prose proposal"><p>{{ handoff.request }}</p></div>
+  <ul>
+    <li>{% if let Some(on) = handoff.acknowledged_on %}Pris en compte par le Syndic le {{ on }}.{% else %}Pas encore pris en compte par le Syndic.{% endif %}</li>
+    {% if let Some(on) = handoff.done_on %}<li>Signalé comme réalisé le {{ on }}.</li>{% endif %}
+  </ul>
+  {% if viewer_is_cs && handoff.done_on.is_none() %}
+  <p><small>Le Syndic a répondu par e-mail ou par téléphone ? Notez-le pour lui :</small></p>
+  <div class="actions-row">
+    {% if handoff.acknowledged_on.is_none() %}
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-status">
+      <button type="submit" name="action" value="acknowledge" class="secondary">Noter : pris en compte</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-status">
+      <button type="submit" name="action" value="done" class="secondary">Noter : réalisé</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% if syndic_section.can_hand_over %}
+<section class="card handoff" id="handoff" aria-labelledby="handoff-title">
+  <h2 id="handoff-title">Transmettre au Syndic</h2>
+  {% if syndic_section.has_contact %}
+  <form method="post" action="/subjects/{{ subject.id }}/handoff">
+    <label for="handoff-request">Demande précise au Syndic : ce qu'il doit faire, et où</label>
+    <textarea id="handoff-request" name="request" rows="4" maxlength="5000"{% if extras.handoff_error.is_some() %} aria-invalid="true" aria-describedby="handoff-error"{% endif %}>{{ extras.handoff_draft }}</textarea>
+    {% if let Some(error) = extras.handoff_error %}<p role="alert" id="handoff-error">{{ error }}</p>{% endif %}
+    <p><small>Chaque contact du Syndic recevra la décision et cette demande par e-mail, avec des liens pour accuser réception puis signaler la fin des travaux ; ses réponses par e-mail parviendront au conseil syndical. Le sujet lui deviendra visible.</small></p>
+    <button type="submit">Transmettre au Syndic</button>
+  </form>
+  {% else %}
+  <p>Ajoutez d'abord un contact du Syndic dans les <a href="/settings">réglages</a> pour pouvoir lui transmettre cette décision.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if syndic_section.can_show %}
+<details class="show-to-syndic"{% if extras.show_error.is_some() %} open{% endif %}>
+  <summary>Montrer au Syndic</summary>
+  {% if syndic_section.has_contact %}
+  <form method="post" action="/subjects/{{ subject.id }}/show-to-syndic">
+    <p>Pour l'informer, sans rien lui demander : par exemple, qu'un devis qu'il avait proposé a été refusé. Il recevra un e-mail et verra ce sujet dans l'application : la description, la proposition et les résultats des votes, votre message, et un fil d'échanges avec lui. <strong>Il ne verra jamais la discussion entre copropriétaires</strong>, ni qui a voté quoi.</p>
+    <label for="show-message">Message au Syndic (facultatif)</label>
+    <textarea id="show-message" name="message" rows="3" maxlength="2000"{% if extras.show_error.is_some() %} aria-invalid="true" aria-describedby="show-error"{% endif %}>{{ extras.show_draft }}</textarea>
+    {% if let Some(error) = extras.show_error %}<p role="alert" id="show-error">{{ error }}</p>{% endif %}
+    <button type="submit" class="secondary">Montrer au Syndic</button>
+  </form>
+  {% else %}
+  <p>Ajoutez d'abord un contact du Syndic dans les <a href="/settings">réglages</a>.</p>
+  {% endif %}
+</details>
+{% endif %}

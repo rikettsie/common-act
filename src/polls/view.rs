@@ -447,6 +447,41 @@ async fn own_ballot(
     }))
 }
 
+/// The poll section of a subject page: its latest poll, and whether the
+/// viewer may open a new one or change the running one.
+pub(crate) struct PollSection {
+    pub(crate) poll: Option<PollView>,
+    pub(crate) can_open: bool,
+    pub(crate) can_edit: bool,
+}
+
+/// The poll section of `subject`, as `viewer` sees it: `household` is
+/// theirs, `cs_member` their membership if they are on the CS.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn poll_section(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: crate::subjects::view::Viewer,
+    subject: &crate::subjects::view::ShownSubject,
+    household: Option<MembershipId>,
+    cs_member: Option<MembershipId>,
+) -> Result<PollSection, AppError> {
+    let poll = latest_poll(conn, community, subject.id, household, cs_member).await?;
+    Ok(PollSection {
+        can_open: crate::polls::config::may_open(
+            viewer,
+            subject,
+            poll.as_ref().is_some_and(PollView::is_running),
+        ),
+        can_edit: poll
+            .as_ref()
+            .is_some_and(|poll| crate::polls::config::may_edit(viewer, subject, poll.status)),
+        poll,
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::*;

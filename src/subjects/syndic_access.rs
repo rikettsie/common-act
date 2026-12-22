@@ -445,3 +445,40 @@ pub(crate) async fn syndic_step(
     tx.commit().await.map_err(AppError::internal)?;
     Ok(Redirect::to(&format!("/subjects/{subject}")).into_response())
 }
+
+/// The Syndic part of a member's subject page: the handoff, handing over
+/// or showing the subject, and the thread with the Syndic.
+pub(crate) struct SyndicSection {
+    pub(crate) handoff: Option<Handoff>,
+    pub(crate) can_hand_over: bool,
+    pub(crate) can_show: bool,
+    /// Whether the Syndic has a contact to write to, when it matters.
+    pub(crate) has_contact: bool,
+    pub(crate) thread: Vec<CommentView>,
+    pub(crate) can_write: bool,
+}
+
+/// The Syndic section of `subject`, as the member `viewer` sees it.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn syndic_section(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    subject: &ShownSubject,
+) -> Result<SyndicSection, AppError> {
+    let can_hand_over = crate::subjects::handoff::may_hand_over(viewer, subject);
+    let can_show = may_show_to_syndic(viewer, subject);
+    let has_contact =
+        (can_hand_over || can_show) && !syndic_contacts(&mut *conn, community).await?.is_empty();
+    Ok(SyndicSection {
+        handoff: handoff_of(&mut *conn, subject.id).await?,
+        can_hand_over,
+        can_show,
+        has_contact,
+        thread: comments_of(&mut *conn, subject.id, CommentThread::Syndic).await?,
+        can_write: may_write_to_syndic(viewer, subject),
+    })
+}

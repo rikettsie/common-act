@@ -1,0 +1,28 @@
+{% if ending_section.can_close || ending_section.can_propose_abandonment %}
+<div class="ending-actions">
+  {% if ending_section.can_close %}
+  <details class="close-subject"{% if extras.closing_error.is_some() %} open{% endif %}>
+    <summary>Clore le sujet</summary>
+    <form method="post" action="/subjects/{{ subject.id }}/close">
+      <p>Pour une discussion qui a abouti sans décision : information partagée, problème réglé entre-temps… Le sujet reste consultable et commentable, et pourra être rouvert.</p>
+      <label for="closing-note">Un mot pour les membres (facultatif)</label>
+      <textarea id="closing-note" name="note" rows="2" maxlength="500"{% if extras.closing_error.is_some() %} aria-invalid="true" aria-describedby="closing-error"{% endif %}>{{ extras.closing_draft }}</textarea>
+      {% if let Some(error) = extras.closing_error %}<p role="alert" id="closing-error">{{ error }}</p>{% endif %}
+      <button type="submit" class="secondary">Clore le sujet</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if ending_section.can_propose_abandonment %}
+  <details class="abandon-subject"{% if extras.abandon_error.is_some() %} open{% endif %}>
+    <summary>Proposer l'abandon</summary>
+    <form method="post" action="/subjects/{{ subject.id }}/abandon">
+      <p>L'abandon demande l'accord de la majorité du conseil syndical ; votre proposition compte comme le vôtre. L'auteur du sujet sera prévenu, avec le motif.</p>
+      <label for="abandon-reason">Motif, visible des membres</label>
+      <textarea id="abandon-reason" name="reason" rows="3" maxlength="2000"{% if extras.abandon_error.is_some() %} aria-invalid="true" aria-describedby="abandon-error"{% endif %}>{{ extras.abandon_draft }}</textarea>
+      {% if let Some(error) = extras.abandon_error %}<p role="alert" id="abandon-error">{{ error }}</p>{% endif %}
+      <button type="submit" class="secondary">Proposer l'abandon</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endif %}

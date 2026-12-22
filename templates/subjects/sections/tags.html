@@ -1,0 +1,30 @@
+{% if !tag_section.items.is_empty() || tag_section.can_tag %}
+<div class="tags" id="tags">
+  {% if !tag_section.items.is_empty() %}
+  <ul class="tag-list" aria-label="Étiquettes">
+    {% for tag in tag_section.items %}
+    <li>
+      <a class="tag" href="{{ tag.url }}">{{ tag.name }}</a>
+      {% if tag_section.can_tag %}<form method="post" action="/subjects/{{ subject.id }}/tags/{{ tag.id }}/remove"><button type="submit" class="link" aria-label="Retirer l'étiquette {{ tag.name }}">×</button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if let Some(error) = extras.tag_error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if tag_section.may_add_a_tag() %}
+  <details class="tag-add"{% if extras.tag_error.is_some() %} open{% endif %}>
+  <summary>Ajouter une étiquette</summary>
+  <form method="post" action="/subjects/{{ subject.id }}/tags" class="tag-form">
+    <label for="tag_name">Nom de l'étiquette</label>
+    <div class="actions-row">
+      <input id="tag_name" name="name" maxlength="40" list="tag-suggestions" value="{{ extras.tag_draft }}">
+      <button type="submit" class="secondary">Ajouter</button>
+    </div>
+    <datalist id="tag-suggestions">
+      {% for name in tag_section.suggestions %}<option value="{{ name }}">{% endfor %}
+    </datalist>
+  </form>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
