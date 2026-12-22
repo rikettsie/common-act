@@ -30,10 +30,18 @@ uuid = { version = "1.29.3", features = ["serde"] }
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+# Project rule: `pub(crate)` by default, `pub` only for the binary and tests.
+unreachable_pub = "warn"
 
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+# Exhaustive matches on our enums: adding a status must revisit every use.
+wildcard_enum_match_arm = "deny"
+# No debugging leftovers.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
 
 [dev-dependencies]
 http-body-util = "0.1.5"

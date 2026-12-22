@@ -6,11 +6,9 @@
 
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
-use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
@@ -18,8 +16,8 @@ use crate::cs::motions::{
     MOTION_DAYS, Resolution, already_decided, record_decision, resolution, settle, tally,
 };
 use crate::domain::enums::SubjectStatus;
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::domain::ids::{CommunityId, CsMotionId, MembershipId, SubjectId};
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
@@ -67,14 +65,6 @@ pub(crate) async fn is_busy(conn: &mut PgConnection, subject: SubjectId) -> Resu
     .map_err(AppError::internal)
 }
 
-fn busy() -> Response {
-    (
-        StatusCode::CONFLICT,
-        "Un scrutin ou une décision du conseil syndical est en cours sur ce sujet.",
-    )
-        .into_response()
-}
-
 fn back_to(subject: SubjectId) -> Response {
     Redirect::to(&format!("/subjects/{subject}")).into_response()
 }
@@ -113,7 +103,7 @@ pub(crate) async fn close_subject(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     if is_busy(&mut tx, subject).await? {
-        return Ok(busy());
+        return Err(DomainError::SubjectBusy.into());
     }
     let note = (!note.is_empty()).then_some(note);
     sqlx::query!(
@@ -229,10 +219,10 @@ pub(crate) async fn propose_abandonment(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     if is_busy(&mut tx, subject).await? {
-        return Ok(busy());
+        return Err(DomainError::SubjectBusy.into());
     }
     let motion = sqlx::query_scalar!(
-        "insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,
+        r#"insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,
                                  proposal_reason, created_by, deadline)
          select $1, $2, 'subject_abandonment', count(*)::smallint, (count(*) / 2 + 1)::smallint,
                 $3, $4,
@@ -240,7 +230,7 @@ pub(crate) async fn propose_abandonment(
                  at time zone 'Europe/Paris')
          from cs_mandates c join memberships m on m.id = c.membership_id
          where c.community_id = $1 and c.ended_on is null and m.status = 'active'
-         returning id",
+         returning id as "id: CsMotionId""#,
         community.id as CommunityId,
         subject as SubjectId,
         reason,
@@ -295,7 +285,7 @@ pub(crate) async fn decide_abandonment(
         "approve" => true,
         "oppose" => false,
         _ => {
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Décision inconnue.").into_response());
+            return Err(DomainError::UnknownFormValue.into());
         }
     };
     let reason = form.reason.trim();
@@ -314,10 +304,10 @@ pub(crate) async fn decide_abandonment(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     let Some(motion) = sqlx::query_scalar!(
-        "select id from cs_motions
+        r#"select id as "id: CsMotionId" from cs_motions
          where subject_id = $1 and community_id = $2 and kind = 'subject_abandonment'
            and status = 'pending'
-         for update",
+         for update"#,
         subject as SubjectId,
         community.id as CommunityId
     )
@@ -325,18 +315,10 @@ pub(crate) async fn decide_abandonment(
     .await
     .map_err(AppError::internal)?
     else {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Aucun abandon n'est proposé sur ce sujet.",
-        )
-            .into_response());
+        return Err(DomainError::NoPendingAbandonment.into());
     };
     if already_decided(&mut tx, motion, viewer.membership_id).await? {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Vous vous êtes déjà prononcé sur cet abandon.",
-        )
-            .into_response());
+        return Err(DomainError::AlreadyDecided.into());
     }
     let reason = (!approve).then_some(reason);
     decide(
@@ -359,7 +341,7 @@ async fn decide(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
-    motion: Uuid,
+    motion: CsMotionId,
     member: MembershipId,
     approve: bool,
     reason: Option<&str>,
@@ -378,7 +360,7 @@ async fn decide(
     .map_err(AppError::internal)?;
     let size = sqlx::query!(
         "select cs_size, majority_required from cs_motions where id = $1",
-        motion
+        motion as CsMotionId
     )
     .fetch_one(&mut *conn)
     .await
@@ -397,7 +379,7 @@ async fn abandon(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
-    motion: Uuid,
+    motion: CsMotionId,
 ) -> Result<(), AppError> {
     settle(&mut *conn, motion, true).await?;
     let author = sqlx::query_scalar!(
@@ -407,7 +389,7 @@ async fn abandon(
            where id = $1
            returning author_membership_id as "author: MembershipId""#,
         subject as SubjectId,
-        motion
+        motion as CsMotionId
     )
     .fetch_one(&mut *conn)
     .await
@@ -525,4 +507,34 @@ pub(crate) async fn pending_abandonment(
         viewer_may_decide: cs_member.is_some() && own_decision.is_none(),
         own_decision,
     }))
+}
+
+/// The ending section of a subject page: closing, reopening and
+/// abandoning, and an abandonment under way.
+pub(crate) struct EndingSection {
+    pub(crate) can_close: bool,
+    pub(crate) can_reopen: bool,
+    pub(crate) can_propose_abandonment: bool,
+    pub(crate) abandonment: Option<Abandonment>,
+}
+
+/// The ending section of `subject`, as `viewer` sees it (`cs_member`: their
+/// membership if they are on the CS).
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn ending_section(
+    conn: &mut PgConnection,
+    viewer: Viewer,
+    subject: &ShownSubject,
+    cs_member: Option<MembershipId>,
+) -> Result<EndingSection, AppError> {
+    let busy = is_busy(&mut *conn, subject.id).await?;
+    Ok(EndingSection {
+        can_close: !busy && may_close(viewer, subject),
+        can_reopen: may_reopen(viewer, subject),
+        can_propose_abandonment: !busy && may_propose_abandonment(viewer, subject),
+        abandonment: pending_abandonment(&mut *conn, subject.id, cs_member).await?,
+    })
 }

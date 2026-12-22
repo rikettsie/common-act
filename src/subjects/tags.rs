@@ -152,10 +152,7 @@ pub(crate) async fn suggestions(
            join subject_tags st on st.tag_id = t.id
            join subjects s on s.id = st.subject_id
            where t.community_id = $1
-             and (s.opened_at is not null or s.author_membership_id = $2 or $3)
-             and (s.visibility = 'public' or s.author_membership_id = $2 or $3
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = $2))
+             and can_see_subject(s.id, $2, $3)
            order by 1"#,
         community as CommunityId,
         viewer.membership_id as MembershipId,
@@ -329,6 +326,48 @@ pub(crate) async fn remove_tag(
     Ok(Redirect::to(&format!("/subjects/{subject}#tags")).into_response())
 }
 
+/// The tags of a subject page: the subject's, and what the viewer may add.
+pub(crate) struct TagSection {
+    pub(crate) items: Vec<TagView>,
+    pub(crate) can_tag: bool,
+    /// Tags the viewer may pick, those already on the subject left out.
+    pub(crate) suggestions: Vec<String>,
+}
+
+impl TagSection {
+    pub(crate) fn may_add_a_tag(&self) -> bool {
+        self.can_tag && self.items.len() < MAX_TAGS_PER_SUBJECT
+    }
+}
+
+/// The tag section of `subject`, as `viewer` sees it.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn tag_section(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: crate::subjects::view::Viewer,
+    subject: &crate::subjects::view::ShownSubject,
+) -> Result<TagSection, AppError> {
+    let items = tags_of(&mut *conn, subject.id).await?;
+    let can_tag = may_tag(viewer, subject);
+    let suggestions = if can_tag {
+        suggestions(&mut *conn, community, viewer)
+            .await?
+            .into_iter()
+            .filter(|name| !items.iter().any(|tag| &tag.name == name))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(TagSection {
+        items,
+        can_tag,
+        suggestions,
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::*;

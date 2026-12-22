@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,\n                                 proposal_reason, created_by, deadline)\n         select $1, $2, 'subject_abandonment', count(*)::smallint, (count(*) / 2 + 1)::smallint,\n                $3, $4,\n                (((now() at time zone 'Europe/Paris')::date + $5::int + 1)::timestamp\n                 at time zone 'Europe/Paris')\n         from cs_mandates c join memberships m on m.id = c.membership_id\n         where c.community_id = $1 and c.ended_on is null and m.status = 'active'\n         returning id as \"id: CsMotionId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: CsMotionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cs_motions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "901efd08a12706293d17500511170001691e9fba88445abd47eabd8a88faa82b"
+}

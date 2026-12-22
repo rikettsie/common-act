@@ -23,21 +23,15 @@ use crate::error::AppError;
 use crate::household::page::Household;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
-use crate::polls::config::{may_edit, may_open};
-use crate::polls::view::{PollView, latest_poll};
+use crate::polls::view::{PollSection, poll_section};
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
-use crate::subjects::ending::{
-    Abandonment, is_busy, may_close, may_propose_abandonment, may_reopen, pending_abandonment,
-};
-use crate::subjects::handoff::{Handoff, handoff_of, may_hand_over, syndic_contacts};
-use crate::subjects::participants::{
-    ParticipantChoice, already_in, choices, names_of, open_to_new_participants,
-};
-use crate::subjects::syndic_access::{may_show_to_syndic, may_write_to_syndic, render_syndic_page};
-use crate::subjects::tags::{MAX_TAGS_PER_SUBJECT, TagView, may_tag, suggestions, tags_of};
+use crate::subjects::ending::{EndingSection, ending_section};
+use crate::subjects::participants::{ParticipantSection, participant_section};
+use crate::subjects::syndic_access::{SyndicSection, render_syndic_page, syndic_section};
+use crate::subjects::tags::{TagSection, tag_section};
 use crate::subjects::timeline::{HistoryEntry, Step, history_of, milestones_of, progress};
 
 /// A subject still pending after this many days is flagged as overdue.
@@ -51,6 +45,25 @@ pub(crate) struct Viewer {
 }
 
 impl PageExtras {
+    /// Whether a form was refused, so the page answers 422.
+    pub(crate) fn has_error(&self) -> bool {
+        [
+            self.comment_error.is_some(),
+            self.hide_error.is_some(),
+            self.syndic_error.is_some(),
+            self.participant_error.is_some(),
+            self.tag_error.is_some(),
+            self.certification_error.is_some(),
+            self.closing_error.is_some(),
+            self.abandon_error.is_some(),
+            self.abandon_vote_error.is_some(),
+            self.handoff_error.is_some(),
+            self.show_error.is_some(),
+            self.thread_error.is_some(),
+        ]
+        .contains(&true)
+    }
+
     /// Why hiding `comment` was refused, if it was.
     pub(crate) fn hide_error_for(&self, comment: &CommentId) -> Option<&str> {
         self.hide_error
@@ -173,10 +186,7 @@ pub(crate) async fn visible_subject(
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
            where s.id = $1 and s.community_id = $2
-             and (s.opened_at is not null or s.author_membership_id = $3 or $4)
-             and (s.visibility = 'public' or s.author_membership_id = $3 or $4
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = $3))"#,
+             and can_see_subject(s.id, $3, $4)"#,
         id as SubjectId,
         community as CommunityId,
         viewer.membership_id as MembershipId,
@@ -215,41 +225,20 @@ struct SubjectPage {
     can_validate: bool,
     can_withdraw: bool,
     can_edit: bool,
-    comments: Vec<CommentView>,
     extras: PageExtras,
     /// The viewer, to offer them their own comments' actions.
     viewer_id: MembershipId,
     /// CS members may hide other members' comments.
     viewer_is_cs: bool,
-    /// For a private subject: its participants, by name.
-    participants: Vec<String>,
-    /// Who may still be added, when the viewer may add people.
-    participant_choices: Vec<ParticipantChoice>,
-    tags: Vec<TagView>,
-    can_tag: bool,
-    /// Tags the viewer may pick, those already on the subject left out.
-    tag_suggestions: Vec<String>,
     progress: Vec<Step>,
     history: Vec<HistoryEntry>,
-    poll: Option<PollView>,
-    can_open_poll: bool,
-    can_edit_poll: bool,
-    can_close: bool,
-    can_reopen: bool,
-    can_propose_abandonment: bool,
-    abandonment: Option<Abandonment>,
-    handoff: Option<Handoff>,
-    can_hand_over: bool,
-    has_syndic_contact: bool,
-    syndic_thread: Vec<CommentView>,
-    can_write_to_syndic: bool,
-    can_show_to_syndic: bool,
-}
-
-impl SubjectPage {
-    fn may_add_a_tag(&self) -> bool {
-        self.can_tag && self.tags.len() < MAX_TAGS_PER_SUBJECT
-    }
+    tag_section: TagSection,
+    participant_section: ParticipantSection,
+    poll_section: PollSection,
+    ending_section: EndingSection,
+    syndic_section: SyndicSection,
+    /// The members' discussion.
+    comments: Vec<CommentView>,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -361,23 +350,7 @@ pub(crate) async fn render_subject_page(
     let (can_validate, can_withdraw) =
         pending_actions(&mut conn, community.id, viewer, &subject).await?;
     let comments = comments_of(&mut conn, id, CommentThread::Members).await?;
-    let syndic_thread = comments_of(&mut conn, id, CommentThread::Syndic).await?;
-    let can_write_to_syndic = may_write_to_syndic(viewer, &subject);
-    let can_show_to_syndic = may_show_to_syndic(viewer, &subject);
     let can_edit = subject.author_id == viewer.membership_id && editable(subject.status);
-    let (participants, participant_choices) = if subject.is_private() {
-        let may_add = (subject.author_id == viewer.membership_id || viewer.is_cs)
-            && open_to_new_participants(subject.status);
-        let offered = if may_add {
-            let excluded = already_in(&mut conn, id).await?;
-            choices(&mut conn, community.id, &excluded).await?
-        } else {
-            Vec::new()
-        };
-        (names_of(&mut conn, id).await?, offered)
-    } else {
-        (Vec::new(), Vec::new())
-    };
     let (outcome, milestones) = milestones_of(&mut conn, id).await?;
     let progress = progress(subject.status, subject.visibility, outcome, &milestones);
     let history = history_of(&mut conn, id).await?;
@@ -385,48 +358,21 @@ pub(crate) async fn render_subject_page(
         .await?
         .map(|household| household.owner);
     let cs_member = viewer.is_cs.then_some(viewer.membership_id);
-    let poll = latest_poll(&mut conn, community.id, id, household, cs_member).await?;
-    let can_open_poll = may_open(
+    let poll_section = poll_section(
+        &mut conn,
+        community.id,
         viewer,
         &subject,
-        poll.as_ref().is_some_and(PollView::is_running),
-    );
-    let can_edit_poll = poll
-        .as_ref()
-        .is_some_and(|poll| may_edit(viewer, &subject, poll.status));
-    let busy = is_busy(&mut conn, id).await?;
-    let can_close = !busy && may_close(viewer, &subject);
-    let can_reopen = may_reopen(viewer, &subject);
-    let can_propose_abandonment = !busy && may_propose_abandonment(viewer, &subject);
-    let abandonment = pending_abandonment(&mut conn, id, cs_member).await?;
-    let handoff = handoff_of(&mut conn, id).await?;
-    let can_hand_over = may_hand_over(viewer, &subject);
-    let has_syndic_contact = (can_hand_over || can_show_to_syndic)
-        && !syndic_contacts(&mut conn, community.id).await?.is_empty();
-    let tags = tags_of(&mut conn, id).await?;
-    let can_tag = may_tag(viewer, &subject);
-    let tag_suggestions = if can_tag {
-        suggestions(&mut conn, community.id, viewer)
-            .await?
-            .into_iter()
-            .filter(|name| !tags.iter().any(|tag| &tag.name == name))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let status = if extras.comment_error.is_some()
-        || extras.hide_error.is_some()
-        || extras.syndic_error.is_some()
-        || extras.participant_error.is_some()
-        || extras.tag_error.is_some()
-        || extras.certification_error.is_some()
-        || extras.closing_error.is_some()
-        || extras.abandon_error.is_some()
-        || extras.abandon_vote_error.is_some()
-        || extras.handoff_error.is_some()
-        || extras.show_error.is_some()
-        || extras.thread_error.is_some()
-    {
+        household,
+        cs_member,
+    )
+    .await?;
+    let ending_section = ending_section(&mut conn, viewer, &subject, cs_member).await?;
+    let syndic_section = syndic_section(&mut conn, community.id, viewer, &subject).await?;
+    let tag_section = tag_section(&mut conn, community.id, viewer, &subject).await?;
+    let participant_section =
+        participant_section(&mut conn, community.id, viewer, &subject).await?;
+    let status = if extras.has_error() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
@@ -438,30 +384,17 @@ pub(crate) async fn render_subject_page(
         can_validate,
         can_withdraw,
         can_edit,
-        comments,
         extras,
         viewer_id: viewer.membership_id,
         viewer_is_cs: viewer.is_cs,
-        participants,
-        participant_choices,
-        tags,
-        can_tag,
-        tag_suggestions,
         progress,
         history,
-        poll,
-        can_open_poll,
-        can_close,
-        can_reopen,
-        can_propose_abandonment,
-        abandonment,
-        handoff,
-        can_hand_over,
-        has_syndic_contact,
-        syndic_thread,
-        can_write_to_syndic,
-        can_show_to_syndic,
-        can_edit_poll,
+        tag_section,
+        participant_section,
+        poll_section,
+        ending_section,
+        syndic_section,
+        comments,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

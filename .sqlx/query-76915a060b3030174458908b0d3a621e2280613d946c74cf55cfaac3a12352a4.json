@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.id as \"subject: SubjectId\", s.title,\n                  s.visibility as \"visibility: SubjectVisibility\", count(*) as \"count!\"\n           from comments c\n           join subjects s on s.id = c.subject_id\n           join memberships m on m.id = $2\n           where s.community_id = $1\n             and c.author_membership_id <> $2\n             and c.deleted_at is null and c.hidden_reason is null\n             and c.created_at > coalesce(m.digest_sent_up_to, m.joined_at)\n             and c.created_at <= (($3::date + time '19:00') at time zone 'Europe/Paris')\n             and (s.opened_at is not null or s.author_membership_id = $2 or $4)\n             and (s.visibility = 'public' or s.author_membership_id = $2 or $4\n                  or exists (select 1 from subject_participants p\n                             where p.subject_id = s.id and p.membership_id = $2))\n           group by s.id\n           order by max(c.created_at) desc",
+  "query": "select s.id as \"subject: SubjectId\", s.title,\n                  s.visibility as \"visibility: SubjectVisibility\", count(*) as \"count!\"\n           from comments c\n           join subjects s on s.id = c.subject_id\n           join memberships m on m.id = $2\n           where s.community_id = $1\n             and c.author_membership_id <> $2\n             and c.deleted_at is null and c.hidden_reason is null\n             and c.created_at > coalesce(m.digest_sent_up_to, m.joined_at)\n             and c.created_at <= (($3::date + time '19:00') at time zone 'Europe/Paris')\n             and can_see_subject(s.id, $2, $4)\n           group by s.id\n           order by max(c.created_at) desc",
   "describe": {
     "columns": [
       {
@@ -68,5 +68,5 @@
       null
     ]
   },
-  "hash": "423f5fbb2139295a5e863dce15933fff83af15baa2b9b70d4f5b2393d3db90b0"
+  "hash": "76915a060b3030174458908b0d3a621e2280613d946c74cf55cfaac3a12352a4"
 }

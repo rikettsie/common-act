@@ -1,0 +1,32 @@
+{% if subject.is_private() %}
+<section class="card participants" id="participants" aria-labelledby="participants-title">
+  <h2 id="participants-title">Participants</h2>
+  <p>Ce sujet est privé : seuls {{ subject.author }}, qui l'a proposé, ses participants et le conseil syndical y ont accès. Il sert à discuter : il n'aura pas de scrutin et ne deviendra jamais public.</p>
+  {% if participant_section.names.is_empty() %}
+  <p>Aucun participant pour l'instant.</p>
+  {% else %}
+  <ul>
+    {% for name in participant_section.names %}<li>{{ name }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if !participant_section.choices.is_empty() %}
+  <details{% if extras.participant_error.is_some() %} open{% endif %}>
+    <summary>Ajouter des participants</summary>
+    {% if let Some(error) = extras.participant_error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/subjects/{{ subject.id }}/participants">
+      <fieldset>
+        <legend>Personnes à ajouter</legend>
+        {% for choice in participant_section.choices %}
+        <p>
+          <input type="checkbox" id="participant-{{ choice.membership_id }}" name="participant" value="{{ choice.membership_id }}">
+          <label for="participant-{{ choice.membership_id }}">{{ choice.label }}</label>
+        </p>
+        {% endfor %}
+      </fieldset>
+      <p><small>Une fois le sujet ouvert, chaque personne ajoutée en est prévenue par e-mail, sans son titre.</small></p>
+      <button type="submit">Ajouter</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

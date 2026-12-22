@@ -7,7 +7,6 @@
 
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -16,8 +15,8 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::cs::motions::{Resolution, already_decided, record_decision, resolution, settle, tally};
 use crate::domain::enums::{DecisionOutcome, PollOutcome};
-use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
-use crate::error::AppError;
+use crate::domain::ids::{CommunityId, CsMotionId, MembershipId, PollId, SubjectId};
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, PollEmail, enqueue_job};
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
@@ -39,7 +38,7 @@ pub(crate) struct CertificationForm {
 
 /// The certification motion waiting on a subject.
 struct PendingMotion {
-    id: uuid::Uuid,
+    id: CsMotionId,
     poll: PollId,
     cs_size: i16,
     majority: i16,
@@ -65,7 +64,7 @@ pub(crate) async fn decide_certification(
         "certify" => true,
         "refuse" => false,
         _ => {
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Décision inconnue.").into_response());
+            return Err(DomainError::UnknownFormValue.into());
         }
     };
     let reason = form.reason.trim();
@@ -90,18 +89,10 @@ pub(crate) async fn decide_certification(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     let Some(motion) = pending_motion(&mut tx, community.id, subject).await? else {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Ce résultat n'attend plus de certification.",
-        )
-            .into_response());
+        return Err(DomainError::NoPendingCertification.into());
     };
     if already_decided(&mut tx, motion.id, viewer.membership_id).await? {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Vous vous êtes déjà prononcé sur ce résultat.",
-        )
-            .into_response());
+        return Err(DomainError::AlreadyDecided.into());
     }
     let reason = (!approve).then_some(reason);
     record_decision(
@@ -140,7 +131,7 @@ async fn pending_motion(
     subject: SubjectId,
 ) -> Result<Option<PendingMotion>, AppError> {
     let row = sqlx::query!(
-        r#"select id, poll_id as "poll!: PollId", cs_size, majority_required
+        r#"select id as "id: CsMotionId", poll_id as "poll!: PollId", cs_size, majority_required
            from cs_motions
            where subject_id = $1 and community_id = $2 and kind = 'poll_certification'
              and status = 'pending'

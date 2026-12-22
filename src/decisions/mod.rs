@@ -18,6 +18,7 @@ use crate::domain::enums::{MembershipRole, PollOutcome};
 use crate::domain::ids::{CommunityId, SubjectId};
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
+use crate::links::percent_encode;
 use crate::polls::close::outcome_label;
 use crate::polls::notify::percent;
 use crate::routing::CurrentCommunity;
@@ -129,22 +130,10 @@ impl Filters {
         );
         if let Some(tag) = &self.tag {
             query.push_str("&tag=");
-            query.push_str(&urlencoding_component(tag));
+            query.push_str(&percent_encode(tag));
         }
         query
     }
-}
-
-/// Percent-encodes `text` for a query string value.
-fn urlencoding_component(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                char::from(byte).to_string()
-            }
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
 }
 
 /// A decision, as the register shows it.

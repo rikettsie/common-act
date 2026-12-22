@@ -16,13 +16,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use ring::digest::{SHA256, digest};
 use serde_json::json;
 use sqlx::PgConnection;
-use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{CommentThread, MembershipRole};
-use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommentId, CommunityId, MembershipId, StoredFileId, SubjectId};
 use crate::error::AppError;
+use crate::links::percent_encode;
 use crate::routing::CurrentCommunity;
 use crate::storage::jpeg::strip_metadata;
 use crate::storage::sniff::{FileKind, Refused, recognize};
@@ -281,7 +281,7 @@ pub(crate) enum Display {
 /// An attachment as the page shows it.
 #[derive(Debug, Clone)]
 pub(crate) struct AttachmentView {
-    pub(crate) id: Uuid,
+    pub(crate) id: StoredFileId,
     pub(crate) name: String,
     pub(crate) size: String,
     pub(crate) display: Display,
@@ -317,9 +317,9 @@ pub(crate) async fn attachments_of(
     conn: &mut PgConnection,
     comments: &[CommentId],
 ) -> Result<Vec<(CommentId, AttachmentView)>, AppError> {
-    let ids: Vec<Uuid> = comments.iter().map(|comment| comment.as_uuid()).collect();
+    let ids: Vec<uuid::Uuid> = comments.iter().map(|comment| comment.as_uuid()).collect();
     let rows = sqlx::query!(
-        r#"select id, comment_id as "comment!: CommentId", original_name, content_type,
+        r#"select id as "id: StoredFileId", comment_id as "comment!: CommentId", original_name, content_type,
                   size_bytes, uploaded_by_membership_id as "uploader!: MembershipId"
            from stored_files
            where comment_id = any($1) and purpose = 'attachment' and deleted_at is null
@@ -368,7 +368,7 @@ async fn readable_file(
     conn: &mut PgConnection,
     community: &CurrentCommunity,
     user: &CurrentUser,
-    file: Uuid,
+    file: StoredFileId,
 ) -> Result<(FileRow, Option<Viewer>), AppError> {
     let row = sqlx::query!(
         r#"select f.storage_key, f.original_name, f.content_type,
@@ -379,7 +379,7 @@ async fn readable_file(
            join comments c on c.id = f.comment_id
            where f.id = $1 and f.community_id = $2 and f.purpose = 'attachment'
              and f.deleted_at is null and c.deleted_at is null and c.hidden_at is null"#,
-        file,
+        file as StoredFileId,
         community.id as CommunityId
     )
     .fetch_optional(&mut *conn)
@@ -417,7 +417,7 @@ pub(crate) async fn download(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
-    Path(file): Path<Uuid>,
+    Path(file): Path<StoredFileId>,
 ) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let (row, _) = readable_file(&mut conn, &community, &user, file).await?;
@@ -453,16 +453,7 @@ fn disposition(name: &str) -> String {
             }
         })
         .collect();
-    let encoded: String = name
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b".-_".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect();
+    let encoded = percent_encode(name);
     format!("inline; filename=\"{fallback}\"; filename*=UTF-8''{encoded}")
 }
 
@@ -472,7 +463,7 @@ pub(crate) async fn delete_attachment(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
-    Path(file): Path<Uuid>,
+    Path(file): Path<StoredFileId>,
 ) -> Result<Response, AppError> {
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let (row, viewer) = readable_file(&mut tx, &community, &user, file).await?;
@@ -483,7 +474,7 @@ pub(crate) async fn delete_attachment(
     sqlx::query!(
         "update stored_files set deleted_at = now(), deleted_by_membership_id = $2
          where id = $1 and deleted_at is null",
-        file,
+        file as StoredFileId,
         user.membership_id as MembershipId
     )
     .execute(&mut *tx)

@@ -19,6 +19,81 @@ pub enum AppError {
     /// An unexpected failure. Users see a generic page; details are logged.
     #[error("internal error: {0}")]
     Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// An action the subject's state does not allow, or a form that cannot
+    /// come from our pages: shown on a page of its own, in French.
+    #[error(transparent)]
+    Domain(#[from] DomainError),
+}
+
+/// What the rules of a subject refuse, each with its HTTP status and the
+/// French message the page shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum DomainError {
+    /// A poll runs on the subject, or a CS decision is pending on it.
+    #[error("the subject is busy with a poll or a CS motion")]
+    SubjectBusy,
+    /// The CS member already decided on this motion; a decision is final.
+    #[error("already decided on this motion")]
+    AlreadyDecided,
+    /// No certification is pending on the subject's poll any more.
+    #[error("no certification pending")]
+    NoPendingCertification,
+    /// No abandonment is proposed on the subject.
+    #[error("no abandonment pending")]
+    NoPendingAbandonment,
+    /// Only an adopted decision, not yet handed over, goes to the Syndic.
+    #[error("not an adopted decision to hand over")]
+    NotAnAdoptedDecision,
+    /// The subject was never handed to the Syndic.
+    #[error("not handed to the Syndic")]
+    NotHandedToSyndic,
+    /// The subject cannot be shown to the Syndic, or already is.
+    #[error("cannot be shown to the Syndic")]
+    CannotShowToSyndic,
+    /// The community has no Syndic contact to write to.
+    #[error("no Syndic contact")]
+    NoSyndicContact,
+    /// A form value our pages never send (a choice, a step, a decision).
+    #[error("unknown form value")]
+    UnknownFormValue,
+}
+
+impl DomainError {
+    fn status(self) -> StatusCode {
+        match self {
+            Self::UnknownFormValue => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::SubjectBusy
+            | Self::AlreadyDecided
+            | Self::NoPendingCertification
+            | Self::NoPendingAbandonment
+            | Self::NotAnAdoptedDecision
+            | Self::NotHandedToSyndic
+            | Self::CannotShowToSyndic
+            | Self::NoSyndicContact => StatusCode::CONFLICT,
+        }
+    }
+
+    fn message(self) -> &'static str {
+        match self {
+            Self::SubjectBusy => {
+                "Un scrutin ou une décision du conseil syndical est en cours sur ce sujet."
+            }
+            Self::AlreadyDecided => {
+                "Vous vous êtes déjà prononcé : une décision du conseil syndical est définitive."
+            }
+            Self::NoPendingCertification => "Ce résultat n'attend plus de certification.",
+            Self::NoPendingAbandonment => "Aucun abandon n'est proposé sur ce sujet.",
+            Self::NotAnAdoptedDecision => {
+                "Seule une décision adoptée, pas encore transmise, peut être transmise au Syndic."
+            }
+            Self::NotHandedToSyndic => "Ce sujet n'a pas été transmis au Syndic.",
+            Self::CannotShowToSyndic => {
+                "Ce sujet ne peut pas être montré au Syndic, ou il le voit déjà."
+            }
+            Self::NoSyndicContact => "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
+            Self::UnknownFormValue => "Ce formulaire contient une valeur inconnue.",
+        }
+    }
 }
 
 impl AppError {
@@ -46,6 +121,13 @@ struct ForbiddenPage {
     layout: Layout,
 }
 
+#[derive(Template)]
+#[template(path = "domain_error.html")]
+struct DomainErrorPage {
+    layout: Layout,
+    message: &'static str,
+}
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
@@ -55,6 +137,7 @@ impl IntoResponse for AppError {
                 tracing::error!(error = %source, "internal error");
                 internal_error_page()
             }
+            Self::Domain(error) => domain_error_page(error),
         }
     }
 }
@@ -93,4 +176,17 @@ fn forbidden_page() -> Response {
         "Action refusée.".to_owned()
     });
     (StatusCode::FORBIDDEN, Html(body)).into_response()
+}
+
+fn domain_error_page(error: DomainError) -> Response {
+    let body = DomainErrorPage {
+        layout: Layout::bare(),
+        message: error.message(),
+    }
+    .render()
+    .unwrap_or_else(|render_error| {
+        tracing::error!(error = %render_error, "cannot render the domain error page");
+        error.message().to_owned()
+    });
+    (error.status(), Html(body)).into_response()
 }

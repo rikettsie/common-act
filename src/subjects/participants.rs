@@ -313,6 +313,41 @@ async fn refused(
     render_subject_page(state, community, user, subject, extras).await
 }
 
+/// The participants of a private subject page: their names, and who the
+/// viewer may still add.
+#[derive(Default)]
+pub(crate) struct ParticipantSection {
+    pub(crate) names: Vec<String>,
+    pub(crate) choices: Vec<ParticipantChoice>,
+}
+
+/// The participant section of `subject`, empty for a public one.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn participant_section(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    subject: &crate::subjects::view::ShownSubject,
+) -> Result<ParticipantSection, AppError> {
+    if !subject.is_private() {
+        return Ok(ParticipantSection::default());
+    }
+    let may_add = (subject.author_id == viewer.membership_id || viewer.is_cs)
+        && open_to_new_participants(subject.status);
+    let choices = if may_add {
+        let excluded = already_in(&mut *conn, subject.id).await?;
+        choices(&mut *conn, community, &excluded).await?
+    } else {
+        Vec::new()
+    };
+    Ok(ParticipantSection {
+        names: names_of(&mut *conn, subject.id).await?,
+        choices,
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::*;

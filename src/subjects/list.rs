@@ -467,10 +467,7 @@ async fn page_of_subjects(
                join memberships m on m.id = s.author_membership_id
                join users u on u.id = m.user_id
                where s.community_id = $1
-                 and (s.opened_at is not null or s.author_membership_id = $2 or $3)
-                 and (s.visibility = 'public' or s.author_membership_id = $2 or $3
-                      or exists (select 1 from subject_participants p
-                                 where p.subject_id = s.id and p.membership_id = $2))
+                 and can_see_subject(s.id, $2, $3)
                  and s.status = any($5)
                  and ($6::text is null
                       or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id

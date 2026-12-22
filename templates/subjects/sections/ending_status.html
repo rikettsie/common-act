@@ -1,0 +1,43 @@
+{% if subject.status == SubjectStatus::Closed %}
+<section class="card ending" id="ending" aria-label="Sujet clos">
+  <p><strong>Ce sujet est clos</strong>{% if let Some(on) = subject.closed_on %} depuis le {{ on }}{% endif %}.{% if let Some(note) = subject.closing_note %} « {{ note }} »{% endif %}</p>
+  <p><small>Il reste consultable et commentable.{% if ending_section.can_reopen %} Son auteur ou un membre du conseil syndical peut le rouvrir ; un nouveau scrutin redeviendra alors possible.{% endif %}</small></p>
+  {% if ending_section.can_reopen %}
+  <form method="post" action="/subjects/{{ subject.id }}/reopen">
+    <button type="submit" class="secondary">Rouvrir le sujet</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if let Some(reason) = subject.abandon_reason %}
+<section class="card ending" id="ending" aria-label="Sujet abandonné">
+  <p><strong>Sujet abandonné par le conseil syndical</strong>{% if let Some(on) = subject.closed_on %} le {{ on }}{% endif %}. Motif : « {{ reason }} »</p>
+</section>
+{% endif %}
+{% if let Some(abandonment) = ending_section.abandonment %}
+<section class="card ending" id="abandonment" aria-labelledby="abandonment-title">
+  <h2 id="abandonment-title">Abandon proposé</h2>
+  <p>Proposé par {{ abandonment.proposer }} le {{ abandonment.proposed_on }} : « {{ abandonment.reason }} »</p>
+  <p><strong>{{ abandonment.progress() }}</strong>, jusqu'au {{ abandonment.last_day }} inclus. Il faut l'accord de la majorité du conseil syndical.</p>
+  {% if !abandonment.oppositions.is_empty() %}
+  <p>{% if abandonment.oppositions.len() == 1 %}Opposition{% else %}Oppositions{% endif %} :</p>
+  <ul>{% for reason in abandonment.oppositions %}<li>« {{ reason }} »</li>{% endfor %}</ul>
+  {% endif %}
+  {% if let Some(own) = abandonment.own_decision %}<p>{{ own }}</p>{% endif %}
+  {% if abandonment.viewer_may_decide %}
+  <div class="certification">
+    <h3>Votre décision de membre du conseil syndical</h3>
+    <p>Elle est définitive, et votre nom figurera dans l'historique du sujet.</p>
+    <form method="post" action="/subjects/{{ subject.id }}/abandon/vote">
+      <button type="submit" name="decision" value="approve">Approuver l'abandon</button>
+    </form>
+    <form method="post" action="/subjects/{{ subject.id }}/abandon/vote">
+      <label for="opposition-reason">Ou vous y opposer, avec un motif visible des membres</label>
+      <textarea id="opposition-reason" name="reason" rows="3" maxlength="2000"{% if extras.abandon_vote_error.is_some() %} aria-invalid="true" aria-describedby="opposition-error"{% endif %}>{{ extras.abandon_vote_draft }}</textarea>
+      {% if let Some(error) = extras.abandon_vote_error %}<p role="alert" id="opposition-error">{{ error }}</p>{% endif %}
+      <button type="submit" name="decision" value="oppose" class="secondary">M'opposer à l'abandon</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

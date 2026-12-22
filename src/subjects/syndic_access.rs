@@ -20,7 +20,7 @@ use crate::domain::enums::{
     CommentThread, DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
 };
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::polls::view::{PollView, latest_poll};
@@ -88,11 +88,7 @@ pub(crate) async fn show_to_syndic(
         return Err(AppError::Forbidden);
     }
     if !may_show_to_syndic(viewer, &shown) {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Ce sujet ne peut pas être montré au Syndic, ou il le voit déjà.",
-        )
-            .into_response());
+        return Err(DomainError::CannotShowToSyndic.into());
     }
     let message = form.message.trim();
     if message.chars().count() > MAX_MESSAGE_CHARS {
@@ -106,11 +102,7 @@ pub(crate) async fn show_to_syndic(
     }
     let contacts = syndic_contacts(&mut tx, community.id).await?;
     if contacts.is_empty() {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
-        )
-            .into_response());
+        return Err(DomainError::NoSyndicContact.into());
     }
     let message = (!message.is_empty()).then_some(message);
     sqlx::query!(
@@ -425,12 +417,12 @@ pub(crate) async fn syndic_step(
         return Err(AppError::Forbidden);
     }
     let Some(step) = SyndicStep::from_form(&form.action) else {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Étape inconnue.").into_response());
+        return Err(DomainError::UnknownFormValue.into());
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     syndic_subject(&mut tx, community.id, subject).await?;
     let Some(handoff) = lock_handoff(&mut tx, subject).await? else {
-        return Ok((StatusCode::CONFLICT, "Ce sujet ne vous a pas été transmis.").into_response());
+        return Err(DomainError::NotHandedToSyndic.into());
     };
     advance(
         &mut tx,
@@ -444,4 +436,41 @@ pub(crate) async fn syndic_step(
     .await?;
     tx.commit().await.map_err(AppError::internal)?;
     Ok(Redirect::to(&format!("/subjects/{subject}")).into_response())
+}
+
+/// The Syndic part of a member's subject page: the handoff, handing over
+/// or showing the subject, and the thread with the Syndic.
+pub(crate) struct SyndicSection {
+    pub(crate) handoff: Option<Handoff>,
+    pub(crate) can_hand_over: bool,
+    pub(crate) can_show: bool,
+    /// Whether the Syndic has a contact to write to, when it matters.
+    pub(crate) has_contact: bool,
+    pub(crate) thread: Vec<CommentView>,
+    pub(crate) can_write: bool,
+}
+
+/// The Syndic section of `subject`, as the member `viewer` sees it.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn syndic_section(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    subject: &ShownSubject,
+) -> Result<SyndicSection, AppError> {
+    let can_hand_over = crate::subjects::handoff::may_hand_over(viewer, subject);
+    let can_show = may_show_to_syndic(viewer, subject);
+    let has_contact =
+        (can_hand_over || can_show) && !syndic_contacts(&mut *conn, community).await?.is_empty();
+    Ok(SyndicSection {
+        handoff: handoff_of(&mut *conn, subject.id).await?,
+        can_hand_over,
+        can_show,
+        has_contact,
+        thread: comments_of(&mut *conn, subject.id, CommentThread::Syndic).await?,
+        can_write: may_write_to_syndic(viewer, subject),
+    })
 }

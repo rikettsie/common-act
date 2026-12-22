@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, poll_id as \"poll!: PollId\", cs_size, majority_required\n           from cs_motions\n           where subject_id = $1 and community_id = $2 and kind = 'poll_certification'\n             and status = 'pending'\n           for update",
+  "query": "select id as \"id: CsMotionId\", poll_id as \"poll!: PollId\", cs_size, majority_required\n           from cs_motions\n           where subject_id = $1 and community_id = $2 and kind = 'poll_certification'\n             and status = 'pending'\n           for update",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: CsMotionId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -61,5 +61,5 @@
       false
     ]
   },
-  "hash": "6cf41f2faef532c28994bd30ae9b847e35b0b7fb5fd6b8614a997465370ee905"
+  "hash": "af0a0da5356becdbc62749dea656b45090ddcc76076a0875fb6f41f8f67f60a3"
 }

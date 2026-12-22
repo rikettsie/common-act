@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, comment_id as \"comment!: CommentId\", original_name, content_type,\n                  size_bytes, uploaded_by_membership_id as \"uploader!: MembershipId\"\n           from stored_files\n           where comment_id = any($1) and purpose = 'attachment' and deleted_at is null\n           order by created_at, id",
+  "query": "select id as \"id: StoredFileId\", comment_id as \"comment!: CommentId\", original_name, content_type,\n                  size_bytes, uploaded_by_membership_id as \"uploader!: MembershipId\"\n           from stored_files\n           where comment_id = any($1) and purpose = 'attachment' and deleted_at is null\n           order by created_at, id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: StoredFileId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -84,5 +84,5 @@
       true
     ]
   },
-  "hash": "5eab11170234444996550422302849beb6e6a2344e5dd437704002b130850626"
+  "hash": "ed8c392f8117f1e26228e1e3ac5570695a7d147b8d7efb6d17a9542112826c74"
 }

@@ -108,15 +108,12 @@ async fn tell_who_sees_it(
 ) -> Result<(), AppError> {
     let members = sqlx::query_scalar!(
         r#"select m.id as "id: MembershipId"
-           from memberships m join subjects s on s.id = $2
+           from memberships m
            where m.community_id = $1 and m.status = 'active'
              and m.role in ('owner', 'co_member')
-             and (s.visibility = 'public'
-                  or m.id = s.author_membership_id
-                  or exists (select 1 from subject_participants p
-                             where p.subject_id = s.id and p.membership_id = m.id)
-                  or exists (select 1 from cs_mandates c
-                             where c.membership_id = m.id and c.ended_on is null))"#,
+             and can_see_subject($2, m.id,
+                                 exists (select 1 from cs_mandates c
+                                         where c.membership_id = m.id and c.ended_on is null))"#,
         community as CommunityId,
         subject as SubjectId
     )

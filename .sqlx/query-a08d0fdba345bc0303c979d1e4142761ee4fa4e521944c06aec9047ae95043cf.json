@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct t.name::text as \"name!\"\n           from tags t\n           join subject_tags st on st.tag_id = t.id\n           join subjects s on s.id = st.subject_id\n           where t.community_id = $1\n             and can_see_subject(s.id, $2, $3)\n           order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a08d0fdba345bc0303c979d1e4142761ee4fa4e521944c06aec9047ae95043cf"
+}

@@ -18,7 +18,7 @@ use sqlx::PgConnection;
 use crate::app::AppState;
 use crate::domain::enums::{MembershipStatus, PollStatus, VoteChoice};
 use crate::domain::ids::{CommunityId, MembershipId, PollId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::polls::view::choice_label;
@@ -240,7 +240,7 @@ pub(crate) async fn vote_from_link(
         "no" => VoteChoice::No,
         "abstain" => VoteChoice::Abstain,
         _ => {
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Choix de vote inconnu.").into_response());
+            return Err(DomainError::UnknownFormValue.into());
         }
     };
     let Some(secret) = SecretToken::parse(&token) else {

@@ -5,7 +5,7 @@
 use sqlx::PgPool;
 
 use crate::domain::enums::{DecisionOutcome, MembershipStatus, SubjectStatus};
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId, UserId};
+use crate::domain::ids::{CommunityId, MembershipId, SubjectId, SyndicHandoffId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
 use crate::jobs::job::SubjectEmail;
@@ -47,7 +47,7 @@ pub async fn send_handoff<M: Mailer>(
     let row = sqlx::query!(
         r#"select r.email::text as "email?", r.id as "user: UserId",
                   rm.status as "recipient_status: MembershipStatus",
-                  h.id as handoff, h.request_text, h.done_at is not null as "done!",
+                  h.id as "handoff: SyndicHandoffId", h.request_text, h.done_at is not null as "done!",
                   s.title, c.name as community_name, c.subdomain,
                   p.question as "question?", p.yes_weight, p.no_weight, p.abstain_weight,
                   p.total_weight,
@@ -126,7 +126,7 @@ pub async fn send_handoff<M: Mailer>(
 async fn syndic_link(
     db: &PgPool,
     job: &SubjectEmail,
-    handoff: uuid::Uuid,
+    handoff: SyndicHandoffId,
     user: UserId,
 ) -> Result<SecretToken, JobError> {
     let token = SecretToken::generate().map_err(retryable)?;
@@ -136,7 +136,7 @@ async fn syndic_link(
         "update tokens set revoked_at = now()
          where purpose = 'syndic_action' and handoff_id = $1 and membership_id = $2
            and used_at is null and revoked_at is null",
-        handoff,
+        handoff as SyndicHandoffId,
         job.recipient as MembershipId
     )
     .execute(&mut *tx)
@@ -150,7 +150,7 @@ async fn syndic_link(
         user as UserId,
         job.community_id as CommunityId,
         job.recipient as MembershipId,
-        handoff,
+        handoff as SyndicHandoffId,
         SYNDIC_LINK_DAYS
     )
     .execute(&mut *tx)

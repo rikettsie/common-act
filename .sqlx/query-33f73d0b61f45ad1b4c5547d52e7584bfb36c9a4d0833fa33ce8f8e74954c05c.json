@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, acknowledged_at is not null as \"acknowledged!\", done_at is not null as \"done!\"\n           from syndic_handoffs where subject_id = $1\n           for update",
+  "query": "select id as \"id: SyndicHandoffId\", acknowledged_at is not null as \"acknowledged!\", done_at is not null as \"done!\"\n           from syndic_handoffs where subject_id = $1\n           for update",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: SyndicHandoffId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -38,5 +38,5 @@
       null
     ]
   },
-  "hash": "9c33906a0c20919a50d94b609feee118b2e299df469df72d1c01728dc3abb3f4"
+  "hash": "33f73d0b61f45ad1b4c5547d52e7584bfb36c9a4d0833fa33ce8f8e74954c05c"
 }
