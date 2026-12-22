@@ -31,6 +31,31 @@ pub struct Footer {
     pub privacy_url: String,
 }
 
+/// The sender's name of the emails the CS sends: « Conseil syndical –
+/// Résidence Démo ».
+fn from_cs(community_name: &str) -> String {
+    format!("Conseil syndical – {community_name}")
+}
+
+/// An email from its two renderings, plain text and HTML.
+fn compose(
+    to: Mailbox,
+    from_name: String,
+    reply_to: Vec<Mailbox>,
+    subject: String,
+    text: &impl Template,
+    html: &impl Template,
+) -> Result<OutgoingEmail, askama::Error> {
+    Ok(OutgoingEmail {
+        to,
+        from_name,
+        reply_to,
+        subject,
+        text: text.render()?,
+        html: html.render()?,
+    })
+}
+
 #[derive(Template)]
 #[template(path = "email/test_email.html")]
 struct TestEmailHtml<'a> {
@@ -50,14 +75,14 @@ struct TestEmailText<'a> {
 ///
 /// Returns the template error, if rendering fails.
 pub fn test_email(to: Mailbox, footer: &Footer) -> Result<OutgoingEmail, askama::Error> {
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: "Common Act".to_owned(),
-        reply_to: vec![],
-        subject: "Test d'envoi — Common Act".to_owned(),
-        text: TestEmailText { footer }.render()?,
-        html: TestEmailHtml { footer }.render()?,
-    })
+        "Common Act".to_owned(),
+        vec![],
+        "Test d'envoi — Common Act".to_owned(),
+        &TestEmailText { footer },
+        &TestEmailHtml { footer },
+    )
 }
 
 #[derive(Template)]
@@ -92,24 +117,22 @@ pub fn login_link_email(
         community_name: community_name.to_owned(),
         privacy_url: privacy_url.to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: "Votre lien de connexion à Common Act".to_owned(),
-        text: LoginLinkText {
+        from_cs(community_name),
+        vec![],
+        "Votre lien de connexion à Common Act".to_owned(),
+        &LoginLinkText {
             community_name,
             login_url,
             footer: &footer,
-        }
-        .render()?,
-        html: LoginLinkHtml {
+        },
+        &LoginLinkHtml {
             community_name,
             login_url,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// What email 16 reports.
@@ -177,22 +200,20 @@ pub fn tantiemes_changed_email(
         community_name: community_name.to_owned(),
         privacy_url: privacy_url.to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Tantièmes modifiés : lot {}", change.lot_number),
-        text: TantiemesChangedText {
+        from_cs(community_name),
+        vec![],
+        format!("Tantièmes modifiés : lot {}", change.lot_number),
+        &TantiemesChangedText {
             change,
             footer: &footer,
-        }
-        .render()?,
-        html: TantiemesChangedHtml {
+        },
+        &TantiemesChangedHtml {
             change,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// What email 01 says to one owner.
@@ -259,26 +280,24 @@ pub fn invitation_email(
     };
     let subject =
         format!("Invitation : l'outil de concertation des copropriétaires de {community_name}");
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: if invitation.reminder {
+        from_cs(community_name),
+        vec![],
+        if invitation.reminder {
             format!("Rappel : {subject}")
         } else {
             subject
         },
-        text: InvitationText {
+        &InvitationText {
             invitation,
             footer: &footer,
-        }
-        .render()?,
-        html: InvitationHtml {
+        },
+        &InvitationHtml {
             invitation,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// What email 02 says to an invited co-member.
@@ -325,25 +344,23 @@ pub fn co_member_invitation_email(
         community_name: community_name.to_owned(),
         privacy_url: privacy_url.to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!(
+        from_cs(community_name),
+        vec![],
+        format!(
             "{} {} vous invite sur Common Act ({community_name})",
             invitation.owner_first_name, invitation.owner_last_name
         ),
-        text: CoMemberInvitationText {
+        &CoMemberInvitationText {
             invitation,
             footer: &footer,
-        }
-        .render()?,
-        html: CoMemberInvitationHtml {
+        },
+        &CoMemberInvitationHtml {
             invitation,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A subject as the subject emails (04, 05, 09) mention it: never its
@@ -400,25 +417,23 @@ pub fn subject_pending_email(
     subject: &SubjectMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: match subject.title {
+        from_cs(community_name),
+        vec![],
+        match subject.title {
             Some(title) => format!("À valider : « {title} »"),
             None => "À valider : un nouveau sujet privé".to_owned(),
         },
-        text: SubjectPendingText {
+        &SubjectPendingText {
             subject,
             footer: &footer,
-        }
-        .render()?,
-        html: SubjectPendingHtml {
+        },
+        &SubjectPendingHtml {
             subject,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 #[derive(Template)]
@@ -451,29 +466,27 @@ pub fn subject_opened_email(
     for_author: bool,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: match (subject.title, for_author) {
+        from_cs(community_name),
+        vec![],
+        match (subject.title, for_author) {
             (Some(title), true) => format!("Votre sujet est ouvert : « {title} »"),
             (Some(title), false) => format!("Nouveau sujet : « {title} »"),
             (None, true) => "Votre sujet privé est ouvert".to_owned(),
             (None, false) => "Un sujet privé vous est ouvert".to_owned(),
         },
-        text: SubjectOpenedText {
+        &SubjectOpenedText {
             subject,
             for_author,
             footer: &footer,
-        }
-        .render()?,
-        html: SubjectOpenedHtml {
+        },
+        &SubjectOpenedHtml {
             subject,
             for_author,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 #[derive(Template)]
@@ -510,26 +523,24 @@ pub fn subject_reminder_email(
     overdue_after: i32,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Rappel : sujet en attente depuis {days} jours"),
-        text: SubjectReminderText {
+        from_cs(community_name),
+        vec![],
+        format!("Rappel : sujet en attente depuis {days} jours"),
+        &SubjectReminderText {
             subject,
             days,
             overdue_after,
             footer: &footer,
-        }
-        .render()?,
-        html: SubjectReminderHtml {
+        },
+        &SubjectReminderHtml {
             subject,
             days,
             overdue_after,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A poll as email 06 shows it (`trmails/06-scrutin-ouvert.md`): no
@@ -588,22 +599,20 @@ pub fn poll_opened_email(
         community_name: community_name.to_owned(),
         privacy_url: privacy_url.to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Votez avant le {} : « {} »", poll.last_day, poll.title),
-        text: PollOpenedText {
+        from_cs(community_name),
+        vec![],
+        format!("Votez avant le {} : « {} »", poll.last_day, poll.title),
+        &PollOpenedText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: PollOpenedHtml {
+        },
+        &PollOpenedHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A poll as email 07 shows it (`trmails/07-rappel-vote.md`): the
@@ -672,22 +681,20 @@ pub fn poll_reminder_email(
         community_name: community_name.to_owned(),
         privacy_url: privacy_url.to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Plus que deux jours pour voter : « {} »", poll.title),
-        text: PollReminderText {
+        from_cs(community_name),
+        vec![],
+        format!("Plus que deux jours pour voter : « {} »", poll.title),
+        &PollReminderText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: PollReminderHtml {
+        },
+        &PollReminderHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A closed poll as email 08 shows it (`trmails/08-certification-requise.md`):
@@ -773,22 +780,20 @@ pub fn poll_closed_email(
     poll: &PollClosedMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("À certifier : résultat du vote « {} »", poll.title),
-        text: PollClosedText {
+        from_cs(community_name),
+        vec![],
+        format!("À certifier : résultat du vote « {} »", poll.title),
+        &PollClosedText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: PollClosedHtml {
+        },
+        &PollClosedHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A closed poll's frozen totals, as emails 10 and 11 show them.
@@ -871,22 +876,20 @@ pub fn poll_certified_email(
     } else {
         format!("Proposition rejetée : « {} »", poll.title)
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
+        from_cs(community_name),
+        vec![],
         subject,
-        text: PollCertifiedText {
+        &PollCertifiedText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: PollCertifiedHtml {
+        },
+        &PollCertifiedHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A refused certification as email 11 shows it
@@ -932,22 +935,20 @@ pub fn poll_not_certified_email(
     poll: &PollNotCertifiedMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Vote non certifié : « {} »", poll.title),
-        text: PollNotCertifiedText {
+        from_cs(community_name),
+        vec![],
+        format!("Vote non certifié : « {} »", poll.title),
+        &PollNotCertifiedText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: PollNotCertifiedHtml {
+        },
+        &PollNotCertifiedHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A certification still waiting, as email 09 shows it
@@ -1010,22 +1011,20 @@ pub fn certification_reminder_email(
     poll: &CertificationReminderMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("Rappel : résultat à certifier jusqu'au {}", poll.last_day),
-        text: CertificationReminderText {
+        from_cs(community_name),
+        vec![],
+        format!("Rappel : résultat à certifier jusqu'au {}", poll.last_day),
+        &CertificationReminderText {
             poll,
             footer: &footer,
-        }
-        .render()?,
-        html: CertificationReminderHtml {
+        },
+        &CertificationReminderHtml {
             poll,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// An abandoned subject, as its author's email shows it
@@ -1074,22 +1073,20 @@ pub fn subject_abandoned_email(
         Some(title) => format!("Sujet abandonné : « {title} »"),
         None => "Votre sujet privé a été abandonné".to_owned(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: title,
-        text: SubjectAbandonedText {
+        from_cs(community_name),
+        vec![],
+        title,
+        &SubjectAbandonedText {
             subject,
             footer: &footer,
-        }
-        .render()?,
-        html: SubjectAbandonedHtml {
+        },
+        &SubjectAbandonedHtml {
             subject,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A decision handed to the Syndic, as email 12 shows it
@@ -1152,25 +1149,23 @@ pub fn handoff_email(
         community_name: handoff.community_name.to_owned(),
         privacy_url: String::new(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {}", handoff.community_name),
+        from_cs(handoff.community_name),
         reply_to,
-        subject: format!(
+        format!(
             "[{}] Décision des copropriétaires à exécuter : {}",
             handoff.community_name, handoff.title
         ),
-        text: HandoffText {
+        &HandoffText {
             handoff,
             footer: &footer,
-        }
-        .render()?,
-        html: HandoffHtml {
+        },
+        &HandoffHtml {
             handoff,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A step the Syndic took, as email 13 shows it (`trmails/13-suivi-syndic.md`).
@@ -1235,22 +1230,20 @@ pub fn syndic_update_email(
     } else {
         format!("Le Syndic a pris en charge : « {} »", update.title)
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
+        from_cs(community_name),
+        vec![],
         subject,
-        text: SyndicUpdateText {
+        &SyndicUpdateText {
             update,
             footer: &footer,
-        }
-        .render()?,
-        html: SyndicUpdateHtml {
+        },
+        &SyndicUpdateHtml {
             update,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A subject shown to the Syndic, as email 15 shows it
@@ -1299,25 +1292,23 @@ pub fn shown_to_syndic_email(
         community_name: shown.community_name.to_owned(),
         privacy_url: String::new(),
     };
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {}", shown.community_name),
+        from_cs(shown.community_name),
         reply_to,
-        subject: format!(
+        format!(
             "[{}] Pour information : {}",
             shown.community_name, shown.title
         ),
-        text: ShownToSyndicText {
+        &ShownToSyndicText {
             shown,
             footer: &footer,
-        }
-        .render()?,
-        html: ShownToSyndicHtml {
+        },
+        &ShownToSyndicHtml {
             shown,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 /// A subject in the digest: its title, unless private, and how many new
@@ -1397,22 +1388,20 @@ pub fn digest_email(
     digest: &DigestMention<'_>,
 ) -> Result<OutgoingEmail, askama::Error> {
     let footer = members_footer(community_name, privacy_url);
-    Ok(OutgoingEmail {
+    compose(
         to,
-        from_name: format!("Conseil syndical – {community_name}"),
-        reply_to: vec![],
-        subject: format!("{} à {community_name}", new_comments(digest.total())),
-        text: DigestText {
+        from_cs(community_name),
+        vec![],
+        format!("{} à {community_name}", new_comments(digest.total())),
+        &DigestText {
             digest,
             footer: &footer,
-        }
-        .render()?,
-        html: DigestHtml {
+        },
+        &DigestHtml {
             digest,
             footer: &footer,
-        }
-        .render()?,
-    })
+        },
+    )
 }
 
 #[cfg(test)]
