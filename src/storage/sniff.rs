@@ -100,6 +100,21 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_reads_back_from_its_stored_content_type() {
+        for kind in [
+            FileKind::Jpeg,
+            FileKind::Png,
+            FileKind::Mp3,
+            FileKind::M4a,
+            FileKind::Ogg,
+            FileKind::Pdf,
+        ] {
+            assert_eq!(FileKind::from_content_type(kind.content_type()), Some(kind));
+        }
+        assert_eq!(FileKind::from_content_type("image/heic"), None);
+    }
+
+    #[test]
     fn heic_photos_and_everything_else_are_refused() {
         assert_eq!(recognize(&ftyp(b"heic")), Err(Refused::Heic));
         assert_eq!(recognize(&ftyp(b"mif1")), Err(Refused::Heic));

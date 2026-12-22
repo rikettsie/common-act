@@ -45,6 +45,12 @@ check: services
     cargo test
     cargo doc --no-deps
 
+# Line coverage of the library by the whole test suite (needs cargo-llvm-cov).
+# Lists the lines no test reaches; `cargo llvm-cov --open` for a browsable report.
+coverage *args: services
+    cargo llvm-cov --no-fail-fast --summary-only --show-missing-lines \
+        --ignore-filename-regex '(tests/|src/main\.rs)' {{args}}
+
 # Refresh the offline query data in .sqlx after changing a query.
 prepare: services
     cargo sqlx prepare -- --all-targets

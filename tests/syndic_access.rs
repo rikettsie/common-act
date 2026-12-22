@@ -281,3 +281,74 @@ async fn the_syndic_acknowledges_a_handed_decision_from_the_app(db: PgPool) {
         .unwrap();
     assert_eq!(status, "acknowledged");
 }
+
+#[sqlx::test]
+async fn a_subject_is_shown_once_and_with_a_message_of_reasonable_length(db: PgPool) {
+    let building = building(&db).await;
+    let long = "a".repeat(2001);
+    let reply = building
+        .post(&db, building.alice, "show-to-syndic", &[("message", &long)])
+        .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("Le message dépasse 2 000 caractères."));
+    building.show(&db).await;
+    let again = building
+        .post(&db, building.bob, "show-to-syndic", &[("message", "")])
+        .await;
+    assert_eq!(
+        again.status,
+        StatusCode::CONFLICT,
+        "the Syndic already sees it"
+    );
+}
+
+#[sqlx::test]
+async fn an_empty_message_to_or_from_the_syndic_is_refused(db: PgPool) {
+    let building = building(&db).await;
+    building.show(&db).await;
+    for member in [building.syndic, building.bob] {
+        let reply = building
+            .post(&db, member, "syndic-thread", &[("body", "  ")])
+            .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(reply.body.contains("Le commentaire est vide."));
+    }
+}
+
+#[sqlx::test]
+async fn only_the_syndic_reports_a_step_and_only_on_a_handed_subject(db: PgPool) {
+    let building = building(&db).await;
+    building.show(&db).await;
+    assert_eq!(
+        building
+            .post(
+                &db,
+                building.bob,
+                "syndic-step",
+                &[("action", "acknowledge")]
+            )
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        building
+            .post(&db, building.syndic, "syndic-step", &[("action", "cancel")])
+            .await
+            .status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        building
+            .post(
+                &db,
+                building.syndic,
+                "syndic-step",
+                &[("action", "acknowledge")]
+            )
+            .await
+            .status,
+        StatusCode::CONFLICT,
+        "shown for information, never handed over"
+    );
+}

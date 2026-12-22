@@ -41,6 +41,10 @@ jobs:
           - 8025:8025
     env:
       DATABASE_URL: postgres://postgres:ci@localhost:5432/common_act_ci
+      # Each file of tests/ is a binary of its own: with full debug info, the
+      # 63 of them took about 10 GB and filled the runner's disk. Line tables
+      # keep file:line in panics and backtraces, at about a third of the size.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

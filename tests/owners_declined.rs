@@ -185,3 +185,32 @@ async fn the_login_and_decline_pages_say_coming_back_is_possible(db: PgPool) {
     let login = get(&building.app, "demo", "/login", None).await.body;
     assert!(login.contains("href=\"/rejoin\""));
 }
+
+#[sqlx::test]
+async fn an_unreadable_address_is_refused_on_the_way_back(db: PgPool) {
+    let building = building(&db).await;
+    let reply = building.ask_to_come_back("pas-une-adresse").await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        reply.body.contains("n&#39;est pas valide"),
+        "{}",
+        reply.body
+    );
+}
+
+#[sqlx::test]
+async fn no_invitation_comes_back_while_no_data_controller_is_named(db: PgPool) {
+    let building = building(&db).await;
+    sqlx::query(
+        "update communities set data_controller_name = null, data_controller_email = null
+         where id = $1",
+    )
+    .bind(building.community.id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let reply = building.ask_to_come_back("dora@example.test").await;
+    assert_eq!(reply.status, StatusCode::OK, "the same answer as always");
+    assert_eq!(status_of(&db, building.dora).await.0, "declined");
+    assert!(send_queued_emails(&db).await.is_empty());
+}
