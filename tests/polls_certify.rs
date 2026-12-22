@@ -236,6 +236,7 @@ async fn every_member_is_told_the_certified_result_without_names(db: PgPool) {
         "Non : 200 tantièmes",
         "2 foyers sur 4 ont voté",
         "transmise au Syndic",
+        "/decisions",
     ] {
         assert!(email.text.contains(expected), "{expected}:\n{}", email.text);
     }

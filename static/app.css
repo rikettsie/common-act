@@ -323,6 +323,8 @@
   .ending-actions details { margin: 10px 0; }
   .ending-actions summary { cursor: pointer; color: var(--accent); }
   .ending-actions textarea { width: 100%; }
+  .decision h2 { margin: 4px 0 8px; font-size: 1.2rem; }
+  .register-filters p { margin: 0; }
 
   /* ——— Subject history ——— */
   .history summary { cursor: pointer; font-weight: 700; }
@@ -566,4 +568,7 @@
 @media print {
   .logo-screen { display: none; }
   .logo .logo-print { display: block; height: auto; }
+  nav, .register-filters, .register-actions { display: none; }
+  .decision { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
+  .decision a { color: inherit; text-decoration: none; }
 }

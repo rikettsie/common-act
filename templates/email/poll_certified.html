@@ -16,4 +16,5 @@
     <p><strong>Participation :</strong> {{ poll.results.turnout() }} ({{ poll.results.turnout_percent }} % des tantièmes).</p>
     <p>{% if poll.adopted %}<strong>Suite :</strong> la décision va être transmise au Syndic pour exécution. Vous pourrez suivre son avancement sur la page du sujet.{% else %}<strong>Suite :</strong> la proposition n'est pas retenue. La décision reste consignée sur la page du sujet.{% endif %}</p>
     <p><a href="{{ poll.url }}" style="display:inline-block; padding:12px 20px; background:#3a3fa0; color:#ffffff; text-decoration:none; border-radius:10px;">Voir le sujet</a></p>
+    <p><a href="{{ poll.register_url }}">Registre des décisions</a></p>
 {% endblock %}

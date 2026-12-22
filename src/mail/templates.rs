@@ -836,6 +836,8 @@ pub struct PollCertifiedMention<'a> {
     pub results: &'a FrozenResults,
     /// The subject's page (sign-in required).
     pub url: &'a str,
+    /// The decision register (sign-in required).
+    pub register_url: &'a str,
 }
 
 #[derive(Template)]

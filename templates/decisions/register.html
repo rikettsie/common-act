@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Registre des décisions{% endblock %}
+{% block content %}
+  <h1>Registre des décisions</h1>
+  <p class="register-scope">Résultats certifiés par le conseil syndical {{ period_label }} : {{ decisions.len() }} {% if decisions.len() == 1 %}décision{% else %}décisions{% endif %}.</p>
+  <form method="get" action="/decisions" class="register-filters">
+    <div class="actions-row">
+      <p>
+        <label for="period">Période</label>
+        <select id="period" name="period">
+          {% for choice in periods %}<option value="{{ choice.param }}"{% if choice.param.as_str() == period.as_str() %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </p>
+      <p>
+        <label for="outcome">Issue</label>
+        <select id="outcome" name="outcome">
+          <option value="all"{% if outcome == "all" %} selected{% endif %}>Toutes</option>
+          <option value="adopted"{% if outcome == "adopted" %} selected{% endif %}>Adoptées</option>
+          <option value="rejected"{% if outcome == "rejected" %} selected{% endif %}>Rejetées</option>
+        </select>
+      </p>
+      {% if !tags.is_empty() %}
+      <p>
+        <label for="tag">Étiquette</label>
+        <select id="tag" name="tag">
+          <option value=""{% if tag.is_empty() %} selected{% endif %}>Toutes</option>
+          {% for name in tags %}<option value="{{ name }}"{% if name.as_str() == tag.as_str() %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </p>
+      {% endif %}
+      <p><button type="submit" class="secondary">Filtrer</button></p>
+    </div>
+  </form>
+  <p class="register-actions"><a class="button secondary" href="/decisions.csv?{{ export_query }}">Télécharger (tableur CSV)</a> <small>Pour imprimer ou enregistrer en PDF : commande Imprimer du navigateur (Ctrl+P) ; la page s'imprime sans menu ni filtres.</small></p>
+
+  {% if decisions.is_empty() %}
+  <p>Aucune décision sur cette période.</p>
+  {% else %}
+  {% for decision in decisions %}
+  <article class="card decision">
+    <p class="meta">Certifiée le {{ decision.certified_on }}{% for name in decision.tags %} <span class="tag">{{ name }}</span>{% endfor %}</p>
+    <h2><a href="/subjects/{{ decision.subject }}">{{ decision.title }}</a></h2>
+    <div class="prose proposal">{% for paragraph in decision.proposal %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    <p><strong>Résultat : {{ decision.outcome_label() }}.</strong> Oui : {{ decision.yes }} · Non : {{ decision.no }} · Abstention : {{ decision.abstain }} tantièmes ; {{ decision.voters }} foyers sur {{ decision.electors }} ont voté ({{ decision.turnout_percent }} % des tantièmes).</p>
+    {% if decision.adopted() %}
+    <p>{% if let Some(on) = decision.handed_on %}Transmise au Syndic le {{ on }}{% if let Some(on) = decision.acknowledged_on %}, prise en compte le {{ on }}{% endif %}{% if let Some(on) = decision.done_on %}, réalisée le {{ on }}{% endif %}.{% else %}Pas encore transmise au Syndic.{% endif %}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% endif %}
+{% endblock %}
