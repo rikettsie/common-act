@@ -22,4 +22,5 @@ pub(crate) fn routes() -> Router<AppState> {
             post(co_member::remove_household_co_member),
         )
         .route("/household/phones", post(phones::save_own_numbers))
+        .route("/household/digest", post(page::save_digest))
 }

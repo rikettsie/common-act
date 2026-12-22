@@ -10,6 +10,7 @@ use crate::app::AppState;
 
 pub(crate) mod comments;
 pub(crate) mod create;
+pub mod digest;
 pub(crate) mod edit;
 pub(crate) mod ending;
 pub(crate) mod handoff;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships\n         set digest_sent_up_to = greatest(\n             coalesce(digest_sent_up_to, '-infinity'::timestamptz),\n             (($1::date + time '19:00') at time zone 'Europe/Paris'))\n         where id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "216ba5eeb4609d0b7ce5147f9c20f2034237ca517dc9b61320a60f7445ef9eaf"
+}

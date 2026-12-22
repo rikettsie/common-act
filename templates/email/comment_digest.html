@@ -1,0 +1,10 @@
+{% extends "email/layout.html" %}
+{% block title %}Nouveaux commentaires{% endblock %}
+{% block content %}
+    <p>Bonjour {{ digest.recipient_first_name }},</p>
+    <p>Voici l'activité depuis le dernier résumé :</p>
+    <ul>
+      {% for item in digest.items %}<li>{{ item.line() }} — <a href="{{ item.url }}">lire</a></li>{% endfor %}
+    </ul>
+    <p style="color:#57606a;">Vous recevez ce résumé au plus une fois par jour, seulement en cas d'activité. <a href="{{ digest.settings_url }}">Ne plus recevoir ce résumé</a> (les e-mails de vote et de décision continueront d'arriver).</p>
+{% endblock %}

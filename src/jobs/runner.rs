@@ -16,6 +16,7 @@ use crate::polls::notify::{send_poll_closed, send_poll_opened, send_poll_reminde
 use crate::polls::results::{
     send_certification_reminder, send_poll_certified, send_poll_not_certified,
 };
+use crate::subjects::digest::send_digest;
 use crate::subjects::notify::{
     send_subject_abandoned, send_subject_opened, send_subject_pending, send_subject_reminder,
 };
@@ -52,6 +53,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             Job::CoMemberInvitationEmail(payload) => {
                 send_co_member_invitation(&self.db, self.mailer.as_ref(), &self.links, payload)
                     .await
+            }
+            Job::CommentDigestEmail(payload) => {
+                send_digest(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
             Job::SubjectPendingEmail(payload) => {
                 send_subject_pending(&self.db, self.mailer.as_ref(), &self.links, payload).await

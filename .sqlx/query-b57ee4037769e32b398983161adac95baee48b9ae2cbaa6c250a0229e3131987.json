@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select digest_enabled from memberships where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "digest_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "digest_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b57ee4037769e32b398983161adac95baee48b9ae2cbaa6c250a0229e3131987"
+}
