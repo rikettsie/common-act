@@ -1,0 +1,9 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ digest.recipient_first_name }},
+
+Voici l'activité depuis le dernier résumé :
+
+{% for item in digest.items %}- {{ item.line() }}
+  {{ item.url }}
+{% endfor %}
+Vous recevez ce résumé au plus une fois par jour, seulement en cas d'activité. Pour ne plus le recevoir : {{ digest.settings_url }} (les e-mails de vote et de décision continueront d'arriver).{% endblock %}

@@ -8,12 +8,15 @@ use sqlx::PgExecutor;
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId, UserId};
 use crate::history::CommunityEventId;
 use crate::jobs::{ClaimedJob, JobError, JobId, enqueue};
+pub use crate::subjects::digest::DigestEmail;
 
 /// A job the application knows how to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
     /// Send email 03: a login link for one person in one community.
     LoginLinkEmail(LoginLinkEmail),
+    /// Send email 14: the daily comment digest, to one member.
+    CommentDigestEmail(DigestEmail),
     /// Send email 16: a lot's tantièmes were corrected.
     TantiemesChangedEmail(TantiemesChangedEmail),
     /// Send email 01: an owner's invitation, or its single reminder.
@@ -138,6 +141,7 @@ pub struct SubjectReminderEmail {
 }
 
 const LOGIN_LINK_EMAIL: &str = "email.login_link";
+const COMMENT_DIGEST_EMAIL: &str = "email.comment_digest";
 const SUBJECT_PENDING_EMAIL: &str = "email.subject_pending";
 const SUBJECT_OPENED_EMAIL: &str = "email.subject_opened";
 const SUBJECT_ABANDONED_EMAIL: &str = "email.subject_abandoned";
@@ -163,6 +167,7 @@ impl Job {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::LoginLinkEmail(_) => LOGIN_LINK_EMAIL,
+            Self::CommentDigestEmail(_) => COMMENT_DIGEST_EMAIL,
             Self::TantiemesChangedEmail(_) => TANTIEMES_CHANGED_EMAIL,
             Self::InvitationEmail(_) => INVITATION_EMAIL,
             Self::CoMemberInvitationEmail(_) => CO_MEMBER_INVITATION_EMAIL,
@@ -186,6 +191,7 @@ impl Job {
     fn payload(&self) -> Result<Value, serde_json::Error> {
         match self {
             Self::LoginLinkEmail(payload) => serde_json::to_value(payload),
+            Self::CommentDigestEmail(payload) => serde_json::to_value(payload),
             Self::TantiemesChangedEmail(payload) => serde_json::to_value(payload),
             Self::InvitationEmail(payload) => serde_json::to_value(payload),
             Self::CoMemberInvitationEmail(payload) => serde_json::to_value(payload),
@@ -217,6 +223,9 @@ impl Job {
     pub fn from_claimed(job: &ClaimedJob) -> Result<Self, JobError> {
         let malformed = |_| JobError::Permanent(format!("malformed payload for {}", job.kind));
         match job.kind.as_str() {
+            COMMENT_DIGEST_EMAIL => serde_json::from_value(job.payload.clone())
+                .map(Self::CommentDigestEmail)
+                .map_err(malformed),
             LOGIN_LINK_EMAIL => serde_json::from_value(job.payload.clone())
                 .map(Self::LoginLinkEmail)
                 .map_err(malformed),

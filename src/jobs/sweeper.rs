@@ -13,6 +13,7 @@ use crate::jobs::job::{
 };
 pub use crate::polls::certify::queue_certification_reminders;
 pub use crate::polls::close::close_due_polls;
+pub use crate::subjects::digest::queue_digests;
 
 /// An unanswered invitation is reminded once, this many days after it was sent.
 const INVITATION_REMINDER_AFTER_DAYS: i32 = 10;
@@ -47,6 +48,8 @@ pub struct SweepReport {
     pub closed_polls: u64,
     /// Reminders to CS members who have not decided on a certification.
     pub certification_reminders: u64,
+    /// Daily comment digests queued.
+    pub digests: u64,
 }
 
 /// Whether a sweep ran.
@@ -84,6 +87,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let vote_reminders = queue_vote_reminders(&mut tx, now).await?;
     let closed_polls = close_due_polls(&mut tx, now).await?;
     let certification_reminders = queue_certification_reminders(&mut tx, now).await?;
+    let digests = queue_digests(&mut tx, now).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -95,6 +99,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         vote_reminders,
         closed_polls,
         certification_reminders,
+        digests,
     }))
 }
 

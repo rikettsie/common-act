@@ -1320,6 +1320,101 @@ pub fn shown_to_syndic_email(
     })
 }
 
+/// A subject in the digest: its title, unless private, and how many new
+/// comments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DigestItem {
+    /// The title; `None` for a private subject.
+    pub title: Option<String>,
+    /// New comments by others.
+    pub count: i64,
+    /// The subject's page (sign-in required).
+    pub url: String,
+}
+
+impl DigestItem {
+    /// « Interphone : 2 nouveaux commentaires ».
+    pub fn line(&self) -> String {
+        let title = self
+            .title
+            .as_deref()
+            .unwrap_or("Un sujet privé auquel vous participez");
+        format!("{title} : {}", new_comments(self.count))
+    }
+}
+
+/// « 1 nouveau commentaire », « 3 nouveaux commentaires ».
+fn new_comments(count: i64) -> String {
+    if count == 1 {
+        "1 nouveau commentaire".to_owned()
+    } else {
+        format!("{count} nouveaux commentaires")
+    }
+}
+
+/// The daily digest, as email 14 shows it (`trmails/14-digest-commentaires.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DigestMention<'a> {
+    /// The recipient's first name, to greet them.
+    pub recipient_first_name: &'a str,
+    /// The subjects with new comments, most recent activity first.
+    pub items: &'a [DigestItem],
+    /// Where to turn the digest off (sign-in required).
+    pub settings_url: &'a str,
+}
+
+impl DigestMention<'_> {
+    /// New comments in all.
+    pub fn total(&self) -> i64 {
+        self.items.iter().map(|item| item.count).sum()
+    }
+}
+
+#[derive(Template)]
+#[template(path = "email/comment_digest.html")]
+struct DigestHtml<'a> {
+    digest: &'a DigestMention<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/comment_digest.txt")]
+struct DigestText<'a> {
+    digest: &'a DigestMention<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 14 (`trmails/14-digest-commentaires.md`): how many comments
+/// others posted, subject by subject; never their text or authors.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn digest_email(
+    to: Mailbox,
+    community_name: &str,
+    privacy_url: &str,
+    digest: &DigestMention<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = members_footer(community_name, privacy_url);
+    Ok(OutgoingEmail {
+        to,
+        from_name: format!("Conseil syndical – {community_name}"),
+        reply_to: vec![],
+        subject: format!("{} à {community_name}", new_comments(digest.total())),
+        text: DigestText {
+            digest,
+            footer: &footer,
+        }
+        .render()?,
+        html: DigestHtml {
+            digest,
+            footer: &footer,
+        }
+        .render()?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

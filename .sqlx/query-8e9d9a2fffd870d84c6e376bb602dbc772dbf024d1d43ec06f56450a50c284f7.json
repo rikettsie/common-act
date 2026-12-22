@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.email::text as \"email?\", r.first_name as \"first_name?\",\n                  m.status as \"status: MembershipStatus\", m.digest_enabled,\n                  exists (select 1 from cs_mandates c\n                          where c.membership_id = m.id and c.ended_on is null) as \"is_cs!\",\n                  c.name as community_name, c.subdomain\n           from memberships m\n           join users r on r.id = m.user_id\n           join communities c on c.id = m.community_id\n           where m.id = $1 and m.community_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "digest_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "digest_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "is_cs!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false,
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "8e9d9a2fffd870d84c6e376bb602dbc772dbf024d1d43ec06f56450a50c284f7"
+}

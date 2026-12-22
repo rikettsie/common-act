@@ -110,6 +110,8 @@ struct HouseholdPage {
     /// The owner's phone numbers, one per line, as stored or as typed.
     phone_numbers: String,
     phone_errors: Vec<String>,
+    /// Whether the viewer receives the daily comment digest.
+    digest_enabled: bool,
 }
 
 /// What the household page shows besides what is stored: a form as typed
@@ -217,6 +219,41 @@ pub(crate) async fn render_household_page(
         errors: shown.errors,
         phone_numbers,
         phone_errors: shown.phone_errors,
+        digest_enabled: sqlx::query_scalar!(
+            "select digest_enabled from memberships where id = $1",
+            user.membership_id as MembershipId
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(AppError::internal)?,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// The digest setting, as the checkbox sends it: present when checked.
+#[derive(Debug, Default, serde::Deserialize)]
+pub(crate) struct DigestForm {
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+/// `POST /household/digest`: the viewer turns the daily comment digest on
+/// or off, for themselves.
+pub(crate) async fn save_digest(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    axum::Form(form): axum::Form<DigestForm>,
+) -> Result<Response, AppError> {
+    if user.role == crate::domain::enums::MembershipRole::Syndic {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query!(
+        "update memberships set digest_enabled = $2 where id = $1",
+        user.membership_id as MembershipId,
+        form.digest.as_deref() == Some("on")
+    )
+    .execute(&state.db)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(axum::response::Redirect::to("/household#digest").into_response())
 }

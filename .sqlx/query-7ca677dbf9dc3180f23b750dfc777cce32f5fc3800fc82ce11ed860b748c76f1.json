@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"recipient: MembershipId\", m.community_id as \"community: CommunityId\",\n                  (($1::timestamptz at time zone 'Europe/Paris')::date)::text as \"day!\"\n           from memberships m\n           where m.status = 'active' and m.role in ('owner', 'co_member') and m.digest_enabled\n             and ($1::timestamptz at time zone 'Europe/Paris')::time >= time '19:00'\n             and coalesce(m.digest_sent_up_to, '-infinity'::timestamptz)\n                 < ((($1::timestamptz at time zone 'Europe/Paris')::date + time '19:00')\n                    at time zone 'Europe/Paris')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "recipient: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "community: CommunityId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "community_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7ca677dbf9dc3180f23b750dfc777cce32f5fc3800fc82ce11ed860b748c76f1"
+}

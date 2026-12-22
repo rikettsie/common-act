@@ -61,4 +61,12 @@
     <p>Aucun co-membre.</p>
     {% endif %}
   {% endif %}
+  <h2 id="digest">Résumé quotidien des commentaires</h2>
+  <form method="post" action="/household/digest" data-track-changes>
+    <p>
+      <label><input type="checkbox" name="digest" value="on"{% if digest_enabled %} checked{% endif %}> Recevoir chaque soir, vers 19 h, un résumé des nouveaux commentaires</label>
+      <small>Seulement s'il y a du nouveau : le nombre de commentaires par sujet, jamais leur texte. Les e-mails de vote et de décision arrivent dans tous les cas.</small>
+    </p>
+    <button type="submit">Enregistrer</button>
+  </form>
 {% endblock %}
