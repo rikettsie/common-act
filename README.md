@@ -62,7 +62,7 @@ Alpha, preparing a pilot in a building of about thirty households. Not usable ye
 - **PostgreSQL**: the only datastore. It enforces the business invariants (constraints, a few triggers) and also holds the job queue.
 - **Background jobs**: a tokio worker inside the same binary processes a queue stored in PostgreSQL (`FOR UPDATE SKIP LOCKED`, with retries). Jobs are inserted in the same transaction as the change that causes them, so an email is never sent for a change that was rolled back. A per-minute sweeper handles deadlines, reminders and the daily digest.
 - **Server-rendered HTML** with a little htmx; no frontend build step.
-- **Hosting**: one VPS at OVH in France, with Docker Compose and Caddy.
+- **Hosting**: one VPS at Infomaniak in Switzerland (a country the EU deems adequate for personal data), with Docker Compose and Caddy.
 
 ## Development
 
