@@ -4,10 +4,12 @@
 //! `withdrawn` by its author.
 
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 
 use crate::app::AppState;
 
+pub(crate) mod attachments;
 pub(crate) mod comments;
 pub(crate) mod create;
 pub mod digest;
@@ -37,7 +39,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/subjects/{subject_id}", get(view::subject_page))
         .route(
             "/subjects/{subject_id}/comments",
-            post(comments::add_comment),
+            post(comments::add_comment)
+                .layer(DefaultBodyLimit::max(attachments::MAX_REQUEST_BYTES)),
         )
         .route(
             "/subjects/{subject_id}/comments/{comment_id}/edit",
@@ -67,6 +70,11 @@ pub(crate) fn routes() -> Router<AppState> {
             "/subjects/{subject_id}/withdraw",
             post(workflow::withdraw_subject),
         )
+        .route("/files/{file_id}", get(attachments::download))
+        .route(
+            "/files/{file_id}/delete",
+            post(attachments::delete_attachment),
+        )
         .route("/subjects/{subject_id}/close", post(ending::close_subject))
         .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
         .route(
@@ -75,7 +83,8 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/subjects/{subject_id}/syndic-thread",
-            post(syndic_access::post_to_syndic_thread),
+            post(syndic_access::post_to_syndic_thread)
+                .layer(DefaultBodyLimit::max(attachments::MAX_REQUEST_BYTES)),
         )
         .route(
             "/subjects/{subject_id}/syndic-step",

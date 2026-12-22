@@ -25,6 +25,7 @@ use crate::layout::{Layout, Section};
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
 use crate::security::headers::security_headers;
 use crate::settings::identity::paragraphs;
+use crate::storage::DiskStorage;
 use crate::telemetry::request_trace_layer;
 
 /// Version of the running application, as shown by `/health` and in page footers.
@@ -39,6 +40,8 @@ pub struct AppState {
     pub base_domain: BaseDomain,
     /// Guards the login form against automated abuse.
     pub login_limiter: Arc<IpRateLimiter>,
+    /// Where attachment files are kept.
+    pub storage: Arc<DiskStorage>,
 }
 
 impl AppState {
@@ -48,7 +51,17 @@ impl AppState {
             db,
             base_domain,
             login_limiter: Arc::new(IpRateLimiter::new(MAX_REQUESTS_PER_IP, LOGIN_WINDOW)),
+            storage: Arc::new(DiskStorage::new(
+                std::env::temp_dir().join("common-act-attachments"),
+            )),
         }
+    }
+
+    /// The same state, keeping attachments in `storage`; without it they
+    /// go to a temporary directory, as tests need.
+    pub fn with_storage(mut self, storage: DiskStorage) -> Self {
+        self.storage = Arc::new(storage);
+        self
     }
 }
 

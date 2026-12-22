@@ -277,7 +277,9 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     ));
     let background = spawn_background_tasks(&db, runner, config.job_workers, &shutdown);
 
-    let state = app::AppState::new(db, config.base_domain.clone());
+    let state = app::AppState::new(db, config.base_domain.clone()).with_storage(
+        common_act::storage::DiskStorage::new(&config.attachments_dir),
+    );
     let served = app::serve(listener, app::router(state), shutdown.clone()).await;
     // Whatever stopped the server, background tasks stop with it.
     shutdown.cancel();

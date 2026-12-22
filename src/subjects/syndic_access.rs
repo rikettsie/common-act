@@ -19,14 +19,15 @@ use crate::auth::session::CurrentUser;
 use crate::domain::enums::{
     CommentThread, DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
 };
-use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
+use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::AppError;
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::polls::view::{PollView, latest_poll};
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
-use crate::subjects::comments::{CommentView, checked_body, comments_of};
+use crate::subjects::attachments::{CommentSubmission, store_uploads};
+use crate::subjects::comments::{CommentView, comments_of};
 use crate::subjects::handoff::{
     Handoff, Recorder, SyndicStep, advance, handoff_of, lock_handoff, syndic_contacts,
 };
@@ -157,6 +158,29 @@ pub(crate) struct SyndicSubject {
     pub(crate) messages: Vec<(String, Option<String>)>,
 }
 
+/// Whether the Syndic may see `subject`: public, and handed or shown to
+/// them.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn syndic_may_see(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+) -> Result<bool, AppError> {
+    sqlx::query_scalar!(
+        r#"select exists (select 1 from subjects
+                          where id = $1 and community_id = $2 and visibility = 'public'
+                            and syndic_visible_at is not null) as "visible!""#,
+        subject as SubjectId,
+        community as CommunityId
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)
+}
+
 /// `subject`, if the Syndic may see it: public, and handed or shown to
 /// them. Anything else is not found, so its existence is not revealed.
 async fn syndic_subject(
@@ -262,6 +286,9 @@ struct SyndicSubjectPage {
     thread: Vec<CommentView>,
     draft: String,
     error: Option<String>,
+    /// Who views it, to offer deleting their own attachments.
+    viewer_id: MembershipId,
+    viewer_is_cs: bool,
 }
 
 impl SyndicSubjectPage {
@@ -296,6 +323,8 @@ pub(crate) async fn render_syndic_page(
         subject,
         draft,
         error,
+        viewer_id: user.membership_id,
+        viewer_is_cs: false,
     };
     let status = if page.error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -305,13 +334,6 @@ pub(crate) async fn render_syndic_page(
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
 
-/// A message in the thread with the Syndic.
-#[derive(Debug, Default, serde::Deserialize)]
-pub(crate) struct ThreadForm {
-    #[serde(default)]
-    pub(crate) body: String,
-}
-
 /// `POST /subjects/{subject_id}/syndic-thread`: a Syndic contact, a CS
 /// member or the subject's author writes in the thread with the Syndic.
 pub(crate) async fn post_to_syndic_thread(
@@ -319,7 +341,7 @@ pub(crate) async fn post_to_syndic_thread(
     community: CurrentCommunity,
     user: CurrentUser,
     Path(subject): Path<SubjectId>,
-    Form(form): Form<ThreadForm>,
+    submission: CommentSubmission,
 ) -> Result<Response, AppError> {
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let is_syndic = user.role == MembershipRole::Syndic;
@@ -334,33 +356,52 @@ pub(crate) async fn post_to_syndic_thread(
             return Err(AppError::Forbidden);
         }
     }
-    let body = match checked_body(&form.body) {
+    let body = match submission.checked_body() {
         Ok(body) => body,
         Err(error) => {
             drop(tx);
             return if is_syndic {
-                render_syndic_page(&state, &community, &user, subject, form.body, Some(error)).await
+                render_syndic_page(
+                    &state,
+                    &community,
+                    &user,
+                    subject,
+                    submission.body,
+                    Some(error),
+                )
+                .await
             } else {
                 let extras = PageExtras {
                     thread_error: Some(error),
-                    thread_draft: form.body,
+                    thread_draft: submission.body,
                     ..PageExtras::default()
                 };
                 render_subject_page(&state, community, user, subject, extras).await
             };
         }
     };
-    sqlx::query!(
-        "insert into comments (community_id, subject_id, author_membership_id, thread, body)
-         values ($1, $2, $3, 'syndic', $4)",
+    let comment = sqlx::query_scalar!(
+        r#"insert into comments (community_id, subject_id, author_membership_id, thread, body)
+           values ($1, $2, $3, 'syndic', $4)
+           returning id as "id: CommentId""#,
         community.id as CommunityId,
         subject as SubjectId,
         user.membership_id as MembershipId,
         body
     )
-    .execute(&mut *tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(AppError::internal)?;
+    store_uploads(
+        &state,
+        &mut tx,
+        community.id,
+        subject,
+        comment,
+        user.membership_id,
+        submission.uploads,
+    )
+    .await?;
     tx.commit().await.map_err(AppError::internal)?;
     Ok(Redirect::to(&format!("/subjects/{subject}#syndic-exchanges")).into_response())
 }

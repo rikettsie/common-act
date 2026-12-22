@@ -1,0 +1,17 @@
+{% if !comment.attachments.is_empty() %}
+<ul class="attachments">
+  {% for file in comment.attachments %}
+  <li>
+    {% if file.is_image() %}<a href="/files/{{ file.id }}" class="attachment-image"><img src="/files/{{ file.id }}" alt="{{ file.name }}" loading="lazy"></a>
+    {% else if file.is_audio() %}<audio controls preload="none" src="/files/{{ file.id }}"></audio>
+    {% endif %}
+    <span class="attachment-name"><a href="/files/{{ file.id }}">{{ file.name }}</a> <small>({{ file.size }})</small></span>
+    {% if file.uploader == viewer_id || viewer_is_cs %}
+    <form method="post" action="/files/{{ file.id }}/delete" class="attachment-delete">
+      <button type="submit" class="link" aria-label="Supprimer la pièce jointe {{ file.name }}">Supprimer</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

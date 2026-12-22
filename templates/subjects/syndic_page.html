@@ -70,17 +70,23 @@
         <p><em>Message supprimé par son auteur.</em></p>
         {% else %}
         <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% include "subjects/attachments.html" %}
         {% endif %}
       </li>
       {% endfor %}
     </ol>
     {% endif %}
-    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread">
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread" enctype="multipart/form-data">
       {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
       <p>
         <label for="body">Écrire au conseil syndical</label>
-        <textarea id="body" name="body" required rows="4" maxlength="10000">{{ draft }}</textarea>
+        <textarea id="body" name="body" rows="4" maxlength="10000">{{ draft }}</textarea>
         <small>Visible du conseil syndical et des copropriétaires.</small>
+      </p>
+      <p>
+        <label for="files">Joindre des documents (facultatif)</label>
+        <input id="files" name="files" type="file" multiple accept="image/jpeg,image/png,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,application/pdf">
+        <small>Devis, factures, photos : jusqu'à 10 fichiers PDF, JPEG ou PNG de 20 Mo chacun.</small>
       </p>
       <button type="submit">Envoyer</button>
     </form>

@@ -8,6 +8,7 @@ const DEFAULT_BASE_DOMAIN: &str = "localhost";
 const DEFAULT_JOB_WORKERS: usize = 2;
 const DEFAULT_SMTP_URL: &str = "smtp://localhost:1025";
 const DEFAULT_MAIL_FROM_ADDRESS: &str = "notifications@localhost";
+const DEFAULT_ATTACHMENTS_DIR: &str = "data/attachments";
 
 /// Validated application configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +33,9 @@ pub struct Config {
     pub public_scheme: PublicScheme,
     /// Port of the links sent by email, if not the scheme's default (`PUBLIC_PORT`).
     pub public_port: Option<u16>,
+    /// Directory of the attachment files, never served directly
+    /// (`ATTACHMENTS_DIR`, default `data/attachments`).
+    pub attachments_dir: std::path::PathBuf,
 }
 
 /// The scheme of absolute links.
@@ -286,6 +290,10 @@ impl Config {
             mail_from_address,
             public_scheme,
             public_port,
+            attachments_dir: lookup("ATTACHMENTS_DIR")
+                .filter(|dir| !dir.trim().is_empty())
+                .unwrap_or_else(|| DEFAULT_ATTACHMENTS_DIR.to_owned())
+                .into(),
         })
     }
 }
