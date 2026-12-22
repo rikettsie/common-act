@@ -14,6 +14,13 @@ macro_rules! define_id {
         #[serde(transparent)]
         pub struct $name(uuid::Uuid);
 
+        impl $name {
+            /// The identifier as a bare UUID, for queries over several.
+            pub fn as_uuid(self) -> uuid::Uuid {
+                self.0
+            }
+        }
+
         impl std::fmt::Display for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 self.0.fmt(f)

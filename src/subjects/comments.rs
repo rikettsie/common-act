@@ -21,6 +21,10 @@ use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
+use crate::subjects::attachments::{
+    AttachmentView, CommentSubmission, attachments_of, delete_comment_files, remove_files,
+    store_uploads,
+};
 use crate::subjects::history::{SubjectEvent, record_subject_event};
 use crate::subjects::view::{PageExtras, Viewer, render_subject_page, visible_subject};
 
@@ -42,6 +46,8 @@ pub(crate) struct CommentView {
     pub(crate) syndic_response_on: Option<String>,
     /// Written by a Syndic contact.
     pub(crate) by_syndic: bool,
+    /// Its files, unless it was deleted or hidden.
+    pub(crate) attachments: Vec<AttachmentView>,
 }
 
 /// The comments of `subject` in `thread`, oldest first.
@@ -74,12 +80,22 @@ pub(crate) async fn comments_of(
         subject as SubjectId,
         thread as CommentThread
     )
-    .fetch_all(conn)
+    .fetch_all(&mut *conn)
     .await
     .map_err(AppError::internal)?;
+    let shown: Vec<CommentId> = rows
+        .iter()
+        .filter(|row| !row.deleted && row.hidden_reason.is_none())
+        .map(|row| row.id)
+        .collect();
+    let mut files = attachments_of(conn, &shown).await?;
     Ok(rows
         .into_iter()
         .map(|row| CommentView {
+            attachments: files
+                .extract_if(.., |(comment, _)| *comment == row.id)
+                .map(|(_, file)| file)
+                .collect(),
             id: row.id,
             author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
             author_id: row.author_id,
@@ -128,19 +144,19 @@ pub(crate) async fn add_comment(
     community: CurrentCommunity,
     user: CurrentUser,
     Path(subject): Path<SubjectId>,
-    Form(form): Form<CommentForm>,
+    submission: CommentSubmission,
 ) -> Result<Response, AppError> {
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let viewer = Viewer::of(&mut tx, community.id, &user)
         .await?
         .ok_or(AppError::NotFound)?;
     visible_subject(&mut tx, community.id, viewer, subject).await?;
-    let body = match checked_body(&form.body) {
+    let body = match submission.checked_body() {
         Ok(body) => body,
         Err(error) => {
             drop(tx);
             let extras = PageExtras {
-                comment_draft: form.body,
+                comment_draft: submission.body,
                 comment_error: Some(error),
                 ..PageExtras::default()
             };
@@ -149,6 +165,16 @@ pub(crate) async fn add_comment(
     };
     let comment =
         insert_comment(&mut tx, community.id, subject, viewer.membership_id, &body).await?;
+    store_uploads(
+        &state,
+        &mut tx,
+        community.id,
+        subject,
+        comment,
+        viewer.membership_id,
+        submission.uploads,
+    )
+    .await?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!("comment added");
     Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
@@ -311,7 +337,9 @@ pub(crate) async fn delete_comment(
     .execute(&mut *tx)
     .await
     .map_err(AppError::internal)?;
+    let files = delete_comment_files(&mut tx, comment, viewer.membership_id).await?;
     tx.commit().await.map_err(AppError::internal)?;
+    remove_files(&state, &files).await;
     tracing::info!("comment deleted by its author");
     Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
 }

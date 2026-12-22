@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select 1 from subjects\n                          where id = $1 and community_id = $2 and visibility = 'public'\n                            and syndic_visible_at is not null) as \"visible!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "visible!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "17428120ff9368ad7a90ee72da0c16c2cd9bc47962d4fa1ff86bfa03412906a3"
+}

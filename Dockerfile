@@ -22,7 +22,8 @@ RUN apt-get update \
 COPY --from=build /usr/local/bin/common-act /usr/local/bin/common-act
 USER common-act
 ENV BIND_ADDR=0.0.0.0:8080 \
-    LOG_FORMAT=json
+    LOG_FORMAT=json \
+    ATTACHMENTS_DIR=/var/lib/common-act/attachments
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
     CMD ["common-act", "healthcheck"]

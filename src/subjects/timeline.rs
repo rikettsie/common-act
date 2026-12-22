@@ -336,6 +336,10 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             None => "Sujet clos".to_owned(),
         },
         "reopened" => "Sujet rouvert".to_owned(),
+        "attachment_deleted" => match text(data, "name") {
+            Some(name) => format!("Pièce jointe « {name} » supprimée"),
+            None => "Pièce jointe supprimée".to_owned(),
+        },
         "handed_to_syndic" => match text(data, "request") {
             Some(request) => format!("Transmis au Syndic : « {request} »"),
             None => "Transmis au Syndic".to_owned(),

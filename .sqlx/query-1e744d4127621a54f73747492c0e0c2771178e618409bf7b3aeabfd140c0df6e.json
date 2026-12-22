@@ -1,0 +1,111 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select f.storage_key, f.original_name, f.content_type,\n                  f.subject_id as \"subject!: SubjectId\", c.id as \"comment: CommentId\",\n                  c.thread as \"thread: CommentThread\",\n                  f.uploaded_by_membership_id as \"uploader!: MembershipId\"\n           from stored_files f\n           join comments c on c.id = f.comment_id\n           where f.id = $1 and f.community_id = $2 and f.purpose = 'attachment'\n             and f.deleted_at is null and c.deleted_at is null and c.hidden_at is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "storage_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "storage_key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "original_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "original_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "content_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "content_type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject!: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "comment: CommentId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "thread: CommentThread",
+        "type_info": {
+          "Custom": {
+            "name": "comment_thread",
+            "kind": {
+              "Enum": [
+                "members",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "thread"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "uploader!: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "uploaded_by_membership_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1e744d4127621a54f73747492c0e0c2771178e618409bf7b3aeabfd140c0df6e"
+}

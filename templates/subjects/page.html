@@ -353,6 +353,7 @@
         <p><em>Commentaire supprimé par son auteur.</em></p>
         {% else %}
         <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% include "subjects/attachments.html" %}
         {% if comment.author_id == viewer_id %}
         <div class="comment-actions">
           <a href="/subjects/{{ subject.id }}/comments/{{ comment.id }}/edit"
@@ -380,12 +381,17 @@
       {% endfor %}
     </ol>
     {% endif %}
-    <form method="post" action="/subjects/{{ subject.id }}/comments" id="comment-form">
+    <form method="post" action="/subjects/{{ subject.id }}/comments" id="comment-form" enctype="multipart/form-data">
       {% if let Some(error) = extras.comment_error %}<p role="alert">{{ error }}</p>{% endif %}
       <p>
         <label for="body">Ajouter un commentaire</label>
-        <textarea id="body" name="body" required rows="5" maxlength="10000">{{ extras.comment_draft }}</textarea>
+        <textarea id="body" name="body" rows="5" maxlength="10000">{{ extras.comment_draft }}</textarea>
         <small>Texte simple ; une ligne vide sépare deux paragraphes.</small>
+      </p>
+      <p>
+        <label for="files">Joindre des fichiers (facultatif)</label>
+        <input id="files" name="files" type="file" multiple accept="image/jpeg,image/png,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,application/pdf">
+        <small>Jusqu'à 10 photos (JPEG, PNG), sons (MP3, M4A, OGG) ou PDF, de 20 Mo chacun. Une photo peut montrer des voisins, un document peut contenir des données personnelles : ne joignez que le nécessaire. La position des photos est retirée.</small>
       </p>
       <button type="submit">Publier</button>
     </form>
@@ -412,17 +418,23 @@
         <p><em>Message supprimé par son auteur.</em></p>
         {% else %}
         <div class="prose">{% for paragraph in comment.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% include "subjects/attachments.html" %}
         {% endif %}
       </li>
       {% endfor %}
     </ol>
     {% endif %}
     {% if can_write_to_syndic %}
-    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread">
+    <form method="post" action="/subjects/{{ subject.id }}/syndic-thread" enctype="multipart/form-data">
       {% if let Some(error) = extras.thread_error %}<p role="alert">{{ error }}</p>{% endif %}
       <p>
         <label for="thread-body">Écrire au Syndic</label>
-        <textarea id="thread-body" name="body" required rows="4" maxlength="10000">{{ extras.thread_draft }}</textarea>
+        <textarea id="thread-body" name="body" rows="4" maxlength="10000">{{ extras.thread_draft }}</textarea>
+      </p>
+      <p>
+        <label for="thread-files">Joindre des fichiers (facultatif)</label>
+        <input id="thread-files" name="files" type="file" multiple accept="image/jpeg,image/png,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,application/pdf">
+        <small>Jusqu'à 10 photos (JPEG, PNG), sons (MP3, M4A, OGG) ou PDF, de 20 Mo chacun. Une photo peut montrer des voisins, un document peut contenir des données personnelles : ne joignez que le nécessaire. La position des photos est retirée.</small>
       </p>
       <button type="submit" class="secondary">Envoyer au Syndic</button>
     </form>
