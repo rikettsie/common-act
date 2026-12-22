@@ -11,6 +11,7 @@ pub mod database;
 pub(crate) mod decisions;
 pub mod domain;
 pub mod error;
+pub(crate) mod gdpr;
 pub mod healthcheck;
 pub mod history;
 pub mod household;

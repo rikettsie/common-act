@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Supprimer mon compte{% endblock %}
+{% block content %}
+  <h1>Supprimer mon compte</h1>
+  <p>Votre compte Common Act sera supprimé, dans toutes les copropriétés où vous en avez un. C'est définitif.</p>
+  <section class="card">
+    <h2>Ce qui disparaît</h2>
+    <ul>
+      <li>votre adresse e-mail, vos nom et prénom, vos numéros de téléphone ;</li>
+      <li>votre accès : vous serez déconnecté, et plus aucun e-mail ne vous sera envoyé ;</li>
+      {% if is_owner %}<li>le compte de votre co-membre, s'il en a un, qui dépend du vôtre ;</li>{% endif %}
+      {% if is_cs %}<li>votre mandat au conseil syndical, qui prend fin aujourd'hui ;</li>{% endif %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Ce qui reste</h2>
+    <ul>
+      <li>les votes de votre foyer et les décisions, dans le registre : ils sont nécessaires à une trace fiable des décisions, mais ne diront plus qui vous étiez ;</li>
+      <li>vos commentaires et les sujets que vous avez proposés, signés « Ancien copropriétaire » (vous pouvez supprimer vos commentaires avant, depuis chaque sujet).</li>
+    </ul>
+    {% if is_owner %}<p><small>Vos lots restent inscrits jusqu'à ce que le conseil syndical mette à jour la liste, par exemple après une vente.</small></p>{% endif %}
+  </section>
+  <p>Avant de partir, vous pouvez <a href="/household/export">télécharger vos données</a>.</p>
+  <form method="post" action="/account/delete">
+    <div class="actions-row">
+      <button type="submit" class="danger">Supprimer définitivement mon compte</button>
+      <a class="button secondary" href="/household">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

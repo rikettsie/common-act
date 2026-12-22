@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id as \"id: MembershipId\"\n           from memberships m\n           where m.role = 'owner' and m.status <> 'removed'\n             and not exists (select 1 from lot_ownerships o\n                             where o.owner_membership_id = m.id and o.valid_during @> $1::timestamptz)\n             and (select max(upper(o.valid_during)) from lot_ownerships o\n                  where o.owner_membership_id = m.id)\n                 <= $1::timestamptz - make_interval(months => $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "655bf54f65fa350367faa378fefc0f83df021412d66e9507736ffbd2641c6d9e"
+}

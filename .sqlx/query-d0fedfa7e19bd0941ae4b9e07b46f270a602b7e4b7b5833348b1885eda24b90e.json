@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select purge_abandoned_subject as \"key!\" from purge_abandoned_subject($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d0fedfa7e19bd0941ae4b9e07b46f270a602b7e4b7b5833348b1885eda24b90e"
+}

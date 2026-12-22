@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.title, c.body, c.thread::text as \"thread!\",\n                  to_char(c.created_at at time zone 'Europe/Paris', 'YYYY-MM-DD HH24:MI') as \"written!\"\n           from comments c join subjects s on s.id = c.subject_id\n           where c.author_membership_id = $1 and c.deleted_at is null\n           order by c.created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "thread!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "written!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "bce500352d9e2850bd0db4582b8b755982b08c004b3d7819a2a95c7abd26074c"
+}

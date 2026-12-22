@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select community_id as \"community: CommunityId\", user_id as \"user: UserId\"\n           from memberships where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "community: CommunityId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "community_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "81a5ff6a830571f943949a9a26315b8693f07b885ef174330371109d1fbb404f"
+}

@@ -2,17 +2,20 @@
 //! it into jobs. Later tickets add their rules (deadlines, reminders,
 //! digest) to [`sweep_once`], enqueuing jobs with a `dedup_key`.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
+pub use crate::gdpr::retention::{erase_former_owners, purge_abandoned_subjects};
 use crate::jobs::job::{
     InvitationEmail, Job, PollEmail, SubjectEmail, SubjectReminderEmail, enqueue_job,
 };
 pub use crate::polls::certify::queue_certification_reminders;
 pub use crate::polls::close::close_due_polls;
+use crate::storage::DiskStorage;
 pub use crate::subjects::digest::queue_digests;
 
 /// An unanswered invitation is reminded once, this many days after it was sent.
@@ -50,6 +53,8 @@ pub struct SweepReport {
     pub certification_reminders: u64,
     /// Daily comment digests queued.
     pub digests: u64,
+    /// Former owners erased, three months after their last lot was sold.
+    pub erased_owners: u64,
 }
 
 /// Whether a sweep ran.
@@ -88,6 +93,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let closed_polls = close_due_polls(&mut tx, now).await?;
     let certification_reminders = queue_certification_reminders(&mut tx, now).await?;
     let digests = queue_digests(&mut tx, now).await?;
+    let erased_owners = erase_former_owners(&mut tx, now).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -100,6 +106,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         closed_polls,
         certification_reminders,
         digests,
+        erased_owners,
     }))
 }
 
@@ -270,7 +277,7 @@ pub async fn queue_vote_reminders(
 }
 
 /// Sweeps once a minute until `shutdown` is cancelled.
-pub async fn run_sweeper(db: PgPool, shutdown: CancellationToken) {
+pub async fn run_sweeper(db: PgPool, storage: Arc<DiskStorage>, shutdown: CancellationToken) {
     let mut ticks = tokio::time::interval(SWEEP_INTERVAL);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     tracing::info!("sweeper started");
@@ -292,6 +299,14 @@ pub async fn run_sweeper(db: PgPool, shutdown: CancellationToken) {
             }
             Ok(SweepOutcome::Swept(_) | SweepOutcome::Skipped) => {}
             Err(error) => tracing::error!(%error, "sweep failed"),
+        }
+        // Files are removed from storage outside the sweep's transaction,
+        // once each subject's purge has committed.
+        match purge_abandoned_subjects(&db, storage.as_ref(), time::OffsetDateTime::now_utc()).await
+        {
+            Ok(0) => {}
+            Ok(purged) => tracing::info!(purged, "abandoned subjects purged"),
+            Err(error) => tracing::error!(%error, "purge of abandoned subjects failed"),
         }
     }
     tracing::info!("sweeper stopped");

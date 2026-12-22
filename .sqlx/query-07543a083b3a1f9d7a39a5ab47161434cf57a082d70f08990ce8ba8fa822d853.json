@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users set email = null, first_name = null, last_name = null, anonymized_at = now()\n         where id = $1 and anonymized_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07543a083b3a1f9d7a39a5ab47161434cf57a082d70f08990ce8ba8fa822d853"
+}

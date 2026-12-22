@@ -324,6 +324,7 @@
   .ending-actions summary { cursor: pointer; color: var(--accent); }
   .ending-actions textarea { width: 100%; }
   .decision h2 { margin: 4px 0 8px; font-size: 1.2rem; }
+  button.danger { background: #b42318; border-color: #b42318; color: #fff; }
   .attachments { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
   .attachments li { display: flex; flex-direction: column; gap: 4px; max-width: 220px; }
   .attachment-image img { max-width: 220px; max-height: 165px; border-radius: 6px; border: 1px solid var(--line); object-fit: cover; }

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select contact_phone_numbers from memberships where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "contact_phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "53eecd7568962d8ec600aedf8963e7f21eea90f9a9025457fb998bd853badb5b"
+}

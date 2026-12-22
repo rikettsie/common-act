@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships\n         set status = 'removed', removed_at = now(), contact_phone_numbers = null,\n             do_not_contact = false\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2502cec687b7600ef2bdeee202f49839367d011a18b5f1fd7172172dcd222443"
+}

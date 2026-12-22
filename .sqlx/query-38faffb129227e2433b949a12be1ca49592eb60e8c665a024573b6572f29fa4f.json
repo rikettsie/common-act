@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.email::text as email, u.first_name, u.last_name,\n                  m.role as \"role: MembershipRole\", m.digest_enabled,\n                  to_char(m.joined_at at time zone 'Europe/Paris', 'YYYY-MM-DD') as joined_on\n           from users u join memberships m on m.user_id = u.id\n           where u.id = $1 and m.id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "role: MembershipRole",
+        "type_info": {
+          "Custom": {
+            "name": "membership_role",
+            "kind": {
+              "Enum": [
+                "owner",
+                "co_member",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "digest_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "digest_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "joined_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "38faffb129227e2433b949a12be1ca49592eb60e8c665a024573b6572f29fa4f"
+}
