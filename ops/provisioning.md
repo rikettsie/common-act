@@ -4,25 +4,28 @@ One-time steps to prepare production. No real value belongs in this file or
 anywhere in the repository: secrets live in the server's `.env` and in the
 maintainer's local configuration.
 
-## 1. OVH
+## 1. Infomaniak
 
-- [ ] Order a VPS (VPS-1 is enough for the pilot) in a **French** datacenter
-      (Gravelines, Roubaix or Strasbourg), with Debian 12 or Ubuntu LTS.
-- [ ] Add your SSH public key to the VPS's initial user.
-- [ ] Domain `commonact.fr` registered at OVH, with its DNS zone at OVH.
+- [ ] Order a VPS (2 vCPU, 4 GB of RAM and 60 GB of disk are plenty for the
+      pilot) in Switzerland, with **Debian 13** (Debian 12 is oldstable).
+- [ ] Add your SSH public key to the VPS's initial user (`debian`); connect
+      with the **private** key (`ssh -i ~/.ssh/<key>`, never the `.pub`).
+- [ ] Domain `commonact.fr` registered at Infomaniak, with its DNS zone there.
 - [ ] DNS records:
   - `A`  `commonact.fr`   → VPS IPv4
   - `A`  `*.commonact.fr` → VPS IPv4 (one wildcard covers every community)
   - `AAAA` for both if the VPS has IPv6
   - SPF, DKIM and DMARC for the email provider (once chosen, ticket 0010)
-- [ ] An OVH API token for Caddy's DNS-01 challenge (wildcard certificate),
-      **restricted to the `commonact.fr` zone**. Create it at
-      <https://eu.api.ovh.com/createToken/> with these rights only:
-  - `GET /domain/zone/commonact.fr/*`
-  - `POST /domain/zone/commonact.fr/*`
-  - `DELETE /domain/zone/commonact.fr/*`
-- [ ] An Object Storage bucket (S3-compatible) for backups, in a French
-      region, with credentials limited to that bucket.
+- [ ] An Infomaniak API token for Caddy's DNS-01 challenge (wildcard
+      certificate), created in the Manager at
+      <https://manager.infomaniak.com/v3/infomaniak-api> with these scopes
+      only: `domain:read`, `dns:read`, `dns:write`. It goes in the server's
+      `.env` (`INFOMANIAK_API_TOKEN`), nowhere else.
+- [ ] An Object Storage bucket (S3-compatible) for backups, in the EU or
+      Switzerland, **at another provider than the VPS** (if the Infomaniak
+      account is locked or an incident strikes it, the backups must survive),
+      with credentials limited to that bucket. Backups are encrypted with
+      `age` before they leave the server, so the provider never reads them.
 
 ## 2. Backup encryption key
 

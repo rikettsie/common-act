@@ -62,10 +62,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
-      OVH_ENDPOINT: ${OVH_ENDPOINT:?}
-      OVH_APPLICATION_KEY: ${OVH_APPLICATION_KEY:?}
-      OVH_APPLICATION_SECRET: ${OVH_APPLICATION_SECRET:?}
-      OVH_CONSUMER_KEY: ${OVH_CONSUMER_KEY:?}
+      INFOMANIAK_API_TOKEN: ${INFOMANIAK_API_TOKEN:?}
     volumes:
       - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/sites.d:/etc/caddy/sites.d:ro
