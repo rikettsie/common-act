@@ -6,7 +6,6 @@
 
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -19,7 +18,7 @@ use crate::cs::motions::{
 };
 use crate::domain::enums::SubjectStatus;
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
@@ -67,14 +66,6 @@ pub(crate) async fn is_busy(conn: &mut PgConnection, subject: SubjectId) -> Resu
     .map_err(AppError::internal)
 }
 
-fn busy() -> Response {
-    (
-        StatusCode::CONFLICT,
-        "Un scrutin ou une décision du conseil syndical est en cours sur ce sujet.",
-    )
-        .into_response()
-}
-
 fn back_to(subject: SubjectId) -> Response {
     Redirect::to(&format!("/subjects/{subject}")).into_response()
 }
@@ -113,7 +104,7 @@ pub(crate) async fn close_subject(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     if is_busy(&mut tx, subject).await? {
-        return Ok(busy());
+        return Err(DomainError::SubjectBusy.into());
     }
     let note = (!note.is_empty()).then_some(note);
     sqlx::query!(
@@ -229,7 +220,7 @@ pub(crate) async fn propose_abandonment(
         return render_subject_page(&state, community, user, subject, extras).await;
     }
     if is_busy(&mut tx, subject).await? {
-        return Ok(busy());
+        return Err(DomainError::SubjectBusy.into());
     }
     let motion = sqlx::query_scalar!(
         "insert into cs_motions (community_id, subject_id, kind, cs_size, majority_required,
@@ -295,7 +286,7 @@ pub(crate) async fn decide_abandonment(
         "approve" => true,
         "oppose" => false,
         _ => {
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Décision inconnue.").into_response());
+            return Err(DomainError::UnknownFormValue.into());
         }
     };
     let reason = form.reason.trim();
@@ -325,18 +316,10 @@ pub(crate) async fn decide_abandonment(
     .await
     .map_err(AppError::internal)?
     else {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Aucun abandon n'est proposé sur ce sujet.",
-        )
-            .into_response());
+        return Err(DomainError::NoPendingAbandonment.into());
     };
     if already_decided(&mut tx, motion, viewer.membership_id).await? {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Vous vous êtes déjà prononcé sur cet abandon.",
-        )
-            .into_response());
+        return Err(DomainError::AlreadyDecided.into());
     }
     let reason = (!approve).then_some(reason);
     decide(

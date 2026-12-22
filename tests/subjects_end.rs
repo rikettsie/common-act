@@ -285,3 +285,25 @@ async fn a_lone_cs_member_refuses_a_pending_private_subject_at_once(db: PgPool) 
         "no private title"
     );
 }
+
+#[sqlx::test]
+async fn a_refused_action_shows_a_page_saying_why(db: PgPool) {
+    let building = building(&db).await;
+    support::poll(&db, building.community.id, building.subject, building.alice)
+        .await
+        .unwrap();
+    let reply = building
+        .post(&db, building.alice, "close", &[("note", "")])
+        .await;
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+    assert!(reply.body.contains("Action impossible"));
+    assert!(
+        reply
+            .body
+            .contains("Un scrutin ou une décision du conseil syndical est en cours")
+    );
+    assert!(
+        reply.body.contains("Retour aux sujets"),
+        "a way back, within the site's layout"
+    );
+}

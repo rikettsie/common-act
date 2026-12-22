@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use crate::app::AppState;
 use crate::domain::enums::MembershipStatus;
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::security::token::SecretToken;
@@ -166,7 +166,7 @@ pub(crate) async fn syndic_link_step(
     Form(form): Form<SyndicStepForm>,
 ) -> Result<Response, AppError> {
     let Some(step) = SyndicStep::from_form(&form.action) else {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Étape inconnue.").into_response());
+        return Err(DomainError::UnknownFormValue.into());
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let link = link_state(&mut tx, community.id, &token).await?;

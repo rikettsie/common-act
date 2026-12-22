@@ -5,7 +5,6 @@
 
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
 
@@ -13,7 +12,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::VoteChoice;
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::household::page::Household;
 use crate::routing::CurrentCommunity;
 use crate::subjects::view::{Viewer, visible_subject};
@@ -43,7 +42,7 @@ pub(crate) async fn cast_vote(
 ) -> Result<Response, AppError> {
     // Only a tampered form sends another value: no page to show it on.
     let Some(choice) = choice(&form.choice) else {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Choix de vote inconnu.").into_response());
+        return Err(DomainError::UnknownFormValue.into());
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let viewer = Viewer::of(&mut tx, community.id, &user)

@@ -7,7 +7,6 @@
 
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -17,7 +16,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::{DecisionOutcome, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
@@ -152,11 +151,7 @@ pub(crate) async fn hand_over(
         return Err(AppError::Forbidden);
     }
     if !may_hand_over(viewer, &shown) {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Seule une décision adoptée, pas encore transmise, peut être transmise au Syndic.",
-        )
-            .into_response());
+        return Err(DomainError::NotAnAdoptedDecision.into());
     }
     let request = form.request.trim();
     let error = if request.is_empty() {
@@ -177,11 +172,7 @@ pub(crate) async fn hand_over(
     }
     let contacts = syndic_contacts(&mut tx, community.id).await?;
     if contacts.is_empty() {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
-        )
-            .into_response());
+        return Err(DomainError::NoSyndicContact.into());
     }
     sqlx::query!(
         "insert into syndic_handoffs (community_id, subject_id, request_text,
@@ -257,14 +248,10 @@ pub(crate) async fn record_for_syndic(
         return Err(AppError::Forbidden);
     }
     let Some(step) = SyndicStep::from_form(&form.action) else {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Étape inconnue.").into_response());
+        return Err(DomainError::UnknownFormValue.into());
     };
     let Some(handoff) = lock_handoff(&mut tx, subject).await? else {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Ce sujet n'a pas été transmis au Syndic.",
-        )
-            .into_response());
+        return Err(DomainError::NotHandedToSyndic.into());
     };
     advance(
         &mut tx,

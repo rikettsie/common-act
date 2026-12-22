@@ -20,7 +20,7 @@ use crate::domain::enums::{
     CommentThread, DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
 };
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
-use crate::error::AppError;
+use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::polls::view::{PollView, latest_poll};
@@ -88,11 +88,7 @@ pub(crate) async fn show_to_syndic(
         return Err(AppError::Forbidden);
     }
     if !may_show_to_syndic(viewer, &shown) {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Ce sujet ne peut pas être montré au Syndic, ou il le voit déjà.",
-        )
-            .into_response());
+        return Err(DomainError::CannotShowToSyndic.into());
     }
     let message = form.message.trim();
     if message.chars().count() > MAX_MESSAGE_CHARS {
@@ -106,11 +102,7 @@ pub(crate) async fn show_to_syndic(
     }
     let contacts = syndic_contacts(&mut tx, community.id).await?;
     if contacts.is_empty() {
-        return Ok((
-            StatusCode::CONFLICT,
-            "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
-        )
-            .into_response());
+        return Err(DomainError::NoSyndicContact.into());
     }
     let message = (!message.is_empty()).then_some(message);
     sqlx::query!(
@@ -425,12 +417,12 @@ pub(crate) async fn syndic_step(
         return Err(AppError::Forbidden);
     }
     let Some(step) = SyndicStep::from_form(&form.action) else {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Étape inconnue.").into_response());
+        return Err(DomainError::UnknownFormValue.into());
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     syndic_subject(&mut tx, community.id, subject).await?;
     let Some(handoff) = lock_handoff(&mut tx, subject).await? else {
-        return Ok((StatusCode::CONFLICT, "Ce sujet ne vous a pas été transmis.").into_response());
+        return Err(DomainError::NotHandedToSyndic.into());
     };
     advance(
         &mut tx,
