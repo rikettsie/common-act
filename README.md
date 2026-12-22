@@ -93,6 +93,7 @@ just migrate    # apply migrations
 just run        # cargo run
 just test       # cargo test, against a fresh database per test
 just check      # format, lints, tests and docs, as CI does
+just coverage   # lines no test reaches (needs cargo-llvm-cov)
 ```
 
 After changing a SQL query, run `just prepare` and commit the updated `.sqlx/` directory: builds use it to check queries without a database.
