@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update feedback_messages set membership_id = null where membership_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5aabedb1d13426969af580a285c4b86e92f8a8e7180d31b2dc55c0ac574c4f6e"
+}

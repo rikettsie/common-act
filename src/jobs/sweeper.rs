@@ -9,6 +9,7 @@ use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
 use crate::domain::ids::{CommunityId, MembershipId, PollId, SubjectId};
+use crate::feedback::purge_old_feedback;
 pub use crate::gdpr::retention::{erase_former_owners, purge_abandoned_subjects};
 use crate::jobs::job::{
     InvitationEmail, Job, PollEmail, SubjectEmail, SubjectReminderEmail, enqueue_job,
@@ -57,6 +58,8 @@ pub struct SweepReport {
     pub digests: u64,
     /// Former owners erased, three months after their last lot was sold.
     pub erased_owners: u64,
+    /// Feedback messages older than a year deleted.
+    pub purged_feedback: u64,
 }
 
 /// Whether a sweep ran.
@@ -96,6 +99,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let certification_reminders = queue_certification_reminders(&mut tx, now).await?;
     let digests = queue_digests(&mut tx, now).await?;
     let erased_owners = erase_former_owners(&mut tx, now).await?;
+    let purged_feedback = purge_old_feedback(&mut tx).await?;
     record_heartbeat(&mut tx, Heartbeat::Sweep, now).await?;
 
     tx.commit().await?;
@@ -110,6 +114,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
         certification_reminders,
         digests,
         erased_owners,
+        purged_feedback,
     }))
 }
 

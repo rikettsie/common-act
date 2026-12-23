@@ -186,11 +186,10 @@ pub async fn send_queued_emails(db: &PgPool) -> Vec<common_act::mail::OutgoingEm
     })
     .expect("test configuration");
     let mailer = Arc::new(FakeMailer::default());
-    let runner = Arc::new(AppJobRunner::new(
-        db.clone(),
-        Arc::clone(&mailer),
-        Links::from_config(&config),
-    ));
+    let runner = Arc::new(
+        AppJobRunner::new(db.clone(), Arc::clone(&mailer), Links::from_config(&config))
+            .with_feedback_to(Some("ops@example.test".parse().expect("operator address"))),
+    );
     while process_next(db, &runner, "test", &WorkerSettings::default())
         .await
         .expect("job processing")
