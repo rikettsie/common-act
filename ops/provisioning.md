@@ -47,7 +47,17 @@ maintainer's local configuration.
 
 ## 4. Your machine
 
-- [ ] In your local `.env`: `DEPLOY_HOST=deploy@<vps>`.
+- [ ] An SSH alias for the server in `~/.ssh/config`, since the deploy
+      scripts call `ssh "$DEPLOY_HOST"` without `-i`:
+      ```
+      Host commonact
+          HostName <vps ip>
+          User deploy
+          IdentityFile ~/.ssh/<private key>
+          IdentitiesOnly yes
+      ```
+      Check it with `ssh commonact 'docker ps'`.
+- [ ] In your local `.env`: `DEPLOY_HOST=commonact`.
 - [ ] For `just restore-test`: an rclone remote named `common-act-backups`
       pointing to the bucket, and `BACKUP_AGE_KEY` set to the path of the
       private key.
