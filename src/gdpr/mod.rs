@@ -146,6 +146,7 @@ async fn retire(
     )
     .execute(&mut *conn)
     .await?;
+    crate::feedback::unlink_author(&mut *conn, membership).await?;
     sqlx::query!(
         "update tokens set revoked_at = now()
          where membership_id = $1 and used_at is null and revoked_at is null",

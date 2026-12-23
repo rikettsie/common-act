@@ -103,6 +103,8 @@ jobs! {
     PollCertifiedEmail(PollEmail) = "email.poll_certified",
     /// Send email 11: the CS refused to certify a result, to one member.
     PollNotCertifiedEmail(PollEmail) = "email.poll_not_certified",
+    /// A feedback message, to the operator (0045).
+    FeedbackEmail(FeedbackEmail) = "email.feedback",
 }
 
 /// Payload of the poll emails: which poll, to whom.
@@ -114,6 +116,13 @@ pub struct PollEmail {
     pub poll_id: PollId,
     /// An owner or co-member of a household called to vote.
     pub recipient: MembershipId,
+}
+
+/// Payload of [`Job::FeedbackEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedbackEmail {
+    /// The message, in `feedback_messages`.
+    pub feedback_id: uuid::Uuid,
 }
 
 /// Payload of [`Job::LoginLinkEmail`].

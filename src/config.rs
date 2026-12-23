@@ -43,6 +43,8 @@ pub struct Config {
     pub alert_from: Option<lettre::Address>,
     /// A separate SMTP server for alerts; the application's by default.
     pub alert_smtp_url: Option<SmtpUrl>,
+    /// Who gets the feedback messages (0045); `alert_to` by default.
+    pub feedback_to: Option<lettre::Address>,
 }
 
 /// The scheme of absolute links.
@@ -299,6 +301,7 @@ impl Config {
         };
         let alert_to = optional_address("ALERT_TO")?;
         let alert_from = optional_address("ALERT_FROM")?;
+        let feedback_to = optional_address("FEEDBACK_TO")?;
         let alert_smtp_url = lookup("ALERT_SMTP_URL")
             .filter(|url| !url.trim().is_empty())
             .map(|url| {
@@ -331,6 +334,7 @@ impl Config {
             alert_to,
             alert_from,
             alert_smtp_url,
+            feedback_to,
         })
     }
 }

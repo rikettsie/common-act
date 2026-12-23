@@ -59,6 +59,8 @@ services:
       ALERT_TO: ${ALERT_TO:-}
       ALERT_FROM: ${ALERT_FROM:-}
       ALERT_SMTP_URL: ${ALERT_SMTP_URL:-}
+      # Feedback messages (0045): ALERT_TO when empty.
+      FEEDBACK_TO: ${FEEDBACK_TO:-}
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:

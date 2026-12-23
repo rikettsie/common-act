@@ -1,0 +1,166 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select f.kind, f.body, f.from_path,\n                  to_char(f.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"sent_on!\",\n                  c.name as community_name, c.subdomain,\n                  m.role as \"role?: MembershipRole\",\n                  m.id as \"membership_id?: MembershipId\",\n                  u.email as \"email?\", u.first_name, u.last_name,\n                  exists (select 1 from cs_mandates cm\n                          where cm.membership_id = f.membership_id\n                            and cm.ended_on is null) as \"is_cs!\"\n           from feedback_messages f\n           join communities c on c.id = f.community_id\n           left join memberships m on m.id = f.membership_id\n           left join users u on u.id = m.user_id\n           where f.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "feedback_messages",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "feedback_messages",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "from_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "feedback_messages",
+            "name": "from_path"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sent_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "role?: MembershipRole",
+        "type_info": {
+          "Custom": {
+            "name": "membership_role",
+            "kind": {
+              "Enum": [
+                "owner",
+                "co_member",
+                "syndic"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "membership_id?: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "email?",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "is_cs!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "6d39398810b3abe03eeddc4d80fc973f521396c990c8df93b91596f384d07cb0"
+}

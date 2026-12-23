@@ -93,6 +93,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::subjects::routes())
         .merge(crate::decisions::routes())
         .merge(crate::gdpr::routes())
+        .merge(crate::feedback::routes())
         .merge(crate::polls::routes())
         .fallback(not_found)
         .layer(from_fn_with_state(state.clone(), route_by_host))

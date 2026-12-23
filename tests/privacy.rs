@@ -35,10 +35,19 @@ async fn notice_is_readable_without_signing_in_and_names_the_controller(db: PgPo
 async fn notice_names_the_processors_and_how_long_backups_keep_data(db: PgPool) {
     support::community(&db, "demo").await;
     let body = get(&app(&db), "demo", "/privacy", None).await.body;
-    for expected in ["Infomaniak", "Scaleway", "sauvegardes chiffrées", "30 jours", "un an"] {
+    for expected in [
+        "Infomaniak",
+        "Scaleway",
+        "sauvegardes chiffrées",
+        "30 jours",
+        "un an",
+    ] {
         assert!(body.contains(expected), "missing « {expected} »");
     }
-    assert!(!body.contains("90 jours"), "invitations expire after 14 days now");
+    assert!(
+        !body.contains("90 jours"),
+        "invitations expire after 14 days now"
+    );
 }
 
 #[sqlx::test]

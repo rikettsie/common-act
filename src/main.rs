@@ -358,11 +358,16 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     let shutdown = common_act::shutdown::on_termination_signal();
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
         .context("invalid SMTP settings")?;
-    let runner = Arc::new(AppJobRunner::new(
-        db.clone(),
-        Arc::new(mailer),
-        Links::from_config(&config),
-    ));
+    let runner = Arc::new(
+        AppJobRunner::new(db.clone(), Arc::new(mailer), Links::from_config(&config))
+            .with_feedback_to(
+                config
+                    .feedback_to
+                    .clone()
+                    .or_else(|| config.alert_to.clone())
+                    .map(|address| lettre::message::Mailbox::new(None, address)),
+            ),
+    );
     let storage = common_act::storage::DiskStorage::new(&config.attachments_dir);
     let background = spawn_background_tasks(
         &db,

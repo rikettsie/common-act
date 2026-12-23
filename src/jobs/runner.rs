@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 
+use lettre::message::Mailbox;
+
 use crate::auth::login_link::send_login_link;
+use crate::feedback::send_feedback;
 use crate::household::email::send_co_member_invitation;
 use crate::invitations::email::send_invitation;
 use crate::jobs::job::Job;
@@ -29,12 +32,26 @@ pub struct AppJobRunner<M: Mailer> {
     db: PgPool,
     mailer: Arc<M>,
     links: Links,
+    /// Who gets the feedback messages (0045), if anyone.
+    feedback_to: Option<Mailbox>,
 }
 
 impl<M: Mailer> AppJobRunner<M> {
     /// A runner sending email through `mailer`.
     pub fn new(db: PgPool, mailer: Arc<M>, links: Links) -> Self {
-        Self { db, mailer, links }
+        Self {
+            db,
+            mailer,
+            links,
+            feedback_to: None,
+        }
+    }
+
+    /// The same runner, sending feedback messages to `feedback_to`.
+    #[must_use]
+    pub fn with_feedback_to(mut self, feedback_to: Option<Mailbox>) -> Self {
+        self.feedback_to = feedback_to;
+        self
     }
 }
 
@@ -99,6 +116,15 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::PollNotCertifiedEmail(payload) => {
                 send_poll_not_certified(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::FeedbackEmail(payload) => {
+                send_feedback(
+                    &self.db,
+                    self.mailer.as_ref(),
+                    self.feedback_to.as_ref(),
+                    payload,
+                )
+                .await
             }
         }
     }
