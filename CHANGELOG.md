@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/rikettsie/common-act/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* **ops:** make backups optional ([9c8bc34](https://github.com/rikettsie/common-act/commit/9c8bc34b2102d12a442bf49f070cba2c8c54b7c2))
+
 ## [0.9.0](https://github.com/rikettsie/common-act/compare/v0.8.1...v0.9.0) (2026-12-23)
 
 
