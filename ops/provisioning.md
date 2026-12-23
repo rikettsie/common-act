@@ -93,7 +93,13 @@ operator's alerts.
       The sender (`MAIL_FROM_ADDRESS`) can be any address of the verified
       domain; it does not need a mailbox.
 
-## 4. Backups
+## 4. Backups (optional)
+
+Backups are **off** while `RCLONE_CONFIG_BACKUPS_ENDPOINT` is empty in the
+server's `.env`: `ops/backup.sh` then does nothing, and `just deploy` goes on
+without a backup. Then nothing protects the data if the server is lost or a
+migration goes wrong. Turn them on before real data comes in (the pilot,
+ticket 0040).
 
 - [ ] On your machine, the encryption key:
       ```sh
@@ -169,5 +175,6 @@ last sweep and the last backup.
 | `rsync: command not found` | A server bootstrapped before rsync was added: run `ops/bootstrap.sh` again. |
 | `curl` hangs; ports 80 and 443 do not answer, SSH does | The Infomaniak firewall (section 1). |
 | Certificate error that lasts | `ssh commonact '/srv/common-act/ops/compose.sh logs caddy --tail 50'`: usually the API token or its scopes. |
+| `just deploy` stops on an rclone error (`no such host`, `change-me`) | Backup variables left at placeholder values: fill them, or empty `RCLONE_CONFIG_BACKUPS_ENDPOINT` to turn backups off (section 4). |
 | No email arrives | `SMTP_URL`, or the domain not verified at the provider; `just admin-prod status` lists the dead email jobs. |
 | On a server bootstrapped before 0039 | Run `ops/bootstrap.sh` again: it adds the heartbeat timer and the 6-month journald retention. |

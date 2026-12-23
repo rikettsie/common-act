@@ -4,6 +4,9 @@
 #
 # Retention: 30 daily backups, plus the first backup of each month kept for
 # 12 months. The age private key is never on the server.
+#
+# Backups are optional: with RCLONE_CONFIG_BACKUPS_ENDPOINT empty or unset in
+# .env, this script does nothing, so deployments go on without a backup.
 set -euo pipefail
 
 readonly APP_DIR=/srv/common-act
@@ -13,6 +16,11 @@ set -a
 # shellcheck source=/dev/null
 . ./.env
 set +a
+
+if [[ -z "${RCLONE_CONFIG_BACKUPS_ENDPOINT:-}" ]]; then
+    echo "backups disabled (RCLONE_CONFIG_BACKUPS_ENDPOINT is empty): skipping"
+    exit 0
+fi
 
 STAMP="$(date -u +%Y-%m-%dT%H%M%SZ)"
 WORK="$(mktemp -d "$APP_DIR/backups/tmp.XXXXXX")"
