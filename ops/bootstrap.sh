@@ -104,8 +104,43 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+
+log "Heartbeat timer (pings HEARTBEAT_URL while all is well, see ops/provisioning.md)"
+cat > /etc/systemd/system/common-act-heartbeat.service <<EOF
+[Unit]
+Description=common act heartbeat
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=$DEPLOY_USER
+WorkingDirectory=$APP_DIR
+ExecStart=$APP_DIR/ops/heartbeat.sh
+EOF
+cat > /etc/systemd/system/common-act-heartbeat.timer <<'EOF'
+[Unit]
+Description=Ping the common act heartbeat every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
-systemctl enable --now common-act-backup.timer
+systemctl enable --now common-act-backup.timer common-act-heartbeat.timer
+
+log "Logs: journald, kept 6 months (gdpr.md)"
+install -d /etc/systemd/journald.conf.d
+cat > /etc/systemd/journald.conf.d/common-act.conf <<'EOF'
+[Journal]
+Storage=persistent
+MaxRetentionSec=6month
+SystemMaxUse=2G
+EOF
+systemctl restart systemd-journald
 
 log "Done. Next steps (ops/provisioning.md):"
 echo "  - add your SSH public key to /home/$DEPLOY_USER/.ssh/authorized_keys"

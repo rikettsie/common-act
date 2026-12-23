@@ -13,6 +13,8 @@ pub use crate::gdpr::retention::{erase_former_owners, purge_abandoned_subjects};
 use crate::jobs::job::{
     InvitationEmail, Job, PollEmail, SubjectEmail, SubjectReminderEmail, enqueue_job,
 };
+use crate::mail::Mailer;
+use crate::monitoring::{AlertChannel, Heartbeat, record_heartbeat, send_alert_if_due};
 pub use crate::polls::certify::queue_certification_reminders;
 pub use crate::polls::close::close_due_polls;
 use crate::storage::DiskStorage;
@@ -94,6 +96,7 @@ pub async fn sweep_once(db: &PgPool) -> Result<SweepOutcome, sqlx::Error> {
     let certification_reminders = queue_certification_reminders(&mut tx, now).await?;
     let digests = queue_digests(&mut tx, now).await?;
     let erased_owners = erase_former_owners(&mut tx, now).await?;
+    record_heartbeat(&mut tx, Heartbeat::Sweep, now).await?;
 
     tx.commit().await?;
     Ok(SweepOutcome::Swept(SweepReport {
@@ -277,7 +280,12 @@ pub async fn queue_vote_reminders(
 }
 
 /// Sweeps once a minute until `shutdown` is cancelled.
-pub async fn run_sweeper(db: PgPool, storage: Arc<DiskStorage>, shutdown: CancellationToken) {
+pub async fn run_sweeper<M: Mailer>(
+    db: PgPool,
+    storage: Arc<DiskStorage>,
+    alerts: Option<AlertChannel<M>>,
+    shutdown: CancellationToken,
+) {
     let mut ticks = tokio::time::interval(SWEEP_INTERVAL);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     tracing::info!("sweeper started");
@@ -307,6 +315,14 @@ pub async fn run_sweeper(db: PgPool, storage: Arc<DiskStorage>, shutdown: Cancel
             Ok(0) => {}
             Ok(purged) => tracing::info!(purged, "abandoned subjects purged"),
             Err(error) => tracing::error!(%error, "purge of abandoned subjects failed"),
+        }
+        if let Some(alerts) = &alerts {
+            let now = time::OffsetDateTime::now_utc();
+            if let Err(error) =
+                send_alert_if_due(&db, alerts.mailer.as_ref(), &alerts.to, now).await
+            {
+                tracing::error!(%error, "operator alert check failed");
+            }
         }
     }
     tracing::info!("sweeper stopped");

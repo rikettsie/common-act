@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into operator_alerts (sent_at, summary) values ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "796a0479fcfd3a4b29394a68344f8d5a50cd36dc0e8c9f0c385c83f9db137afd"
+}

@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select name, beat_at,\n                  to_char(beat_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as \"on!\",\n                  floor(extract(epoch from $1::timestamptz - beat_at) / 60)::bigint as \"minutes!\"\n           from ops_heartbeats",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_heartbeats",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "beat_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ops_heartbeats",
+            "name": "beat_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "minutes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "991151b2b3f74f52fe8d3eaa9f44244e612814302c27e26383f660d4a6a764a9"
+}

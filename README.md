@@ -108,6 +108,8 @@ Communities are opened from the command line, by platform administrators. `just 
 | `admin revoke <email>` | Removes someone from the platform administrators. |
 | `admin create-community --name … --address … --postcode … --city … --cs-email … --cs-first-name … --cs-last-name … --cs-ag-date YYYY-MM-DD --as <admin email> [--subdomain …] [--yes]` | Opens a community with its first CS member, designated by the general assembly of `--cs-ag-date`. Without `--yes`, only shows a preview, including the suggested subdomain. |
 | `admin set-data-controller --community <subdomain> --name … --email … --as <admin email>` | Names who answers for the community's personal data (GDPR), shown in invitations and on the privacy notice. |
+| `admin status` | Shows the job queue, the jobs that died in the last 7 days, the last sweep and the last backup. |
+| `admin check` | Exits with an error if something is wrong (sweeper late, jobs dying, retrying or stalled); run every 5 minutes by the server's heartbeat timer. |
 | `admin anonymize <email> --as <admin email> [--yes]` | Erases someone's account on a request received by email (GDPR): their personal data is anonymized, their household's votes and their comments stay. Without `--yes`, only shows how many memberships it would retire. Members can also do it themselves from their household page. |
 
 Administrators are recorded in the database, not in the configuration. To start, grant yourself the role once, then open a community:

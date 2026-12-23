@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select floor(extract(epoch from $1::timestamptz - min(run_at)) / 60)::bigint\n           from jobs where status = 'pending'\n             and run_at <= $1::timestamptz - make_interval(mins => $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "floor",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "96da32d83be127cae0ce69f76509ad1790c7449ab2ad672d3afa2206e79e2692"
+}

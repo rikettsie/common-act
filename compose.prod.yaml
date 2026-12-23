@@ -3,10 +3,18 @@
 # from release.env.
 name: common-act
 
+# Every container logs to journald, kept 6 months (ops/bootstrap.sh):
+# journalctl -t common-act-app-1, for instance.
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
 services:
   db:
     image: postgres:18
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -24,6 +32,7 @@ services:
     image: common-act:${APP_VERSION:?}
     pull_policy: never
     profiles: ["migrate"]
+    logging: *logging
     command: ["migrate"]
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -35,6 +44,7 @@ services:
     image: common-act:${APP_VERSION:?}
     pull_policy: never
     restart: unless-stopped
+    logging: *logging
     # Lets the job in progress finish on shutdown (job timeout is 2 minutes,
     # most jobs take a second).
     stop_grace_period: 30s
@@ -45,6 +55,10 @@ services:
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
       DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-10}
       RUST_LOG: ${RUST_LOG:-info}
+      # Operator alerts (0039): setting ALERT_TO turns them on.
+      ALERT_TO: ${ALERT_TO:-}
+      ALERT_FROM: ${ALERT_FROM:-}
+      ALERT_SMTP_URL: ${ALERT_SMTP_URL:-}
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:
@@ -55,6 +69,7 @@ services:
     build: ./ops/caddy
     image: common-act-caddy:local
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"

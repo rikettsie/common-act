@@ -58,5 +58,19 @@ maintainer's local configuration.
       `just image vX.Y.Z` and `just deploy vX.Y.Z`.
 - [ ] Run `just backup-now`, then `just restore-test`: a backup counts only
       once it has been restored.
-- [ ] Set up an external uptime check on
-      `https://<community>.commonact.fr/health`.
+- [ ] Alerts: set `ALERT_TO` to your own address in `.env`. Alerts about
+      failed jobs go through the application's SMTP server, at most one an
+      hour; they hold job kinds, counts and errors stripped of addresses,
+      never members' data. Check the setup with `just admin-prod status`.
+- [ ] Heartbeat (recommended): it is what tells you the server is down, or
+      that emails fail (an email alert would fail too). With a free account
+      at Healthchecks.io (or any service that receives HTTP pings):
+  - a check « common act » with a period of 5 minutes and a grace of
+    10 minutes; put its ping URL in `HEARTBEAT_URL`;
+  - a check « common act backup » with a period of 1 day and a grace of
+    2 hours; put its ping URL in `BACKUP_HEARTBEAT_URL`;
+  - its notifications go to your address. The `common-act-heartbeat` timer
+    (`ops/bootstrap.sh`) pings every 5 minutes, and `/fail` when
+    `admin check` finds a problem; `ops/backup.sh` pings after each backup.
+- [ ] On a server bootstrapped before 0039, run `ops/bootstrap.sh` again: it
+      adds the heartbeat timer and the 6-month journald retention.
