@@ -31,7 +31,7 @@
   <ul>
     <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
     <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
-    <li>L'hébergeur, Infomaniak, en Suisse (pays que l'Union européenne reconnaît comme offrant une protection adéquate des données personnelles), et le prestataire d'envoi d'e-mails, situé dans l'Union européenne ; tous deux agissent pour le compte du responsable.</li>
+    <li>Deux sous-traitants, qui agissent pour le compte du responsable : l'hébergeur, Infomaniak, en Suisse (pays que l'Union européenne reconnaît comme offrant une protection adéquate des données personnelles) ; et Scaleway, en France, qui envoie les e-mails et conserve les sauvegardes, chiffrées avant de quitter le serveur : Scaleway ne peut pas les lire.</li>
   </ul>
   <p>Aucun outil de mesure d'audience, aucun pixel de suivi dans les e-mails, aucun cookie tiers. Le seul cookie est celui de la session, strictement nécessaire à la connexion.</p>
 
@@ -42,7 +42,8 @@
     <li>Votes : conservés avec le registre des décisions, nécessaires à son intégrité ; le lien avec la personne est pseudonymisé après la vente.</li>
     <li>Registre des décisions : tant que la copropriété utilise l'outil.</li>
     <li>Sujets abandonnés : deux ans après l'abandon.</li>
-    <li>Invitation sans réponse : une seule relance ; sans réponse après 90 jours, plus aucun contact.</li>
+    <li>Invitation sans réponse : une seule relance ; le lien expire après 14 jours, et plus aucun contact ensuite.</li>
+    <li>Sauvegardes chiffrées : une par jour, gardée 30 jours, et une par mois, gardée un an. Une donnée effacée disparaît des sauvegardes à ces échéances.</li>
     <li>Lien de connexion : 15 minutes, usage unique. Liens de vote : jusqu'à la clôture du scrutin.</li>
     <li>Journaux techniques : six mois.</li>
   </ul>
@@ -52,5 +53,5 @@
   <p>Écrivez au responsable du traitement{% if let Some(controller) = controller %} (<a href="mailto:{{ controller.email }}">{{ controller.email }}</a>){% endif %} : une réponse vous est apportée sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">www.cnil.fr</a>).</p>
 
   <h2>Sécurité</h2>
-  <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action ; sauvegardes chiffrées dans l'Union européenne.</p>
+  <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action ; sauvegardes chiffrées en France.</p>
 {% endblock %}
