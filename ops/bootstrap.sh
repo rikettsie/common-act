@@ -27,7 +27,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 log "System packages"
 apt-get update -q
-apt-get install -y -q ca-certificates curl gnupg ufw unattended-upgrades age rclone
+apt-get install -y -q ca-certificates curl gnupg ufw unattended-upgrades age rclone rsync
 
 log "Automatic security updates"
 dpkg-reconfigure -f noninteractive unattended-upgrades
