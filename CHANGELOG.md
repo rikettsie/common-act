@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/rikettsie/common-act/compare/v0.8.1...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* let people send feedback to the Common Act team ([6b192d6](https://github.com/rikettsie/common-act/commit/6b192d6ecf0640822d644b06f1679c79dee68634))
+
+
+### Bug Fixes
+
+* **privacy:** name Scaleway and say how long backups keep data ([5ba44ea](https://github.com/rikettsie/common-act/commit/5ba44eaf743def7fa2729ebacd7fd30dd295467c))
+
 ## [0.8.1](https://github.com/rikettsie/common-act/compare/v0.8.0...v0.8.1) (2026-12-23)
 
 
