@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/rikettsie/common-act/compare/v0.8.0...v0.8.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bootstrap:** install rsync ([b410c3d](https://github.com/rikettsie/common-act/commit/b410c3dcfee5a56cbd797b5151d7a64ac157cddd))
+
 ## [0.8.0](https://github.com/rikettsie/common-act/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
