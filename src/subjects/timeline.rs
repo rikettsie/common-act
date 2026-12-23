@@ -348,6 +348,8 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             Some(message) => format!("Montré au Syndic : « {message} »"),
             None => "Montré au Syndic".to_owned(),
         },
+        "permalink_enabled" => "Lien de partage en lecture seule activé".to_owned(),
+        "permalink_revoked" => "Lien de partage en lecture seule révoqué".to_owned(),
         "syndic_acknowledged" => syndic_step("Pris en compte par le Syndic", data),
         "syndic_done" => syndic_step("Signalé comme réalisé par le Syndic", data),
         "cs_motion_vote" => {
@@ -532,7 +534,7 @@ mod tests {
     fn an_unknown_event_reads_neutrally_and_dates_read_in_french() {
         let names = Names::default();
         assert_eq!(
-            sentence("permalink_enabled", &Value::Null, &names),
+            sentence("some_future_event", &Value::Null, &names),
             "Autre événement"
         );
         assert_eq!(french_date("2026-12-01"), "01/12/2026");

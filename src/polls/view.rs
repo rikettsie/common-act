@@ -195,6 +195,17 @@ impl PollView {
         self.own.as_ref().is_some_and(|own| own.choice == label)
     }
 
+    /// « 2 foyers sur 3 ont voté », without the tantièmes: what the
+    /// read-only link shows during the vote (0037).
+    pub(crate) fn turnout(&self) -> String {
+        let verb = if self.voters == 1 {
+            "a voté"
+        } else {
+            "ont voté"
+        };
+        format!("{} sur {} {verb}", households(self.voters), self.electors)
+    }
+
     /// « 2 foyers sur 3 ont voté, soit 500 tantièmes sur 600 ».
     pub(crate) fn participation(&self) -> String {
         let verb = if self.voters == 1 {

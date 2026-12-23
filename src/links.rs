@@ -12,6 +12,15 @@ pub struct Links {
 }
 
 impl Links {
+    /// Links over HTTPS on `base_domain`, without a port: production's.
+    pub fn https(base_domain: BaseDomain) -> Self {
+        Self {
+            scheme: PublicScheme::Https,
+            base_domain,
+            port: None,
+        }
+    }
+
     /// Link settings from the configuration.
     pub fn from_config(config: &Config) -> Self {
         Self {

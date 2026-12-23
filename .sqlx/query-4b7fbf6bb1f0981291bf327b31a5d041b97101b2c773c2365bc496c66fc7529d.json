@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: SubjectId\", title, description,\n                  status as \"status: SubjectStatus\",\n                  decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  to_char(closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on\n           from subjects\n           where permalink_token = $1 and community_id = $2 and visibility = 'public'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "outcome: DecisionOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "decision_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "closed_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "4b7fbf6bb1f0981291bf327b31a5d041b97101b2c773c2365bc496c66fc7529d"
+}

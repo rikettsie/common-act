@@ -30,6 +30,7 @@ use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
 use crate::subjects::ending::{EndingSection, ending_section};
 use crate::subjects::participants::{ParticipantSection, participant_section};
+use crate::subjects::permalink::{PermalinkSection, permalink_section};
 use crate::subjects::syndic_access::{SyndicSection, render_syndic_page, syndic_section};
 use crate::subjects::tags::{TagSection, tag_section};
 use crate::subjects::timeline::{HistoryEntry, Step, history_of, milestones_of, progress};
@@ -145,6 +146,8 @@ pub(crate) struct ShownSubject {
     /// When its author last corrected it.
     pub(crate) edited_on: Option<String>,
     pub(crate) visibility: SubjectVisibility,
+    /// The read-only link's token, while enabled (0037).
+    pub(crate) permalink: Option<uuid::Uuid>,
 }
 
 impl ShownSubject {
@@ -181,7 +184,8 @@ pub(crate) async fn visible_subject(
                   s.decision_outcome as "outcome: DecisionOutcome",
                   to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,
                   s.closing_note, s.abandon_reason,
-                  s.syndic_visible_at is not null as "syndic_visible!"
+                  s.syndic_visible_at is not null as "syndic_visible!",
+                  s.permalink_token
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -213,6 +217,7 @@ pub(crate) async fn visible_subject(
         closing_note: row.closing_note,
         abandon_reason: row.abandon_reason,
         syndic_visible: row.syndic_visible,
+        permalink: row.permalink_token,
     })
 }
 
@@ -237,6 +242,7 @@ struct SubjectPage {
     poll_section: PollSection,
     ending_section: EndingSection,
     syndic_section: SyndicSection,
+    permalink_section: PermalinkSection,
     /// The members' discussion.
     comments: Vec<CommentView>,
 }
@@ -372,6 +378,7 @@ pub(crate) async fn render_subject_page(
     let tag_section = tag_section(&mut conn, community.id, viewer, &subject).await?;
     let participant_section =
         participant_section(&mut conn, community.id, viewer, &subject).await?;
+    let permalink_section = permalink_section(viewer, &subject, &state.links, &community);
     let status = if extras.has_error() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -394,6 +401,7 @@ pub(crate) async fn render_subject_page(
         poll_section,
         ending_section,
         syndic_section,
+        permalink_section,
         comments,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())

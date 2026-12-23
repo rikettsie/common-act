@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block referrer %}no-referrer{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block title %}{{ subject.title }}{% endblock %}
+{% block content %}
+  <h1>{{ subject.title }}</h1>
+  <p><span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span></p>
+  <p class="meta">Proposé le {{ subject.created_on }}{% if let Some(on) = subject.closed_on %} · {{ subject.badge.label }} le {{ on }}{% endif %}</p>
+  <div class="card prose">
+    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+  </div>
+
+  {% if let Some(poll) = poll %}
+  <section class="card poll" id="poll" aria-labelledby="poll-title">
+    <h2 id="poll-title">{{ poll.heading() }}</h2>
+    <div class="prose proposal">{% for paragraph in poll.question %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    {% if poll_is_open() %}
+    <p>Vote ouvert jusqu'au {{ poll.last_day }} inclus. {{ poll.turnout() }}.</p>
+    {% else %}
+    {% if let Some(outcome) = poll.outcome %}
+    <p class="poll-result"><strong>Résultat : {{ outcome }}</strong>{% match poll.status %}{% when PollStatus::Closed %}, provisoire : en attente de certification par le conseil syndical{% when PollStatus::NotCertified %}, non certifié par le conseil syndical{% when PollStatus::Certified %}, certifié par le conseil syndical{% when PollStatus::Open %}{% endmatch %}.</p>
+    {% endif %}
+    <ul class="results">{% for tally in poll.tallies %}<li>{{ tally.line() }}</li>{% endfor %}</ul>
+    <p>{{ poll.participation() }}.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if let Some(handoff) = handoff %}
+  <section class="card handoff" id="handoff" aria-labelledby="handoff-title">
+    <h2 id="handoff-title">Demande au Syndic</h2>
+    <p>Transmise le {{ handoff.handed_on }} :</p>
+    <div class="prose proposal"><p>{{ handoff.request }}</p></div>
+    <ul>
+      <li>{% if let Some(on) = handoff.acknowledged_on %}Pris en compte par le Syndic le {{ on }}.{% else %}Pas encore pris en compte par le Syndic.{% endif %}</li>
+      {% if let Some(on) = handoff.done_on %}<li>Signalé comme réalisé le {{ on }}.</li>{% endif %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <p><a class="button" href="/login">Se connecter pour participer</a></p>
+  <p><small>Page partagée en lecture seule. La discussion entre copropriétaires et les échanges avec le Syndic ne sont visibles qu'une fois connecté.</small></p>
+{% endblock %}
