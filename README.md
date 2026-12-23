@@ -128,6 +128,30 @@ Being a platform administrator gives access to no community: it only lets you ru
 
 `--as` records which administrator acted; it is not a password. Anyone who can run these commands can already reach the server and its database. Every command prints its full options with `--help`, e.g. `just admin create-community --help`.
 
+## Deployment
+
+Production runs on one VPS with Docker Compose: PostgreSQL, the app, and Caddy for HTTPS (one wildcard certificate for every community's subdomain). Everything runs from the maintainer's machine: the image is built locally from a release tag, then copied to the server over SSH with that tag's configuration. There is no image registry, and the server needs neither the source code nor access to GitHub.
+
+The first setup (accounts, DNS, firewall, server bootstrap, email provider, backups, alerts) is a step-by-step guide in [`ops/provisioning.md`](ops/provisioning.md). Every server variable is listed and explained in [`ops/server.env.example`](ops/server.env.example); your local `.env` only needs `DEPLOY_HOST` and `BACKUP_AGE_KEY` (see [`.env.example`](.env.example)).
+
+Releasing and deploying a version:
+
+```sh
+# merge the release-please PR on GitHub: that creates the tag vX.Y.Z
+git pull --tags
+just image vX.Y.Z      # build the image from the tag
+just deploy vX.Y.Z     # copy, back up, migrate, start, check health; rolls back on failure
+```
+
+| Recipe | What it does |
+|---|---|
+| `just rollback` | Starts the previous release again. |
+| `just logs` | Follows the production app's logs. |
+| `just admin-prod status` | Job queue, recent dead jobs, last sweep and last backup. |
+| `just backup-now` / `just restore-test` | Backs up now; restores the latest backup into a throwaway local database. |
+| `just psql-prod` | A psql shell on the production database. |
+| `just lint-ops` | Shellcheck on `ops/*.sh` and validation of both compose files, as CI does. |
+
 ## License
 
 To be decided.
