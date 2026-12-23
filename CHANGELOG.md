@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/rikettsie/common-act/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **ops:** alert the operator and watch the server from outside ([7c3c289](https://github.com/rikettsie/common-act/commit/7c3c289cce3fc7a84d97855bdf4ec5e45d83cf4c))
+* share a public subject through a read-only link ([6f91f51](https://github.com/rikettsie/common-act/commit/6f91f512def28800143218350f3bf87552965879))
+
 ## [0.7.0](https://github.com/rikettsie/common-act/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
