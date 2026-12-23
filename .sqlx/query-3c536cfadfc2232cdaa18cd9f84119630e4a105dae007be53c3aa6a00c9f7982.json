@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s::text as \"status!\", count(j.id) as \"count!\"\n           from unnest(enum_range(null::job_status)) s\n           left join jobs j on j.status = s\n           group by s order by s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "3c536cfadfc2232cdaa18cd9f84119630e4a105dae007be53c3aa6a00c9f7982"
+}

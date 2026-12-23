@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select kind, count(*) as \"count!\",\n                  to_char(max(finished_at) at time zone 'Europe/Paris', 'DD/MM/YYYY à HH24:MI') as \"last_on!\",\n                  (array_agg(last_error order by finished_at desc))[1] as last_error\n           from jobs\n           where status = 'dead' and finished_at > $1 and finished_at <= $2\n           group by kind order by kind",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "161c2a0803cc4fd1cde94043c5ede9c06ffc6a5c93a4f262715427b911974ae1"
+}

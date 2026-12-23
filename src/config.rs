@@ -36,6 +36,13 @@ pub struct Config {
     /// Directory of the attachment files, never served directly
     /// (`ATTACHMENTS_DIR`, default `data/attachments`).
     pub attachments_dir: std::path::PathBuf,
+    /// Who gets the operator's alerts (0039); without it, alerts are only
+    /// logged.
+    pub alert_to: Option<lettre::Address>,
+    /// The sender of alerts; the application's sender by default.
+    pub alert_from: Option<lettre::Address>,
+    /// A separate SMTP server for alerts; the application's by default.
+    pub alert_smtp_url: Option<SmtpUrl>,
 }
 
 /// The scheme of absolute links.
@@ -279,6 +286,33 @@ impl Config {
             })
             .transpose()?;
 
+        let optional_address = |name: &'static str| {
+            lookup(name)
+                .filter(|value| !value.trim().is_empty())
+                .map(|value| {
+                    value.trim().parse().map_err(|_| ConfigError::Invalid {
+                        name,
+                        expected: "an email address",
+                    })
+                })
+                .transpose()
+        };
+        let alert_to = optional_address("ALERT_TO")?;
+        let alert_from = optional_address("ALERT_FROM")?;
+        let alert_smtp_url = lookup("ALERT_SMTP_URL")
+            .filter(|url| !url.trim().is_empty())
+            .map(|url| {
+                if url.starts_with("smtp://") || url.starts_with("smtps://") {
+                    Ok(SmtpUrl(url))
+                } else {
+                    Err(ConfigError::Invalid {
+                        name: "ALERT_SMTP_URL",
+                        expected: "an smtp:// or smtps:// URL",
+                    })
+                }
+            })
+            .transpose()?;
+
         Ok(Self {
             bind_addr,
             log_format,
@@ -294,6 +328,9 @@ impl Config {
                 .filter(|dir| !dir.trim().is_empty())
                 .unwrap_or_else(|| DEFAULT_ATTACHMENTS_DIR.to_owned())
                 .into(),
+            alert_to,
+            alert_from,
+            alert_smtp_url,
         })
     }
 }
@@ -486,5 +523,43 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn alerts_are_off_unless_configured_and_empty_values_count_as_unset() {
+        let config = config_from(&[("ALERT_TO", ""), ("ALERT_SMTP_URL", " ")]).unwrap();
+        assert_eq!(config.alert_to, None);
+        assert_eq!(config.alert_from, None);
+        assert!(config.alert_smtp_url.is_none());
+    }
+
+    #[test]
+    fn alert_settings_are_read() {
+        let config = config_from(&[
+            ("ALERT_TO", "ops@example.org"),
+            ("ALERT_FROM", "alerts@example.org"),
+            ("ALERT_SMTP_URL", "smtps://user:secret@smtp.example.org:465"),
+        ])
+        .unwrap();
+        assert_eq!(config.alert_to, Some("ops@example.org".parse().unwrap()));
+        assert_eq!(
+            config.alert_from,
+            Some("alerts@example.org".parse().unwrap())
+        );
+        assert!(config.alert_smtp_url.is_some());
+    }
+
+    #[test]
+    fn invalid_alert_settings_are_rejected() {
+        for (name, value) in [
+            ("ALERT_TO", "not an address"),
+            ("ALERT_SMTP_URL", "https://x"),
+        ] {
+            let error = config_from(&[(name, value)]).unwrap_err();
+            assert!(
+                matches!(error, ConfigError::Invalid { name: n, .. } if n == name),
+                "{name}"
+            );
+        }
     }
 }

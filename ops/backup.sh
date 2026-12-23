@@ -20,8 +20,13 @@ ARCHIVE="common-act-$STAMP.tar.age"
 readonly STAMP WORK ARCHIVE
 trap 'rm -rf "$WORK"' EXIT
 
+# Alerts go through the application's SMTP server unless ALERT_SMTP_URL is
+# set, from ALERT_FROM or the application's sender (0039).
+SMTP_FOR_ALERTS="${ALERT_SMTP_URL:-${SMTP_URL:-}}"
+ALERT_FROM="${ALERT_FROM:-${MAIL_FROM_ADDRESS:-}}"
+
 alert() {
-    if [[ -z "${ALERT_SMTP_URL:-}" || -z "${ALERT_TO:-}" || -z "${ALERT_FROM:-}" ]]; then
+    if [[ -z "$SMTP_FOR_ALERTS" || -z "${ALERT_TO:-}" || -z "$ALERT_FROM" ]]; then
         echo "alert settings missing in .env: cannot send the failure alert" >&2
         return
     fi
@@ -29,7 +34,7 @@ alert() {
     subject="common act: backup failed on $(hostname)"
     printf 'From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n' \
         "$ALERT_FROM" "$ALERT_TO" "$subject" "$1" \
-        | curl --silent --show-error --ssl-reqd --url "$ALERT_SMTP_URL" \
+        | curl --silent --show-error --ssl-reqd --url "$SMTP_FOR_ALERTS" \
             --mail-from "$ALERT_FROM" --mail-rcpt "$ALERT_TO" --upload-file - \
         || echo "cannot send the failure alert" >&2
 }
@@ -58,5 +63,12 @@ fi
 echo "applying retention"
 rclone delete --min-age 31d "backups:$BACKUP_BUCKET/daily"
 rclone delete --min-age 366d "backups:$BACKUP_BUCKET/monthly"
+
+echo "recording the backup"
+./ops/compose.sh exec -T app common-act admin backup-done
+if [[ -n "${BACKUP_HEARTBEAT_URL:-}" ]]; then
+    curl --silent --show-error --max-time 10 --retry 3 --output /dev/null "$BACKUP_HEARTBEAT_URL" \
+        || echo "cannot ping the backup heartbeat" >&2
+fi
 
 echo "backup $ARCHIVE done"

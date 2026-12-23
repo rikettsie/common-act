@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select\n             coalesce((select beat_at from ops_heartbeats where name = 'sweep')\n                      < $1::timestamptz - make_interval(mins => $2), true) as \"sweeper_late!\",\n             (select count(*) from jobs\n              where status = 'dead' and finished_at > $1::timestamptz - interval '1 hour') as \"dying!\",\n             (select count(*) from jobs\n              where status = 'pending' and attempts >= $3) as \"retrying!\",\n             (select floor(extract(epoch from $1::timestamptz - min(run_at)) / 60)::bigint\n              from jobs where status = 'pending'\n                and run_at <= $1::timestamptz - make_interval(mins => $4)) as stalled_minutes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sweeper_late!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "dying!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "retrying!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "stalled_minutes",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fbac1e0029d3e21a327818a06bdb7502f6fb5e3ca6c1591906cdb1f14130fdb8"
+}

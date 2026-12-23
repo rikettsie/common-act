@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from operator_alerts where sent_at < $1::timestamptz - make_interval(days => $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb3e11da1ef9ccb71670e64ade581e79297e96451f144fe1f18d9b4fbcd815d6"
+}

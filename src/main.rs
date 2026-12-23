@@ -18,6 +18,7 @@ use common_act::links::Links;
 use common_act::mail::Mailer;
 use common_act::mail::smtp::SmtpMailer;
 use common_act::mail::templates::{Footer, FooterKind, test_email};
+use common_act::monitoring::{self, AlertChannel};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -67,6 +68,13 @@ enum AdminCommand {
     },
     /// Open a community with its first CS member. Shows a preview unless --yes is given.
     CreateCommunity(Box<CreateCommunityArgs>),
+    /// Show the job queue, recent dead jobs, the last sweep and backup.
+    Status,
+    /// Exit with an error if something is wrong (sweeper late, jobs dying,
+    /// retrying or stalled): run by the server's heartbeat timer.
+    Check,
+    /// Record a successful backup (run by ops/backup.sh).
+    BackupDone,
     /// Erase someone's account on a request received by email (GDPR): their
     /// data is anonymized, their votes stay. Shows a preview unless --yes.
     Anonymize {
@@ -179,6 +187,30 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
             RevokeOutcome::WasNotAdmin => println!("{email} was not a platform administrator"),
         },
         AdminCommand::CreateCommunity(args) => create_community(&db, &config, *args).await?,
+        AdminCommand::Status => {
+            println!(
+                "{}",
+                monitoring::status(&db, time::OffsetDateTime::now_utc()).await?
+            );
+        }
+        AdminCommand::Check => {
+            let problems = monitoring::check(&db, time::OffsetDateTime::now_utc()).await?;
+            if !problems.is_empty() {
+                let listed: Vec<String> = problems.iter().map(ToString::to_string).collect();
+                anyhow::bail!("{}", listed.join("; "));
+            }
+            println!("all well");
+        }
+        AdminCommand::BackupDone => {
+            let mut conn = db.acquire().await?;
+            monitoring::record_heartbeat(
+                &mut conn,
+                monitoring::Heartbeat::Backup,
+                time::OffsetDateTime::now_utc(),
+            )
+            .await?;
+            println!("backup recorded");
+        }
         AdminCommand::Anonymize {
             email,
             acting_admin,
@@ -290,6 +322,27 @@ fn parse_email(email: &str) -> anyhow::Result<lettre::Address> {
         .with_context(|| format!("{email:?} is not an email address"))
 }
 
+/// Where the operator's alerts go, if `ALERT_TO` is set: through
+/// `ALERT_SMTP_URL`, or the application's SMTP server.
+fn alert_channel(config: &Config) -> anyhow::Result<Option<AlertChannel<SmtpMailer>>> {
+    let Some(to) = config.alert_to.clone() else {
+        tracing::warn!("ALERT_TO is not set: operator alerts are only logged");
+        return Ok(None);
+    };
+    let mailer = SmtpMailer::new(
+        config.alert_smtp_url.as_ref().unwrap_or(&config.smtp_url),
+        config
+            .alert_from
+            .clone()
+            .unwrap_or_else(|| config.mail_from_address.clone()),
+    )
+    .context("invalid SMTP settings for alerts")?;
+    Ok(Some(AlertChannel {
+        mailer: Arc::new(mailer),
+        to: lettre::message::Mailbox::new(None, to),
+    }))
+}
+
 async fn serve(config: Config) -> anyhow::Result<()> {
     common_act::telemetry::init(config.log_format).context("cannot initialize logging")?;
 
@@ -315,6 +368,7 @@ async fn serve(config: Config) -> anyhow::Result<()> {
         &db,
         runner,
         Arc::new(storage.clone()),
+        alert_channel(&config)?,
         config.job_workers,
         &shutdown,
     );
@@ -340,6 +394,7 @@ fn spawn_background_tasks(
     db: &sqlx::PgPool,
     runner: Arc<AppJobRunner<SmtpMailer>>,
     storage: Arc<common_act::storage::DiskStorage>,
+    alerts: Option<AlertChannel<SmtpMailer>>,
     workers: usize,
     shutdown: &CancellationToken,
 ) -> Vec<JoinHandle<()>> {
@@ -357,6 +412,7 @@ fn spawn_background_tasks(
     tasks.push(tokio::spawn(run_sweeper(
         db.clone(),
         storage,
+        alerts,
         shutdown.clone(),
     )));
     tasks

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into ops_heartbeats (name, beat_at) values ($1, $2)\n         on conflict (name) do update set beat_at = excluded.beat_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2d9b90f3245ca7ee47a4d780984ef5d270424dd817aadf67a20612a054e254f4"
+}
