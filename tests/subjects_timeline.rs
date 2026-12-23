@@ -220,7 +220,7 @@ async fn the_history_tells_what_happened_in_order_with_who_did_it(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn an_event_without_its_sentence_yet_does_not_break_the_page(db: PgPool) {
+async fn enabling_the_read_only_link_reads_in_the_history(db: PgPool) {
     let building = building(&db).await;
     let subject =
         support::public_subject(&db, building.community.id, building.alice, "Hall", 1, true).await;
@@ -236,5 +236,8 @@ async fn an_event_without_its_sentence_yet_does_not_break_the_page(db: PgPool) {
     .unwrap();
     let page = building.page(&db, subject).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("Autre événement"));
+    assert!(
+        page.body
+            .contains("Lien de partage en lecture seule activé")
+    );
 }

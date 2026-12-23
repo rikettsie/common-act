@@ -20,6 +20,7 @@ pub(crate) mod history;
 pub(crate) mod list;
 pub mod notify;
 pub(crate) mod participants;
+pub(crate) mod permalink;
 pub(crate) mod syndic_access;
 pub(crate) mod syndic_link;
 pub mod syndic_notify;
@@ -76,6 +77,11 @@ pub(crate) fn routes() -> Router<AppState> {
             post(attachments::delete_attachment),
         )
         .route("/subjects/{subject_id}/close", post(ending::close_subject))
+        .route(
+            "/subjects/{subject_id}/permalink",
+            post(permalink::manage_permalink),
+        )
+        .route("/p/{token}", get(permalink::permalink_page))
         .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
         .route(
             "/subjects/{subject_id}/show-to-syndic",

@@ -102,4 +102,17 @@
   });
   document.addEventListener("DOMContentLoaded", () => setUp(document));
   document.addEventListener("htmx:load", (event) => setUp(event.detail.elt));
+
+  // A « Copier » button (`data-copy` names the field to copy); without
+  // JavaScript, the field stays selectable.
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-copy]") : null;
+    const field = button && document.getElementById(button.dataset.copy);
+    if (!field || !navigator.clipboard) {
+      return;
+    }
+    navigator.clipboard.writeText(field.value).then(() => {
+      button.textContent = "Copié";
+    });
+  });
 })();

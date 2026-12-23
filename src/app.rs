@@ -22,6 +22,7 @@ use crate::config::BaseDomain;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
+use crate::links::Links;
 use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
 use crate::security::headers::security_headers;
 use crate::settings::identity::paragraphs;
@@ -42,6 +43,8 @@ pub struct AppState {
     pub login_limiter: Arc<IpRateLimiter>,
     /// Where attachment files are kept.
     pub storage: Arc<DiskStorage>,
+    /// Absolute links to community pages, as shown to copy.
+    pub links: Links,
 }
 
 impl AppState {
@@ -49,11 +52,12 @@ impl AppState {
     pub fn new(db: PgPool, base_domain: BaseDomain) -> Self {
         Self {
             db,
-            base_domain,
             login_limiter: Arc::new(IpRateLimiter::new(MAX_REQUESTS_PER_IP, LOGIN_WINDOW)),
             storage: Arc::new(DiskStorage::new(
                 std::env::temp_dir().join("common-act-attachments"),
             )),
+            links: Links::https(base_domain.clone()),
+            base_domain,
         }
     }
 
@@ -61,6 +65,13 @@ impl AppState {
     /// go to a temporary directory, as tests need.
     pub fn with_storage(mut self, storage: DiskStorage) -> Self {
         self.storage = Arc::new(storage);
+        self
+    }
+
+    /// The same state, building absolute links with `links`; without it
+    /// they are production's (HTTPS, no port).
+    pub fn with_links(mut self, links: Links) -> Self {
+        self.links = links;
         self
     }
 }

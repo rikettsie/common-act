@@ -46,6 +46,10 @@ pub(crate) enum SubjectEvent {
     HandedToSyndic,
     /// Its author or a CS member showed it to the Syndic: `{message}`.
     MadeVisibleToSyndic,
+    /// Its author or a CS member enabled the read-only link.
+    PermalinkEnabled,
+    /// Its author or a CS member revoked the read-only link.
+    PermalinkRevoked,
 }
 
 impl SubjectEvent {
@@ -69,6 +73,8 @@ impl SubjectEvent {
             Self::Reopened => "reopened",
             Self::HandedToSyndic => "handed_to_syndic",
             Self::MadeVisibleToSyndic => "made_visible_to_syndic",
+            Self::PermalinkEnabled => "permalink_enabled",
+            Self::PermalinkRevoked => "permalink_revoked",
         }
     }
 }

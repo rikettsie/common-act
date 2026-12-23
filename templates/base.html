@@ -16,7 +16,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="same-origin">
+  <meta name="referrer" content="{% block referrer %}same-origin{% endblock %}">
+  {% block head %}{% endblock %}
   <title>{% block title %}{% endblock %} — {{ layout.site_name() }}</title>
   <link rel="stylesheet" href="{{ layout.stylesheet }}">
   <link rel="icon" href="{{ layout.asset("brand/favicon-32.png") }}" sizes="32x32" type="image/png">

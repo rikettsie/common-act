@@ -51,6 +51,9 @@ pub enum DomainError {
     /// The subject cannot be shown to the Syndic, or already is.
     #[error("cannot be shown to the Syndic")]
     CannotShowToSyndic,
+    /// The subject cannot be shared by a read-only link (0037).
+    #[error("cannot be shared by a read-only link")]
+    CannotSharePermalink,
     /// The community has no Syndic contact to write to.
     #[error("no Syndic contact")]
     NoSyndicContact,
@@ -70,6 +73,7 @@ impl DomainError {
             | Self::NotAnAdoptedDecision
             | Self::NotHandedToSyndic
             | Self::CannotShowToSyndic
+            | Self::CannotSharePermalink
             | Self::NoSyndicContact => StatusCode::CONFLICT,
         }
     }
@@ -90,6 +94,9 @@ impl DomainError {
             Self::NotHandedToSyndic => "Ce sujet n'a pas été transmis au Syndic.",
             Self::CannotShowToSyndic => {
                 "Ce sujet ne peut pas être montré au Syndic, ou il le voit déjà."
+            }
+            Self::CannotSharePermalink => {
+                "Seul un sujet public, une fois ouvert, peut être partagé par un lien."
             }
             Self::NoSyndicContact => "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
             Self::UnknownFormValue => "Ce formulaire contient une valeur inconnue.",

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  ((s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5))\n                   or exists (select 1 from cs_motions cm\n                              where cm.subject_id = s.id and cm.status = 'pending'\n                                and cm.deadline < now())) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  s.closing_note, s.abandon_reason,\n                  s.syndic_visible_at is not null as \"syndic_visible!\"\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2\n             and can_see_subject(s.id, $3, $4)",
+  "query": "select s.title, s.description, s.status as \"status: SubjectStatus\",\n                  s.author_membership_id as \"author_id: MembershipId\",\n                  u.first_name, u.last_name,\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  ((s.status = 'pending'\n                   and s.created_at < now() - make_interval(days => $5))\n                   or exists (select 1 from cs_motions cm\n                              where cm.subject_id = s.id and cm.status = 'pending'\n                                and cm.deadline < now())) as \"overdue!\",\n                  (select to_char(max(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                   from subject_events e where e.subject_id = s.id and e.kind = 'edited') as edited_on,\n                  s.visibility as \"visibility: SubjectVisibility\",\n                  s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  s.closing_note, s.abandon_reason,\n                  s.syndic_visible_at is not null as \"syndic_visible!\",\n                  s.permalink_token\n           from subjects s\n           join memberships m on m.id = s.author_membership_id\n           join users u on u.id = m.user_id\n           where s.id = $1 and s.community_id = $2\n             and can_see_subject(s.id, $3, $4)",
   "describe": {
     "columns": [
       {
@@ -179,6 +179,17 @@
         "name": "syndic_visible!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "permalink_token",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "permalink_token"
+          }
+        }
       }
     ],
     "parameters": {
@@ -205,8 +216,9 @@
       null,
       true,
       true,
-      null
+      null,
+      true
     ]
   },
-  "hash": "1b756068c35fae08ba357026a08403a5b761ffc5b8e4bc13b09e8ebf9c938154"
+  "hash": "da37440b57c7c068685bdf00dc3f0f850747ad62ec0ed58168f59a7de46e9aee"
 }

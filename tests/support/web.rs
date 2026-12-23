@@ -3,7 +3,7 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE};
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderMap, Request, StatusCode};
 use common_act::app::{AppState, router};
 use common_act::config::BaseDomain;
 use common_act::security::token::SecretToken;
@@ -17,6 +17,7 @@ pub struct Reply {
     pub status: StatusCode,
     pub location: Option<String>,
     pub set_cookie: Option<String>,
+    pub headers: HeaderMap,
     pub body: String,
 }
 
@@ -86,6 +87,7 @@ pub async fn send(
     };
     let location = header(LOCATION);
     let set_cookie = header(SET_COOKIE);
+    let headers = response.headers().clone();
     let bytes = response
         .into_body()
         .collect()
@@ -96,6 +98,7 @@ pub async fn send(
         status,
         location,
         set_cookie,
+        headers,
         body: String::from_utf8(bytes.to_vec()).expect("utf-8 body"),
     }
 }

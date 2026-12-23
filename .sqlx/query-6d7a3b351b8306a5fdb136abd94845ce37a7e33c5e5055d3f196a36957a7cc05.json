@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects set permalink_token = null, updated_at = now()\n                 where id = $1 and permalink_token is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d7a3b351b8306a5fdb136abd94845ce37a7e33c5e5055d3f196a36957a7cc05"
+}

@@ -1,0 +1,21 @@
+{% if permalink_section.can_manage %}
+<details class="permalink" id="permalink"{% if permalink_section.link.is_some() %} open{% endif %}>
+  <summary>Partager en lecture seule</summary>
+  {% if let Some(link) = permalink_section.link %}
+  <p>La description est visible par toute personne qui a le lien, avec la proposition et, pendant le vote, la participation seulement ; jamais la discussion ni aucun nom.</p>
+  <p class="actions-row">
+    <input type="text" readonly value="{{ link }}" aria-label="Lien de partage" id="permalink-url">
+    <button type="button" class="secondary" data-copy="permalink-url">Copier</button>
+  </p>
+  <form method="post" action="/subjects/{{ subject.id }}/permalink">
+    <button type="submit" name="action" value="revoke" class="secondary">Révoquer le lien</button>
+  </form>
+  {% else %}
+  <p>Un lien pour montrer ce sujet à quelqu'un sans compte, ou inviter à se connecter pour voter. Il montre le sujet, la proposition et, pendant le vote, la participation seulement ; jamais la discussion, les pièces jointes ni aucun nom.</p>
+  <form method="post" action="/subjects/{{ subject.id }}/permalink">
+    <button type="submit" name="action" value="enable" class="secondary">Activer le lien</button>
+    <p><small>La description est visible par toute personne qui a le lien : vérifiez qu'elle ne nomme personne. Vous pourrez révoquer le lien à tout moment.</small></p>
+  </form>
+  {% endif %}
+</details>
+{% endif %}

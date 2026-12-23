@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block referrer %}no-referrer{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block title %}Lien inactif{% endblock %}
+{% block content %}
+  <h1>Lien inactif</h1>
+  <p>Ce lien de partage n'existe pas ou a été révoqué.</p>
+  <p>Si vous êtes copropriétaire, <a href="/login">connectez-vous</a> pour retrouver ce sujet.</p>
+{% endblock %}

@@ -319,7 +319,9 @@ async fn serve(config: Config) -> anyhow::Result<()> {
         &shutdown,
     );
 
-    let state = app::AppState::new(db, config.base_domain.clone()).with_storage(storage);
+    let state = app::AppState::new(db, config.base_domain.clone())
+        .with_storage(storage)
+        .with_links(Links::from_config(&config));
     let served = app::serve(listener, app::router(state), shutdown.clone()).await;
     // Whatever stopped the server, background tasks stop with it.
     shutdown.cancel();
