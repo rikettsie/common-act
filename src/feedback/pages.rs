@@ -7,7 +7,7 @@ use axum::http::header::{HOST, REFERER};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 
-use super::{DAILY_LIMIT, FeedbackKind, internal_path, referer_path};
+use super::{DAILY_LIMIT, FeedbackKind, referer_path};
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::ids::{CommunityId, MembershipId};
@@ -18,6 +18,8 @@ use crate::routing::CurrentCommunity;
 
 /// The longest message.
 const MAX_CHARS: usize = 2000;
+/// The longest page description.
+const MAX_PAGE_CHARS: usize = 200;
 /// The shortest message.
 const MIN_CHARS: usize = 10;
 
@@ -100,6 +102,9 @@ pub(crate) async fn send_feedback_form(
             Err("Le message est trop court : dites-nous en un peu plus.")
         }
         Some(_) if body.chars().count() > MAX_CHARS => Err("Le message dépasse 2 000 caractères."),
+        Some(_) if form.from.trim().chars().count() > MAX_PAGE_CHARS => {
+            Err("La page concernée dépasse 200 caractères.")
+        }
         Some(kind) => Ok(kind),
     };
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
@@ -135,7 +140,7 @@ pub(crate) async fn send_feedback_form(
             kinds: FeedbackKind::ALL,
             kind,
             body: form.body,
-            from: internal_path(&form.from).unwrap_or_default(),
+            from: form.from,
             error: Some(error),
         },
     )
@@ -170,7 +175,7 @@ async fn store(
         membership as MembershipId,
         kind.as_str(),
         body,
-        internal_path(from)
+        Some(from.trim()).filter(|page| !page.is_empty())
     )
     .fetch_one(&mut *conn)
     .await

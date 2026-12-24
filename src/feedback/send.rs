@@ -97,7 +97,7 @@ pub async fn send_feedback<M: Mailer>(
         } else {
             ""
         },
-        from = row.from_path.as_deref().unwrap_or("inconnue"),
+        from = row.from_path.as_deref().unwrap_or("non précisée"),
         body = row.body,
     );
     let summary: String = row.body.chars().take(60).collect();

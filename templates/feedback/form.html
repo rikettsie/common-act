@@ -2,7 +2,7 @@
 {% block title %}Une idée ? Un problème ?{% endblock %}
 {% block content %}
   <h1>Une idée ? Un problème ?</h1>
-  <p>Ce message va à l'équipe de Common Act, <strong>pas au conseil syndical ni au Syndic</strong>. Pour la vie de l'immeuble, <a href="/subjects/new">proposez plutôt un sujet</a>.</p>
+  <p>Ce message sert à améliorer l'application et va à l'équipe de Common Act, <strong>pas au conseil syndical de l'immeuble, ni au Syndic</strong>. Pour la vie de l'immeuble, <a href="/subjects/new">proposez plutôt un sujet</a>.</p>
   <form method="post" action="/feedback" class="card">
     {% if let Some(error) = error %}<p role="alert" id="feedback-error">{{ error }}</p>{% endif %}
     <fieldset>
@@ -16,11 +16,12 @@
       <textarea id="body" name="body" rows="6" minlength="10" maxlength="2000" required{% if error.is_some() %} aria-invalid="true" aria-describedby="feedback-error"{% endif %}>{{ body }}</textarea>
       <small>Décrivez ce que vous faisiez et ce qui s'est passé, ou ce qui vous manque.</small>
     </p>
-    {% if !from.is_empty() %}
-    <p><small>Page concernée : {{ from }}</small></p>
-    <input type="hidden" name="from" value="{{ from }}">
-    {% endif %}
-    <p><small>Nous pourrons vous répondre à votre adresse e-mail. Le message est gardé un an.</small></p>
+    <p>
+      <label for="from">Page ou écran concerné (facultatif)</label>
+      <input id="from" name="from" maxlength="200" value="{{ from }}">
+      <small>Rempli avec la page d'où vous venez : corrigez-le si votre message concerne autre chose.</small>
+    </p>
+    <p><small>Nous pourrons vous répondre à votre adresse e-mail.</small></p>
     <button type="submit">Envoyer</button>
   </form>
 {% endblock %}
