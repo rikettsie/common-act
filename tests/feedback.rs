@@ -57,6 +57,10 @@ async fn signed_in_people_find_the_link_in_the_footer(db: PgPool) {
     assert_eq!(form.status, StatusCode::OK);
     assert!(form.body.contains("pas au conseil syndical"));
     assert!(form.body.contains("vous répondre"));
+    assert!(
+        form.body.contains("name=\"from\" maxlength=\"200\""),
+        "the page is a field the person may correct"
+    );
 }
 
 #[sqlx::test]
@@ -110,22 +114,38 @@ async fn a_refused_message_comes_back_with_what_was_typed(db: PgPool) {
     let no_kind = send(&db, alice, &[("body", "Un message assez long.")]).await;
     assert_eq!(no_kind.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(no_kind.body.contains("Un message assez long."));
-    let foreign = send(
+    let too_long = "x".repeat(201);
+    let long_page = send(
         &db,
         alice,
         &[
             ("kind", "other"),
             ("body", "Un message assez long."),
-            ("from", "https://evil.example"),
+            ("from", too_long.as_str()),
         ],
     )
     .await;
-    assert_eq!(foreign.status, StatusCode::OK);
+    assert_eq!(long_page.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let typed = send(
+        &db,
+        alice,
+        &[
+            ("kind", "other"),
+            ("body", "Un message assez long."),
+            ("from", "  la page des votes  "),
+        ],
+    )
+    .await;
+    assert_eq!(typed.status, StatusCode::OK);
     let from: Option<String> = sqlx::query_scalar("select from_path from feedback_messages")
         .fetch_one(&db)
         .await
         .unwrap();
-    assert_eq!(from, None, "only internal paths are kept");
+    assert_eq!(
+        from.as_deref(),
+        Some("la page des votes"),
+        "the page as typed"
+    );
     assert_eq!(messages(&db).await, 1);
 }
 

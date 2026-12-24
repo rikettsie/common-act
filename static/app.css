@@ -194,7 +194,10 @@
     color: var(--soft);
     font-size: .85rem;
   }
-  footer.site .bar { padding-block: 14px; display: block; }
+  footer.site .bar { padding-block: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; }
+  /* The source code link (SOURCE_CODE_URL): on the right of the footer on
+     wider screens, under it on phones. */
+  footer.site .source-link a { display: inline-flex; align-items: center; gap: 6px; }
   footer.site p { margin: 2px 0; }
   footer.site a { color: var(--soft); }
   footer.site .signature { display: flex; align-items: center; gap: 8px; }
@@ -209,9 +212,41 @@
   @media (prefers-color-scheme: dark) {
     .logo-line-only { filter: invert(1); }
   }
+  /* ——— Login page: the form beside a welcome panel ——— */
+  .login-layout { display: grid; gap: 20px; align-items: start; }
+  .login-layout h2 { margin-top: 0; }
+  .welcome-panel { margin: 0; }
+  .welcome-panel ul { padding-left: 1.2em; margin: 8px 0 0; }
+  .welcome-panel li { margin: 6px 0; }
+  .reassurance { list-style: none; padding: 0; margin: 14px 0; color: var(--soft); font-size: .92rem; }
+  .reassurance li { margin: 4px 0; padding-left: 1.3em; position: relative; }
+  .reassurance li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+  @media (min-width: 840px) {
+    .login-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  }
+
   /* ——— The platform home page (0046) ——— */
   .home { max-width: 62rem; margin-inline: auto; }
-  .hero { text-align: center; padding: 24px 0 32px; }
+  .hero { text-align: center; padding: 24px 0 32px; position: relative; isolation: isolate; }
+  /* A soft indigo and amber glow behind the header: warmth without touching the text. */
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 8% 18%;
+    z-index: -1;
+    background:
+      radial-gradient(circle at 38% 40%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 62%),
+      radial-gradient(circle at 64% 55%, color-mix(in srgb, var(--no) 34%, transparent), transparent 62%);
+    filter: blur(28px);
+  }
+  /* « agir en commun », underlined as with a highlighter. */
+  mark.marker {
+    color: inherit;
+    background: linear-gradient(176deg, transparent 52%, color-mix(in srgb, var(--no) 42%, transparent) 54%, color-mix(in srgb, var(--no) 42%, transparent) 90%, transparent 92%);
+    padding: 0 .12em;
+    border-radius: .25em;
+    box-decoration-break: clone;
+  }
   .hero .hero-logo { display: inline-block; margin-bottom: 8px; }
   .hero h1 { margin: 0; }
   .hero .tagline { font-family: var(--font-display); font-size: 1.3rem; color: var(--accent); margin: 4px 0 14px; }
@@ -222,11 +257,27 @@
   ol.steps .card { margin: 0; position: relative; }
   ol.steps svg { color: var(--accent); }
   ol.steps h3 { margin: 8px 0 4px; }
-  ol.steps h3::before { counter-increment: step; content: counter(step) ". "; color: var(--soft); }
+  ol.steps h3 { display: flex; align-items: center; gap: .45em; }
+  ol.steps h3::before {
+    counter-increment: step;
+    content: counter(step);
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.8em;
+    height: 1.8em;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: .85em;
+  }
   ol.steps p, .principles p, .audiences p { margin: 0; }
   .principles { display: grid; gap: 18px 28px; }
   .principles h3 { margin: 0 0 4px; font-size: 1.05rem; }
   .principles > div { border-left: 4px solid var(--no); padding-left: 14px; }
+  /* « .home section » sets the margins: say them all here to centre it. */
+  .home section.about { max-width: 42rem; margin: 0 auto 36px; text-align: center; }
+  .about p { margin: 0; }
   .audiences { display: grid; gap: 16px; }
   .audiences .card { margin: 0; }
   .audiences h2 { text-align: left; font-size: 1.15rem; margin-top: 0; }
@@ -362,6 +413,8 @@
   .attachment-name { overflow-wrap: anywhere; }
   .attachment-delete { margin: 0; }
   .register-filters p { margin: 0; }
+  /* The selects have a label above them, the button has none: line them up at the bottom. */
+  .register-filters .actions-row { align-items: flex-end; }
 
   /* ——— Subject history ——— */
   .history summary { cursor: pointer; font-weight: 700; }

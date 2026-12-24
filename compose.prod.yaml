@@ -61,6 +61,8 @@ services:
       ALERT_SMTP_URL: ${ALERT_SMTP_URL:-}
       # Feedback messages (0045): ALERT_TO when empty.
       FEEDBACK_TO: ${FEEDBACK_TO:-}
+      # Where the source code is published (0048): a band at the bottom of every page.
+      SOURCE_CODE_URL: ${SOURCE_CODE_URL:-}
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:

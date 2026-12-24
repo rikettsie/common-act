@@ -45,6 +45,9 @@ pub struct Config {
     pub alert_smtp_url: Option<SmtpUrl>,
     /// Who gets the feedback messages (0045); `alert_to` by default.
     pub feedback_to: Option<lettre::Address>,
+    /// Where this instance's source code is published, shown at the bottom
+    /// of every page; nothing is shown without it.
+    pub source_code_url: Option<String>,
 }
 
 /// The scheme of absolute links.
@@ -302,6 +305,20 @@ impl Config {
         let alert_to = optional_address("ALERT_TO")?;
         let alert_from = optional_address("ALERT_FROM")?;
         let feedback_to = optional_address("FEEDBACK_TO")?;
+        let source_code_url = lookup("SOURCE_CODE_URL")
+            .map(|url| url.trim().to_owned())
+            .filter(|url| !url.is_empty())
+            .map(|url| {
+                if url.starts_with("https://") && !url.contains(['"', '<', '>', ' ']) {
+                    Ok(url)
+                } else {
+                    Err(ConfigError::Invalid {
+                        name: "SOURCE_CODE_URL",
+                        expected: "an https:// URL",
+                    })
+                }
+            })
+            .transpose()?;
         let alert_smtp_url = lookup("ALERT_SMTP_URL")
             .filter(|url| !url.trim().is_empty())
             .map(|url| {
@@ -335,6 +352,7 @@ impl Config {
             alert_from,
             alert_smtp_url,
             feedback_to,
+            source_code_url,
         })
     }
 }

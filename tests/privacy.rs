@@ -34,6 +34,16 @@ async fn notice_is_readable_without_signing_in_and_names_the_controller(db: PgPo
 #[sqlx::test]
 async fn notice_names_the_processors_and_how_long_backups_keep_data(db: PgPool) {
     support::community(&db, "demo").await;
+    let without = get(&app(&db), "demo", "/privacy", None).await.body;
+    assert!(without.contains("Infomaniak") && without.contains("Scaleway"));
+    assert!(
+        !without.contains("auvegardes"),
+        "no backup mentioned while none runs"
+    );
+    sqlx::query("insert into ops_heartbeats (name, beat_at) values ('backup', now())")
+        .execute(&db)
+        .await
+        .unwrap();
     let body = get(&app(&db), "demo", "/privacy", None).await.body;
     for expected in [
         "Infomaniak",

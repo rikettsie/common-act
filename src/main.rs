@@ -396,6 +396,7 @@ fn alert_channel(config: &Config) -> anyhow::Result<Option<AlertChannel<SmtpMail
 
 async fn serve(config: Config) -> anyhow::Result<()> {
     common_act::telemetry::init(config.log_format).context("cannot initialize logging")?;
+    app::set_source_code_url(config.source_code_url.clone());
 
     let db = common_act::database::connect(&config)
         .await

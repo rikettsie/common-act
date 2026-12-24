@@ -7,8 +7,8 @@
   <header class="hero">
     {% call brand::logo(layout, 120, "hero-logo") %}{% endcall %}
     <h1>Common Act</h1>
-    <p class="tagline">Décider ensemble, agir en commun.</p>
-    <p class="lede">L'outil des copropriétaires et de leur conseil syndical pour proposer des sujets, en discuter, voter, et transmettre au Syndic ce qui a été décidé.</p>
+    <p class="tagline">Décider ensemble, <mark class="marker">agir en commun</mark>.</p>
+    <p class="lede">L'outil des copropriétaires et de leur conseil syndical pour proposer des sujets, en discuter, voter, transmettre au Syndic ce qui a été décidé, puis en suivre la réalisation.</p>
   </header>
 
   <section aria-labelledby="how-title">
@@ -54,9 +54,19 @@
       </div>
       <div>
         <h3>Un outil, pas une institution</h3>
-        <p>Géré bénévolement, il prépare l'assemblée générale sans la remplacer, et facilite le dialogue avec le Syndic.</p>
+        <p>Porté par un collectif bénévole, il prépare l'assemblée générale sans la remplacer, et facilite le dialogue avec le Syndic.</p>
       </div>
     </div>
+  </section>
+
+  <section class="about" aria-labelledby="about-title">
+    <h2 id="about-title">Qui porte Common Act ?</h2>
+    {#- The association is named as such once its RNA number is set (admin set-publisher). -#}
+    {% if association_is_registered() %}
+    <p>Common Act est porté par une association loi 1901, fondée par des copropriétaires bénévoles, membres d'un conseil syndical, qui voulaient un outil simple pour décider ensemble dans leur immeuble, sans publicité ni intérêt commercial. Elle fait vivre l'outil : maintenir le logiciel, accueillir les copropriétés qui le souhaitent et accompagner les conseils syndicaux.</p>
+    {% else %}
+    <p>Un collectif de copropriétaires bénévoles, membres d'un conseil syndical, qui voulaient un outil simple pour décider ensemble dans leur immeuble, sans publicité ni intérêt commercial. Une association loi 1901 est en cours de création pour le faire vivre : maintenir le logiciel, accueillir les copropriétés qui le souhaitent et accompagner les conseils syndicaux.</p>
+    {% endif %}
   </section>
 
   <section class="audiences" aria-label="Rejoindre Common Act">

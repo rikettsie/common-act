@@ -72,6 +72,9 @@ async fn the_home_page_says_what_common_act_is_for(db: PgPool) {
         "Comment ça marche",
         "tantièmes",
         "Nos principes",
+        "puis en suivre la réalisation",
+        "Qui porte Common Act",
+        "collectif",
         "Vous êtes copropriétaire",
         "Vous êtes au conseil syndical",
         r#"<meta name="description""#,
@@ -85,6 +88,10 @@ async fn the_home_page_says_what_common_act_is_for(db: PgPool) {
         "no contact before a publisher is set"
     );
     assert!(!body.contains("noindex"), "the home page may be indexed");
+    assert!(
+        !body.contains("Code source sur GitHub"),
+        "no source band until SOURCE_CODE_URL is set"
+    );
 }
 
 #[sqlx::test]
@@ -93,6 +100,18 @@ async fn the_home_page_offers_the_publishers_contact_once_set(db: PgPool) {
     set_publisher(&db, &publisher(), &admin).await.unwrap();
     let (_, body) = bare(&db, "/").await;
     assert!(body.contains("mailto:contact@example.org"), "{body}");
+    assert!(
+        body.contains("porté par une association loi 1901"),
+        "an RNA number names the association"
+    );
+
+    let no_rna = Publisher {
+        rna: None,
+        ..publisher()
+    };
+    set_publisher(&db, &no_rna, &admin).await.unwrap();
+    let (_, body) = bare(&db, "/").await;
+    assert!(body.contains("en cours de création"), "{body}");
 }
 
 #[sqlx::test]

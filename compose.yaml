@@ -48,6 +48,8 @@ services:
       MAIL_FROM_ADDRESS: notifications@localhost
       # Links in emails point at Caddy: https://<community>.localhost:8443
       PUBLIC_PORT: ${HTTPS_HOST_PORT:-8443}
+      # Optional: the « Code source sur GitHub » band (SOURCE_CODE_URL in .env).
+      SOURCE_CODE_URL: ${SOURCE_CODE_URL:-}
     volumes:
       - attachments:/var/lib/common-act/attachments
     depends_on:

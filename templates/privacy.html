@@ -25,13 +25,13 @@
   <p>Aucune donnée sensible n'est attendue. Restez factuels dans les sujets qui concernent des personnes identifiables, et préférez alors les sujets privés.</p>
 
   <h2>Finalité et base légale</h2>
-  <p>L'outil sert à faciliter la concertation et la prise de décision entre copropriétaires, à tenir le registre des décisions et à transmettre les décisions au Syndic. La base légale est l'<strong>intérêt légitime</strong> des copropriétaires à s'organiser (article 6.1.f du RGPD). Votre adresse provient des fichiers de la copropriété ; vous pouvez refuser l'invitation, et nous ne vous contacterons plus.</p>
+  <p>L'outil sert à faciliter la concertation et la prise de décision entre copropriétaires, à tenir le registre des décisions et à transmettre les décisions au Syndic. La base légale est l'<strong>intérêt légitime</strong> des copropriétaires à s'organiser (article 6.1.f du RGPD). Votre adresse provient des fichiers de la copropriété ; vous pouvez refuser l'invitation, et l'outil ne vous contactera plus.</p>
 
   <h2>Destinataires</h2>
   <ul>
     <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
     <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
-    <li>Deux sous-traitants, qui agissent pour le compte du responsable : l'hébergeur, Infomaniak, en Suisse (pays que l'Union européenne reconnaît comme offrant une protection adéquate des données personnelles) ; et Scaleway, en France, qui envoie les e-mails et conserve les sauvegardes, chiffrées avant de quitter le serveur : Scaleway ne peut pas les lire.</li>
+    <li>Des prestataires techniques, qui travaillent pour le compte du responsable : l'hébergeur, Infomaniak, en Suisse (pays que l'Union européenne reconnaît comme offrant une protection adéquate des données personnelles), où se trouvent l'application et ses données ; et Scaleway, en France, qui achemine les e-mails{% if backups %} et conserve les sauvegardes, chiffrées avant de quitter le serveur : Scaleway ne peut pas les lire{% endif %}.</li>
   </ul>
   <p>Aucun outil de mesure d'audience, aucun pixel de suivi dans les e-mails, aucun cookie tiers. Le seul cookie est celui de la session, strictement nécessaire à la connexion.</p>
 
@@ -43,7 +43,7 @@
     <li>Registre des décisions : tant que la copropriété utilise l'outil.</li>
     <li>Sujets abandonnés : deux ans après l'abandon.</li>
     <li>Invitation sans réponse : une seule relance ; le lien expire après 14 jours, et plus aucun contact ensuite.</li>
-    <li>Sauvegardes chiffrées : une par jour, gardée 30 jours, et une par mois, gardée un an. Une donnée effacée disparaît des sauvegardes à ces échéances.</li>
+    {% if backups %}<li>Sauvegardes chiffrées : une par jour, gardée 30 jours, et une par mois, gardée un an. Une donnée effacée disparaît des sauvegardes à ces échéances.</li>{% endif %}
     <li>Messages envoyés à l'équipe de Common Act par « Une idée ? Un problème ? » : un an. Ils ne vont pas au conseil syndical ; si votre compte est supprimé, ils ne sont plus rattachés à vous.</li>
     <li>Lien de connexion : 15 minutes, usage unique. Liens de vote : jusqu'à la clôture du scrutin.</li>
     <li>Journaux techniques : six mois.</li>
@@ -54,5 +54,5 @@
   <p>Écrivez au responsable du traitement{% if let Some(controller) = controller %} (<a href="mailto:{{ controller.email }}">{{ controller.email }}</a>){% endif %} : une réponse vous est apportée sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">www.cnil.fr</a>).</p>
 
   <h2>Sécurité</h2>
-  <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action ; sauvegardes chiffrées en France.</p>
+  <p>Connexion par lien envoyé par e-mail, sans mot de passe ; sessions limitées dans le temps ; connexions chiffrées ; liens à usage unique confirmés sur une page avant toute action{% if backups %} ; sauvegardes chiffrées en France{% endif %}.</p>
 {% endblock %}
