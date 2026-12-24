@@ -153,6 +153,12 @@ just deploy vX.Y.Z     # copy, back up, migrate, start, check health; rolls back
 | `just psql-prod` | A psql shell on the production database. |
 | `just lint-ops` | Shellcheck on `ops/*.sh` and validation of both compose files, as CI does. |
 
+## Contributing
+
+Contributions are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security issue, please do not open a public issue: see [`SECURITY.md`](SECURITY.md).
+
 ## License
 
-To be decided.
+Common Act is free software, under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). You may use, study, modify and share it; if you run a modified version as an online service, you must offer its source code to its users, for instance with the `SOURCE_CODE_URL` setting, which shows a link at the bottom of every page.
+
+The name « Common Act » and its logo are not covered by the licence: a modified version offered to others should carry another name, so that people know which service they use.

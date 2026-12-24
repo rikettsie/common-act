@@ -4,6 +4,7 @@ version = "0.11.0"
 edition = "2024"
 rust-version = "1.94"
 description = "Help co-owners of a building decide together and see their decisions through."
+license = "AGPL-3.0-or-later"
 publish = false
 
 [dependencies]
