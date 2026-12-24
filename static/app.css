@@ -227,7 +227,8 @@
   .principles { display: grid; gap: 18px 28px; }
   .principles h3 { margin: 0 0 4px; font-size: 1.05rem; }
   .principles > div { border-left: 4px solid var(--no); padding-left: 14px; }
-  .about { max-width: 42rem; margin-inline: auto; text-align: center; }
+  /* « .home section » sets the margins: say them all here to centre it. */
+  .home section.about { max-width: 42rem; margin: 0 auto 36px; text-align: center; }
   .about p { margin: 0; }
   .audiences { display: grid; gap: 16px; }
   .audiences .card { margin: 0; }
