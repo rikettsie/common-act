@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/rikettsie/common-act/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* **cs:** protect changes to the conseil syndical ([77c5b85](https://github.com/rikettsie/common-act/commit/77c5b8594a66027230f2a192415acc936de0acd8))
+* say what Common Act is for on the platform's home page ([667a86e](https://github.com/rikettsie/common-act/commit/667a86e683ab0bd2d92559e2123e49953bae5232))
+
+
+### Bug Fixes
+
+* better elements and details on pages ([885cd90](https://github.com/rikettsie/common-act/commit/885cd900b66ecd45e30aa64f3b44774b6db0510f))
+* make several lookup details warmer and better wordings ([a8431cf](https://github.com/rikettsie/common-act/commit/a8431cfd5ac20034bcab66cf5c4327c12d7fec39))
+* **subjects:** give the search and filter chips 10 px corners ([46dd636](https://github.com/rikettsie/common-act/commit/46dd636e476a5266fbdce416a67526274cd54f9f))
+
 ## [0.10.0](https://github.com/rikettsie/common-act/compare/v0.9.0...v0.10.0) (2026-12-23)
 
 
