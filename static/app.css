@@ -381,6 +381,8 @@
   .attachment-name { overflow-wrap: anywhere; }
   .attachment-delete { margin: 0; }
   .register-filters p { margin: 0; }
+  /* The selects have a label above them, the button has none: line them up at the bottom. */
+  .register-filters .actions-row { align-items: flex-end; }
 
   /* ——— Subject history ——— */
   .history summary { cursor: pointer; font-weight: 700; }
