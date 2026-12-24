@@ -48,6 +48,9 @@ pub struct Config {
     /// Where this instance's source code is published, shown at the bottom
     /// of every page; nothing is shown without it.
     pub source_code_url: Option<String>,
+    /// Whether to send to the domains reserved for testing (`.test`…):
+    /// `true` in development only, where Mailpit catches everything.
+    pub deliver_to_test_domains: bool,
 }
 
 /// The scheme of absolute links.
@@ -305,6 +308,17 @@ impl Config {
         let alert_to = optional_address("ALERT_TO")?;
         let alert_from = optional_address("ALERT_FROM")?;
         let feedback_to = optional_address("FEEDBACK_TO")?;
+        let deliver_to_test_domains =
+            match lookup("DELIVER_TO_TEST_DOMAINS").as_deref().map(str::trim) {
+                None | Some("" | "false") => false,
+                Some("true") => true,
+                Some(_) => {
+                    return Err(ConfigError::Invalid {
+                        name: "DELIVER_TO_TEST_DOMAINS",
+                        expected: "either \"true\" or \"false\"",
+                    });
+                }
+            };
         let source_code_url = lookup("SOURCE_CODE_URL")
             .map(|url| url.trim().to_owned())
             .filter(|url| !url.is_empty())
@@ -353,6 +367,7 @@ impl Config {
             alert_smtp_url,
             feedback_to,
             source_code_url,
+            deliver_to_test_domains,
         })
     }
 }
