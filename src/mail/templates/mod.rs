@@ -28,6 +28,9 @@ pub enum FooterKind {
     /// The invitation, whose body already presents the tool and links to
     /// the privacy notice: only « ne transférez pas ».
     Invitation,
+    /// Sent by the platform, outside any community (the test email): no
+    /// community, no privacy notice to link to.
+    Platform,
 }
 
 /// The footer's content.
@@ -120,6 +123,14 @@ mod tests {
     }
 
     const DO_NOT_FORWARD: &str = "Ne transférez pas cet e-mail";
+
+    #[test]
+    fn the_platform_footer_links_to_no_privacy_notice() {
+        let email = render(FooterKind::Platform);
+        assert!(!email.text.contains("/privacy"));
+        assert!(!email.html.contains("/privacy"));
+        assert!(email.text.contains("Common Act"));
+    }
 
     #[test]
     fn personal_links_footer_warns_against_forwarding() {

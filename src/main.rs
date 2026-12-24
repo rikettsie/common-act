@@ -428,9 +428,9 @@ async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
         .parse()
         .with_context(|| format!("{address:?} is not an email address"))?;
     let footer = Footer {
-        kind: FooterKind::NoPersonalLinks,
-        community_name: "la copropriété".to_owned(),
-        privacy_url: format!("https://{}/privacy", config.base_domain.as_str()),
+        kind: FooterKind::Platform,
+        community_name: String::new(),
+        privacy_url: String::new(),
     };
     let email = test_email(to, &footer).context("cannot render the test email")?;
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
