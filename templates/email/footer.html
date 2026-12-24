@@ -10,4 +10,6 @@
       <p>Ne transférez pas cet e-mail : les liens qu'il contient sont personnels.</p>
 {%- when FooterKind::Syndic -%}
       <p>Envoyé via Common Act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.</p>
+{%- when FooterKind::Platform -%}
+      <p>Envoyé par Common Act.</p>
 {%- endmatch %}

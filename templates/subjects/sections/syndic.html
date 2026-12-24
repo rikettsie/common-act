@@ -38,19 +38,3 @@
   {% endif %}
 </section>
 {% endif %}
-{% if syndic_section.can_show %}
-<details class="show-to-syndic"{% if extras.show_error.is_some() %} open{% endif %}>
-  <summary>Montrer au Syndic</summary>
-  {% if syndic_section.has_contact %}
-  <form method="post" action="/subjects/{{ subject.id }}/show-to-syndic">
-    <p>Pour l'informer, sans rien lui demander : par exemple, qu'un devis qu'il avait proposé a été refusé. Il recevra un e-mail et verra ce sujet dans l'application : la description, la proposition et les résultats des votes, votre message, et un fil d'échanges avec lui. <strong>Il ne verra jamais la discussion entre copropriétaires</strong>, ni qui a voté quoi.</p>
-    <label for="show-message">Message au Syndic (facultatif)</label>
-    <textarea id="show-message" name="message" rows="3" maxlength="2000"{% if extras.show_error.is_some() %} aria-invalid="true" aria-describedby="show-error"{% endif %}>{{ extras.show_draft }}</textarea>
-    {% if let Some(error) = extras.show_error %}<p role="alert" id="show-error">{{ error }}</p>{% endif %}
-    <button type="submit" class="secondary">Montrer au Syndic</button>
-  </form>
-  {% else %}
-  <p>Ajoutez d'abord un contact du Syndic dans les <a href="/settings">réglages</a>.</p>
-  {% endif %}
-</details>
-{% endif %}

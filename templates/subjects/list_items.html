@@ -1,6 +1,6 @@
 {#- The list's items, and the « Afficher plus » link that htmx replaces with the next ones. -#}
 {%- for subject in subjects %}
-    <li class="subject card">
+    <li class="subject card status-{{ subject.badge.style }}">
       <a class="title" href="/subjects/{{ subject.id }}">{{ subject.title }}</a>
       <p class="meta">
         <span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span>

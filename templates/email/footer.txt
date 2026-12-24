@@ -10,4 +10,6 @@ Note d'information sur vos données : {{ footer.privacy_url }}
 Ne transférez pas cet e-mail : les liens qu'il contient sont personnels.
 {%- when FooterKind::Syndic -%}
 Envoyé via Common Act, l'outil de concertation des copropriétaires de {{ footer.community_name }}.
+{%- when FooterKind::Platform -%}
+Envoyé par Common Act.
 {%- endmatch %}

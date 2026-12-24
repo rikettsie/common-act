@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with matching as (\n               select s.id from subjects s\n               where s.community_id = $1\n                 and can_see_subject(s.id, $2, $3)\n                 and s.status = any($4)\n                 and ($5::text is null\n                      or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $5)\n                      or word_similarity(lower(immutable_unaccent($5)), s.search_text) >= $7)\n           )\n           select null::text as tag,\n                  (select count(*) from matching m\n                   where $6::text is null\n                      or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id\n                                 where st.subject_id = m.id and t.name = $6::text::citext))\n                      as \"count!\"\n           union all\n           (select t.name::text, count(*)\n            from matching m\n            join subject_tags st on st.subject_id = m.id\n            join tags t on t.id = st.tag_id\n            group by t.name\n            order by count(*) desc, t.name)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tag",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        {
+          "Custom": {
+            "name": "subject_status[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "subject_status",
+                  "kind": {
+                    "Enum": [
+                      "pending",
+                      "open",
+                      "decided",
+                      "handed_to_syndic",
+                      "acknowledged",
+                      "done",
+                      "closed",
+                      "abandoned",
+                      "withdrawn"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Float4"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5f5b4d90a25bf3c5138b5d1e198ca6f67a111808a1d04a2cd78a0f8bcd63949a"
+}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ subject.title }}{% endblock %}
 {% block content %}
-  <p><a href="/subjects">Sujets</a></p>
+  <p class="breadcrumb"><a href="/subjects">← Sujets</a></p>
   <h1>{{ subject.title }}</h1>
   <p class="meta">
     <span class="badge {{ badge.style }}">{{ badge.label }}</span>
@@ -11,6 +11,10 @@
     {% if let Some(date) = subject.edited_on %}<span>modifié le {{ date }}</span>{% endif %}
     {% if can_edit %}<a href="/subjects/{{ subject.id }}/edit">Modifier mon sujet</a>{% endif %}
   </p>
+  {% include "subjects/sections/tags.html" %}
+  <div class="card prose description">
+    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+  </div>
   <ol class="progress" aria-label="Avancement du sujet">
     {% for step in progress %}
     <li class="step {{ step.state.class() }}"{% if step.state.is_current() %} aria-current="step"{% endif %}>
@@ -20,14 +24,9 @@
     </li>
     {% endfor %}
   </ol>
-  {% include "subjects/sections/tags.html" %}
-  <div class="card prose">
-    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
-  </div>
   {% include "subjects/sections/ending_status.html" %}
   {% include "subjects/sections/poll.html" %}
   {% include "subjects/sections/syndic.html" %}
-  {% include "subjects/sections/permalink.html" %}
   {% if poll_section.can_open %}
   <p><a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a></p>
   {% endif %}
@@ -50,18 +49,23 @@
 
   {% include "subjects/sections/participants.html" %}
 
-  {% if !history.is_empty() %}
-  <details class="history card" id="history">
-    <summary>Historique du sujet</summary>
-    <ol class="timeline">
-      {% for entry in history %}
-      <li><span class="date">{{ entry.date }}</span> <span>{{ entry.sentence }}</span>{% if let Some(who) = entry.actor %} <span class="who">— {{ who }}</span>{% endif %}</li>
-      {% endfor %}
-    </ol>
-  </details>
-  {% endif %}
-
   {% include "subjects/sections/discussion.html" %}
 
   {% include "subjects/sections/syndic_thread.html" %}
+
+  <section class="more-actions" aria-labelledby="more-actions-title">
+    <h2 id="more-actions-title">Autres actions</h2>
+    {% include "subjects/sections/syndic_show.html" %}
+    {% include "subjects/sections/permalink.html" %}
+    {% if !history.is_empty() %}
+    <details class="history card" id="history">
+      <summary>Historique du sujet</summary>
+      <ol class="timeline">
+        {% for entry in history %}
+        <li><span class="date">{{ entry.date }}</span> <span>{{ entry.sentence }}</span>{% if let Some(who) = entry.actor %} <span class="who">— {{ who }}</span>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </details>
+    {% endif %}
+  </section>
 {% endblock %}
