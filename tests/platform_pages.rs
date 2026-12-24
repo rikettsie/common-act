@@ -88,6 +88,10 @@ async fn the_home_page_says_what_common_act_is_for(db: PgPool) {
         "no contact before a publisher is set"
     );
     assert!(!body.contains("noindex"), "the home page may be indexed");
+    assert!(
+        !body.contains("Code source sur GitHub"),
+        "no source band until SOURCE_CODE_URL is set"
+    );
 }
 
 #[sqlx::test]

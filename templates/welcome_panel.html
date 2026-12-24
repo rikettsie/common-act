@@ -1,0 +1,10 @@
+{#- What a member can do here: beside the login form, and on the community's home for a visitor. -#}
+<section class="welcome-panel card" aria-labelledby="welcome-title">
+  <h2 id="welcome-title">Bienvenue dans l'espace de {{ community_name }}</h2>
+  {% for paragraph in welcome %}<p>{{ paragraph }}</p>{% endfor %}
+  <ul>
+    <li><strong>Proposez</strong> un sujet pour l'immeuble : une fuite, des travaux, une idée.</li>
+    <li><strong>Donnez votre avis</strong> et <strong>votez</strong> au nom de votre foyer.</li>
+    <li><strong>Suivez</strong> ce que le conseil syndical transmet au Syndic, jusqu'à la réalisation.</li>
+  </ul>
+</section>

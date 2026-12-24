@@ -24,6 +24,7 @@ use crate::jobs::job::{Job, LoginLinkEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::security::token::SecretToken;
+use crate::settings::identity::welcome_paragraphs;
 
 /// Login emails allowed per address, per community and per [`LOGIN_WINDOW`].
 pub const MAX_LINKS_PER_ADDRESS: i64 = 5;
@@ -45,6 +46,8 @@ pub(crate) fn routes() -> Router<AppState> {
 struct RequestPage<'a> {
     layout: Layout,
     community_name: &'a str,
+    /// The CS's welcome text, as paragraphs.
+    welcome: Vec<String>,
     email: &'a str,
     error: Option<&'a str>,
 }
@@ -60,9 +63,15 @@ fn page(template: &impl Template) -> Result<Response, AppError> {
     Ok(Html(template.render().map_err(AppError::internal)?).into_response())
 }
 
-async fn login_form(community: CurrentCommunity) -> Result<Response, AppError> {
+async fn login_form(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+) -> Result<Response, AppError> {
     page(&RequestPage {
         community_name: &community.name,
+        welcome: welcome_paragraphs(&state.db, community.id)
+            .await
+            .map_err(AppError::internal)?,
 
         layout: Layout::visitor(&community, Section::Login),
         email: "",
@@ -87,6 +96,9 @@ async fn request_link(
     if email.parse::<lettre::Address>().is_err() {
         return page(&RequestPage {
             community_name: &community.name,
+            welcome: welcome_paragraphs(&state.db, community.id)
+                .await
+                .map_err(AppError::internal)?,
 
             layout: Layout::visitor(&community, Section::Login),
             email,

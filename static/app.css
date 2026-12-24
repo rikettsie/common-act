@@ -209,6 +209,24 @@
   @media (prefers-color-scheme: dark) {
     .logo-line-only { filter: invert(1); }
   }
+  /* ——— Login page: the form beside a welcome panel ——— */
+  .login-layout { display: grid; gap: 20px; align-items: start; }
+  .login-layout h2 { margin-top: 0; }
+  .welcome-panel { margin: 0; }
+  .welcome-panel ul { padding-left: 1.2em; margin: 8px 0 0; }
+  .welcome-panel li { margin: 6px 0; }
+  .reassurance { list-style: none; padding: 0; margin: 14px 0; color: var(--soft); font-size: .92rem; }
+  .reassurance li { margin: 4px 0; padding-left: 1.3em; position: relative; }
+  .reassurance li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+  @media (min-width: 840px) {
+    .login-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  }
+
+  /* ——— Source code band, above the footer (SOURCE_CODE_URL) ——— */
+  .source-band { text-align: center; padding: 10px var(--gutter); border-top: 1px solid var(--line); font-size: .92rem; }
+  .source-band a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+  .source-band a:hover { text-decoration: underline; }
+
   /* ——— The platform home page (0046) ——— */
   .home { max-width: 62rem; margin-inline: auto; }
   .hero { text-align: center; padding: 24px 0 32px; }

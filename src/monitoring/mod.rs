@@ -65,6 +65,23 @@ pub async fn record_heartbeat(
     Ok(())
 }
 
+/// Whether backups run: one succeeded in the last eight days. Backups are
+/// optional (`ops/backup.sh` does nothing without a bucket), and the
+/// privacy notice mentions them only when they run.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub async fn backups_running(db: &PgPool) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"select exists (select 1 from ops_heartbeats
+                          where name = 'backup' and beat_at > now() - interval '8 days')
+           as "running!""#
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// Something wrong right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]

@@ -76,6 +76,14 @@ impl AppState {
     }
 }
 
+/// Sets where this instance's source code is published, shown at the bottom
+/// of every page; without it, nothing is shown. Only the first call counts.
+pub fn set_source_code_url(url: Option<String>) {
+    if let Some(url) = url {
+        crate::layout::set_source_code_url(url);
+    }
+}
+
 /// Builds the application's router with all routes and middleware.
 pub fn router(state: AppState) -> Router {
     Router::new()

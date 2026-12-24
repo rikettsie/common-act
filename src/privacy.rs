@@ -25,6 +25,8 @@ struct PrivacyPage {
     layout: Layout,
     community_name: String,
     controller: Option<DataController>,
+    /// Whether backups run, so the notice mentions them only then.
+    backups: bool,
 }
 
 /// The data controller of `community`, if the platform admin has named one.
@@ -68,6 +70,9 @@ pub(crate) async fn privacy_page(
         layout,
         community_name: community.name,
         controller,
+        backups: crate::monitoring::backups_running(&state.db)
+            .await
+            .map_err(AppError::internal)?,
     };
     Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }

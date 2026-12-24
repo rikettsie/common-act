@@ -3,8 +3,11 @@
 {% block content %}
   <h1>{{ name }}</h1>
   <p class="lede">Espace de concertation des copropriétaires.</p>
-  {% for paragraph in welcome %}<p>{{ paragraph }}</p>{% endfor %}
   {% if layout.signed_in_as.is_none() %}
+  {% let community_name = name.as_str() %}
+  {% include "welcome_panel.html" %}
   <p><a class="button primary" href="/login">Se connecter</a></p>
+  {% else %}
+  {% for paragraph in welcome %}<p>{{ paragraph }}</p>{% endfor %}
   {% endif %}
 {% endblock %}

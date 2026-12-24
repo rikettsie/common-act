@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select 1 from ops_heartbeats\n                          where name = 'backup' and beat_at > now() - interval '8 days')\n           as \"running!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "running!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b8e3c65d1a12cc4d6d0c6a2d99cae94c697705ef860e68e025ae9b1e61c25dad"
+}

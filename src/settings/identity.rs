@@ -246,6 +246,24 @@ pub(crate) async fn save_identity(
 }
 
 /// The welcome text as paragraphs: blank lines separate them.
+/// The welcome text the CS wrote for `community`, as paragraphs.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn welcome_paragraphs(
+    db: &sqlx::PgPool,
+    community: crate::domain::ids::CommunityId,
+) -> Result<Vec<String>, sqlx::Error> {
+    let welcome = sqlx::query_scalar!(
+        "select welcome_text from communities where id = $1",
+        community as crate::domain::ids::CommunityId
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(welcome.as_deref().map(paragraphs).unwrap_or_default())
+}
+
 pub(crate) fn paragraphs(text: &str) -> Vec<String> {
     text.replace("\r\n", "\n")
         .split("\n\n")

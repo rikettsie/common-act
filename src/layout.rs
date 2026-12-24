@@ -48,6 +48,19 @@ pub(crate) struct Layout {
     /// Whether the footer links to the platform's legal and privacy pages
     /// (the bare domain's own pages; not the error pages of unknown hosts).
     pub(crate) platform_links: bool,
+    /// Where this instance's source code is published, if it is.
+    pub(crate) source_code_url: Option<&'static str>,
+}
+
+/// Where this instance's source code is published (`SOURCE_CODE_URL`), set
+/// once at startup.
+static SOURCE_CODE_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Sets where this instance's source code is published, shown at the
+/// bottom of every page. The AGPL asks an online service to offer its
+/// source code to its users. Only the first call counts.
+pub(crate) fn set_source_code_url(url: String) {
+    let _already_set = SOURCE_CODE_URL.set(url);
 }
 
 impl Layout {
@@ -62,6 +75,7 @@ impl Layout {
             htmx: htmx_url(),
             version: APP_VERSION,
             platform_links: false,
+            source_code_url: SOURCE_CODE_URL.get().map(String::as_str),
         }
     }
 
