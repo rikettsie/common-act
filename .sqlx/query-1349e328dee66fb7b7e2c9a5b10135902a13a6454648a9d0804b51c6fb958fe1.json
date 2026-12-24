@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.first_name, u.last_name, to_char(c.ag_date, 'DD/MM/YYYY') as \"designated_on!\",\n                  to_char((now() at time zone 'Europe/Paris')::date, 'YYYY-MM-DD') as \"today!\"\n           from cs_mandates c\n           join memberships m on m.id = c.membership_id\n           join users u on u.id = m.user_id\n           where c.community_id = $1 and c.membership_id = $2 and c.ended_on is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "designated_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "today!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "1349e328dee66fb7b7e2c9a5b10135902a13a6454648a9d0804b51c6fb958fe1"
+}

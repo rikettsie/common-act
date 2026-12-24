@@ -5,9 +5,11 @@
 
 use std::collections::HashSet;
 
+use askama::Template;
 use axum::Form;
 use axum::extract::State;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
 use time::Date;
@@ -20,7 +22,9 @@ use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
 use crate::lots::list::display_name;
 
-use super::page::render_cs_page;
+use crate::layout::{Layout, Section};
+
+use super::page::current_mandates;
 
 /// A person who can be designated: an active owner or co-member.
 pub(crate) struct Candidate {
@@ -74,6 +78,10 @@ pub(crate) struct AssemblyForm {
     pub(crate) ag_date: String,
     pub(crate) members: Vec<String>,
     pub(crate) written_mandate: bool,
+    /// Sent by « Confirmer » on the summary.
+    confirm: bool,
+    /// Sent by « Corriger » on the summary.
+    edit: bool,
 }
 
 impl AssemblyForm {
@@ -84,6 +92,8 @@ impl AssemblyForm {
                 "ag_date" => form.ag_date = value,
                 "member" => form.members.push(value),
                 "written_mandate" => form.written_mandate = true,
+                "confirm" => form.confirm = value == "yes",
+                "action" => form.edit = value == "edit",
                 _ => {}
             }
         }
@@ -97,7 +107,145 @@ impl AssemblyForm {
     }
 }
 
-/// `POST /cs/assembly`.
+#[derive(Template)]
+#[template(path = "cs/assembly.html")]
+struct AssemblyPage {
+    layout: Layout,
+    candidates: Vec<Candidate>,
+    form: AssemblyForm,
+    errors: Vec<String>,
+}
+
+/// What recording the AG will do, shown before anything is written.
+#[derive(Template)]
+#[template(path = "cs/assembly_summary.html")]
+struct SummaryPage {
+    layout: Layout,
+    form: AssemblyForm,
+    /// « 12/06/2026 ».
+    ag_on: String,
+    change: AssemblyChange,
+}
+
+/// What an AG changes, by person.
+struct AssemblyChange {
+    /// Their mandate ends and they are not designated again.
+    leaving: Vec<String>,
+    /// Their mandate ends and a new one starts on the AG's date.
+    renewed: Vec<String>,
+    /// Designated again by the AG their mandate comes from: nothing changes.
+    kept: Vec<String>,
+    /// Not on the CS until now.
+    joining: Vec<String>,
+}
+
+/// The AG form, as typed (current members ticked on first display), and
+/// why it was refused.
+async fn render_form(
+    state: &AppState,
+    cs: &CsMember,
+    form: Option<AssemblyForm>,
+    errors: Vec<String>,
+) -> Result<Response, AppError> {
+    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
+    let candidates = candidates(&mut conn, cs.community.id)
+        .await
+        .map_err(AppError::internal)?;
+    let form = match form {
+        Some(form) => form,
+        None => AssemblyForm {
+            members: current_mandates(&mut conn, cs.community.id)
+                .await
+                .map_err(AppError::internal)?
+                .iter()
+                .map(|member| member.membership_id.to_string())
+                .collect(),
+            ..AssemblyForm::default()
+        },
+    };
+    let status = if errors.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::UNPROCESSABLE_ENTITY
+    };
+    let page = AssemblyPage {
+        layout: Layout::member(&cs.community, &cs.user, true, Section::Cs),
+        candidates,
+        form,
+        errors,
+    };
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// `GET /cs/assembly`.
+pub(crate) async fn assembly_page(
+    State(state): State<AppState>,
+    cs: CsMember,
+) -> Result<Response, AppError> {
+    render_form(&state, &cs, None, Vec::new()).await
+}
+
+/// What `assembly` will do, by person: who leaves, who is renewed, who
+/// keeps their mandate (same AG) and who joins.
+async fn summary(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    assembly: &CheckedAssembly,
+    people: &[Candidate],
+) -> Result<AssemblyChange, AppError> {
+    let current = sqlx::query!(
+        r#"select membership_id as "membership_id: MembershipId", ag_date from cs_mandates
+           where community_id = $1 and ended_on is null"#,
+        community as CommunityId
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(AppError::internal)?;
+    let name = |membership: MembershipId| {
+        people
+            .iter()
+            .find(|person| person.membership_id == membership)
+            .map_or_else(
+                || "(membre retiré)".to_owned(),
+                |person| person.name.clone(),
+            )
+    };
+    let kept_ids: Vec<MembershipId> = current
+        .iter()
+        .filter(|mandate| {
+            mandate.ag_date == assembly.ag_date
+                && assembly.designated.contains(&mandate.membership_id)
+        })
+        .map(|mandate| mandate.membership_id)
+        .collect();
+    let in_office: Vec<MembershipId> = current
+        .iter()
+        .map(|mandate| mandate.membership_id)
+        .collect();
+    let names = |ids: &mut dyn Iterator<Item = &MembershipId>| ids.map(|id| name(*id)).collect();
+    Ok(AssemblyChange {
+        leaving: names(
+            &mut in_office
+                .iter()
+                .filter(|id| !assembly.designated.contains(id)),
+        ),
+        renewed: names(
+            &mut in_office
+                .iter()
+                .filter(|id| assembly.designated.contains(id) && !kept_ids.contains(id)),
+        ),
+        kept: names(&mut kept_ids.iter()),
+        joining: names(
+            &mut assembly
+                .designated
+                .iter()
+                .filter(|id| !in_office.contains(id)),
+        ),
+    })
+}
+
+/// `POST /cs/assembly`: checks the form and shows what recording it will
+/// do; « Confirmer » records it, « Corriger » goes back to the form.
 pub(crate) async fn record_assembly(
     State(state): State<AppState>,
     cs: CsMember,
@@ -116,13 +264,31 @@ pub(crate) async fn record_assembly(
     let people = candidates(&mut tx, cs.community.id)
         .await
         .map_err(AppError::internal)?;
+    if form.edit {
+        drop(tx);
+        return render_form(&state, &cs, Some(form), Vec::new()).await;
+    }
     let checked = match check(&mut tx, cs.community.id, &form, &people).await? {
         Ok(checked) => checked,
         Err(errors) => {
             drop(tx);
-            return render_cs_page(&state, cs, Some(form), errors).await;
+            return render_form(&state, &cs, Some(form), errors).await;
         }
     };
+    if !form.confirm {
+        let change = summary(&mut tx, cs.community.id, &checked, &people).await?;
+        drop(tx);
+        let page = SummaryPage {
+            layout: Layout::member(&cs.community, &cs.user, true, Section::Cs),
+            ag_on: checked
+                .ag_date
+                .format(format_description!("[day]/[month]/[year]"))
+                .map_err(AppError::internal)?,
+            form,
+            change,
+        };
+        return Ok(Html(page.render().map_err(AppError::internal)?).into_response());
+    }
     apply(&mut tx, cs.community.id, cs.user.user_id, &checked).await?;
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!(

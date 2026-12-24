@@ -31,15 +31,7 @@ fn households(count: i64) -> String {
 
 /// « Foyer d'Alice Martin », « Foyer de Bob Durand ».
 fn household_of(name: &str) -> String {
-    let elided = name
-        .chars()
-        .next()
-        .is_some_and(|first| "AEIOUYÀÂÉÈÊÎÏÔÛÜaeiouyàâéèêîïôûüHh".contains(first));
-    if elided {
-        format!("Foyer d'{name}")
-    } else {
-        format!("Foyer de {name}")
-    }
+    format!("Foyer {}", crate::lots::list::of_name(name))
 }
 
 /// One choice's total in the partial results.

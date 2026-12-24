@@ -3,12 +3,11 @@
 
 use askama::Template;
 use axum::extract::State;
-use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use sqlx::PgConnection;
 
 use crate::app::AppState;
-use crate::auth::cs_member::{CsMember, has_cs_mandate};
+use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
 use crate::domain::enums::MembershipRole;
 use crate::domain::ids::{CommunityId, MembershipId};
@@ -16,8 +15,6 @@ use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
-
-use super::assembly::{AssemblyForm, Candidate, candidates};
 
 /// A current CS member.
 pub(crate) struct CurrentMandate {
@@ -42,11 +39,6 @@ struct CsPage {
     members: Vec<CurrentMandate>,
     viewer_is_cs: bool,
     history: Vec<PastMandate>,
-    /// For the CS: who can be designated.
-    candidates: Vec<Candidate>,
-    /// The AG form, as typed (current members ticked on first display).
-    form: AssemblyForm,
-    errors: Vec<String>,
 }
 
 /// The current CS members of `community`, by name.
@@ -118,66 +110,21 @@ pub(crate) async fn cs_page(
     let viewer_is_cs = has_cs_mandate(&mut *conn, community.id, user.membership_id)
         .await
         .map_err(AppError::internal)?;
-    drop(conn);
-    render(&state, community, &user, viewer_is_cs, None, Vec::new()).await
-}
-
-/// The page for a CS member, with the AG form as typed and why it was
-/// refused.
-pub(crate) async fn render_cs_page(
-    state: &AppState,
-    cs: CsMember,
-    form: Option<AssemblyForm>,
-    errors: Vec<String>,
-) -> Result<Response, AppError> {
-    let CsMember { user, community } = cs;
-    render(state, community, &user, true, form, errors).await
-}
-
-async fn render(
-    state: &AppState,
-    community: CurrentCommunity,
-    user: &CurrentUser,
-    viewer_is_cs: bool,
-    form: Option<AssemblyForm>,
-    errors: Vec<String>,
-) -> Result<Response, AppError> {
-    let mut conn = state.db.acquire().await.map_err(AppError::internal)?;
     let members = current_mandates(&mut conn, community.id)
         .await
         .map_err(AppError::internal)?;
-    let (history, candidates) = if viewer_is_cs {
-        (
-            past_mandates(&mut conn, community.id)
-                .await
-                .map_err(AppError::internal)?,
-            candidates(&mut conn, community.id)
-                .await
-                .map_err(AppError::internal)?,
-        )
+    let history = if viewer_is_cs {
+        past_mandates(&mut conn, community.id)
+            .await
+            .map_err(AppError::internal)?
     } else {
-        (Vec::new(), Vec::new())
-    };
-    let form = form.unwrap_or_else(|| AssemblyForm {
-        members: members
-            .iter()
-            .map(|member| member.membership_id.to_string())
-            .collect(),
-        ..AssemblyForm::default()
-    });
-    let status = if errors.is_empty() {
-        StatusCode::OK
-    } else {
-        StatusCode::UNPROCESSABLE_ENTITY
+        Vec::new()
     };
     let page = CsPage {
-        layout: Layout::member(&community, user, viewer_is_cs, Section::Cs),
+        layout: Layout::member(&community, &user, viewer_is_cs, Section::Cs),
         members,
         viewer_is_cs,
         history,
-        candidates,
-        form,
-        errors,
     };
-    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }

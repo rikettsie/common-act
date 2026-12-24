@@ -69,13 +69,32 @@ async fn building(db: &PgPool) -> Building {
 }
 
 impl Building {
+    /// Sends the AG form, then confirms its summary: what a CS member does.
     async fn assembly(&self, date: &str, members: &[Uuid], written_mandate: bool) -> Reply {
+        self.send_assembly(date, members, written_mandate, Some(("confirm", "yes")))
+            .await
+    }
+
+    /// Sends the AG form only: the summary, nothing recorded.
+    async fn preview(&self, date: &str, members: &[Uuid], written_mandate: bool) -> Reply {
+        self.send_assembly(date, members, written_mandate, None)
+            .await
+    }
+
+    async fn send_assembly(
+        &self,
+        date: &str,
+        members: &[Uuid],
+        written_mandate: bool,
+        extra: Option<(&str, &str)>,
+    ) -> Reply {
         let ids: Vec<String> = members.iter().map(Uuid::to_string).collect();
         let mut form = vec![("ag_date", date)];
         form.extend(ids.iter().map(|id| ("member", id.as_str())));
         if written_mandate {
             form.push(("written_mandate", "yes"));
         }
+        form.extend(extra);
         post_form(&self.app, "demo", "/cs/assembly", &self.cookie, &form).await
     }
 }
@@ -119,13 +138,90 @@ async fn every_member_sees_the_composition_but_only_the_cs_sees_the_form(db: PgP
     );
 
     let cs_page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
-    assert!(cs_page.body.contains("action=\"/cs/assembly\""));
     assert!(
-        cs_page
-            .body
+        !cs_page.body.contains("action=\"/cs"),
+        "no form changes the CS from this page: {}",
+        cs_page.body
+    );
+    assert!(cs_page.body.contains("href=\"/cs/assembly\""));
+    assert!(cs_page.body.contains("inscrites dans l'historique"));
+
+    let form = get(
+        &building.app,
+        "demo",
+        "/cs/assembly",
+        Some(&building.cookie),
+    )
+    .await;
+    assert_eq!(form.status, StatusCode::OK);
+    assert!(form.body.contains("action=\"/cs/assembly\""));
+    assert!(
+        form.body
             .contains(&format!("value=\"{}\" checked", building.president)),
         "current members are ticked"
     );
+    assert_eq!(
+        get(&building.app, "demo", "/cs/assembly", Some(&alice_cookie))
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[sqlx::test]
+async fn an_assembly_is_summed_up_before_anything_is_recorded(db: PgPool) {
+    let building = building(&db).await;
+    let summary = building
+        .preview("2026-06-12", &[building.alice, building.bob], false)
+        .await;
+    assert_eq!(summary.status, StatusCode::OK, "{}", summary.body);
+    assert!(
+        summary.body.contains("AG du 12/06/2026"),
+        "{}",
+        summary.body
+    );
+    let leaving = summary
+        .body
+        .find("Quittent le conseil syndical")
+        .expect("who leaves");
+    let joining = summary
+        .body
+        .find("Entrent au conseil syndical")
+        .expect("who joins");
+    let president = summary.body.find("Paul Président").expect("the president");
+    assert!(
+        leaving < president && president < joining,
+        "the president leaves"
+    );
+    assert!(summary.body[joining..].contains("Alice Martin"));
+    assert!(summary.body[joining..].contains("Bob Durand"));
+    assert!(
+        summary
+            .body
+            .contains("Confirmer l'enregistrement de l'AG du 12/06/2026")
+    );
+    assert_eq!(current_cs(&db).await.len(), 1, "nothing recorded yet");
+    assert_eq!(current_cs(&db).await[0].0, building.president);
+
+    let corrected = building
+        .send_assembly(
+            "2026-06-12",
+            &[building.alice, building.bob],
+            false,
+            Some(("action", "edit")),
+        )
+        .await;
+    assert_eq!(corrected.status, StatusCode::OK);
+    assert!(
+        corrected.body.contains("value=\"2026-06-12\""),
+        "the form comes back filled"
+    );
+    assert!(
+        corrected
+            .body
+            .contains(&format!("value=\"{}\" checked", building.alice))
+    );
+    assert_eq!(current_cs(&db).await.len(), 1);
 }
 
 #[sqlx::test]
@@ -334,6 +430,27 @@ mod ending {
         .unwrap();
         assert_eq!(ended, "2026-09-01");
         assert_eq!(current_cs(&db).await.len(), 1);
+    }
+
+    #[sqlx::test]
+    async fn ending_a_mandate_goes_through_a_page_that_names_the_person(db: PgPool) {
+        let building = building(&db).await;
+        building
+            .assembly("2026-06-12", &[building.president, building.alice], false)
+            .await;
+        let cs_page = get(&building.app, "demo", "/cs", Some(&building.cookie)).await;
+        let url = format!("/cs/mandates/{}/end", building.alice);
+        assert!(cs_page.body.contains(&format!("href=\"{url}\"")));
+        let page = get(&building.app, "demo", &url, Some(&building.cookie)).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert!(
+            page.body
+                .contains("Mettre fin au mandat d&#39;Alice Martin"),
+            "{}",
+            page.body
+        );
+        assert!(page.body.contains("AG du 12/06/2026"));
+        assert!(page.body.contains("href=\"/cs\""), "a way back");
     }
 
     #[sqlx::test]
