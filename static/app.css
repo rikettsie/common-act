@@ -380,7 +380,7 @@
     gap: 8px;
     background: var(--card);
     border: 1.5px solid var(--line);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 4px 4px 4px 16px;
   }
   .search-field:focus-within { border-color: var(--accent); }
@@ -388,7 +388,8 @@
   /* By id: the general rule on inputs is more specific than a class. */
   .search-field #q { flex: 1; min-width: 0; max-width: none; min-height: 40px; border: 0; border-radius: 0; background: transparent; padding: 8px 0; }
   .search-field #q:focus-visible { outline: none; }
-  .search-field button { border-radius: 999px; }
+  /* Inside the 10 px field, with its 4 px padding: 7 px keeps the corners concentric. */
+  .search-field button { border-radius: 7px; }
   nav.chips ul { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; }
   a.chip {
     display: inline-flex;
@@ -396,7 +397,7 @@
     gap: 4px;
     min-height: 40px;
     padding: 4px 16px;
-    border-radius: 999px;
+    border-radius: 10px;
     border: 1.5px solid var(--line);
     background: var(--card);
     color: var(--ink);
