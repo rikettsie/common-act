@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/rikettsie/common-act/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### Features
+
+* add license and open source contribution rules ([#84](https://github.com/rikettsie/common-act/issues/84)) ([67d06c0](https://github.com/rikettsie/common-act/commit/67d06c0e03e138b9768d42b119945f7d7bda384a))
+
 ## [0.11.0](https://github.com/rikettsie/common-act/compare/v0.10.0...v0.11.0) (2026-12-24)
 
 
