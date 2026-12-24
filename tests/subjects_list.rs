@@ -155,7 +155,12 @@ async fn a_tag_filters_the_list_and_can_be_cleared(db: PgPool) {
     let body = building.list(&db, building.bob, "?tag=travaux").await.body;
     assert!(body.contains("Ravalement"));
     assert!(!body.contains("Vélos"));
-    assert!(body.contains("Étiquette : travaux"), "{body}");
+    assert!(body.contains("avec l'étiquette travaux"), "{body}");
+    assert!(
+        body.contains("aria-current=\"true\" title=\"Retirer ce filtre\">Travaux"),
+        "the tag chip shows as the current filter whatever its case: {body}"
+    );
+    assert!(body.contains("1 sujet en cours"), "{body}");
 }
 
 #[sqlx::test]
@@ -213,7 +218,7 @@ async fn a_hundred_subjects_then_more_without_gaps_or_repeats(db: PgPool) {
             .await;
     }
     let first = building.list(&db, building.bob, "").await.body;
-    assert_eq!(first.matches("class=\"subject card\"").count(), 100);
+    assert_eq!(first.matches("class=\"subject card ").count(), 100);
     let next = first
         .split("href=\"/subjects?after=")
         .nth(1)
@@ -223,7 +228,7 @@ async fn a_hundred_subjects_then_more_without_gaps_or_repeats(db: PgPool) {
         .list(&db, building.bob, &format!("?after={next}"))
         .await
         .body;
-    assert_eq!(second.matches("class=\"subject card\"").count(), 5);
+    assert_eq!(second.matches("class=\"subject card ").count(), 5);
     assert!(!second.contains("Afficher plus"));
     for n in 0..105 {
         let title = format!("Sujet n°{n:03}");
@@ -261,7 +266,7 @@ async fn a_hundred_subjects_then_more_without_gaps_or_repeats(db: PgPool) {
     )
     .unwrap();
     assert!(!partial.contains("<html"), "htmx gets the items only");
-    assert_eq!(partial.matches("class=\"subject card\"").count(), 5);
+    assert_eq!(partial.matches("class=\"subject card ").count(), 5);
 }
 
 #[sqlx::test]
@@ -291,4 +296,42 @@ async fn a_word_found_only_in_the_description_finds_the_subject(db: PgPool) {
     building.subject(&db, "Sous-sol", true).await;
     let body = building.list(&db, building.bob, "?q=paragraphe").await.body;
     assert!(body.contains("Sous-sol"), "the description is searched too");
+}
+
+#[sqlx::test]
+async fn the_controls_count_the_results_and_offer_each_tag_with_its_count(db: PgPool) {
+    let building = building(&db).await;
+    let first = building.subject(&db, "Ravalement", true).await;
+    let second = building.subject(&db, "Toiture", true).await;
+    building.subject(&db, "Vélos", true).await;
+    let tag: Uuid = sqlx::query_scalar(
+        "insert into tags (community_id, name) values ($1, 'Travaux') returning id",
+    )
+    .bind(building.community.id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    for subject in [first, second] {
+        sqlx::query(
+            "insert into subject_tags (subject_id, tag_id, community_id) values ($1, $2, $3)",
+        )
+        .bind(subject)
+        .bind(tag)
+        .bind(building.community.id)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+    let body = building.list(&db, building.bob, "").await.body;
+    assert!(body.contains("3 sujets en cours"), "{body}");
+    assert!(
+        body.contains("Travaux <span class=\"count\">(2)</span>"),
+        "{body}"
+    );
+    let filtered = building.list(&db, building.bob, "?tag=Travaux").await.body;
+    assert!(filtered.contains("2 sujets en cours"), "{filtered}");
+    assert!(
+        filtered.contains("href=\"/subjects\" aria-current=\"true\""),
+        "a second click clears the tag: {filtered}"
+    );
 }

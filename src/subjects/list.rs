@@ -323,6 +323,16 @@ struct SortLinks {
     closing_first: bool,
 }
 
+/// A tag of the subjects in view, as a filter.
+struct TagChip {
+    name: String,
+    /// Subjects in view that carry it.
+    count: i64,
+    /// The list filtered on it, or without it when it is the current filter.
+    url: String,
+    current: bool,
+}
+
 /// A link of the status views.
 struct ViewLink {
     label: &'static str,
@@ -344,6 +354,9 @@ struct ListPage {
     without_search: String,
     clear_all: String,
     sort_links: Option<SortLinks>,
+    tag_chips: Vec<TagChip>,
+    /// « 3 sujets en cours », for the whole list, beyond the first page.
+    count_line: String,
     filtered: bool,
     /// Why the search could not run.
     error: Option<String>,
@@ -389,6 +402,31 @@ pub(crate) async fn subject_list(
         page_of_subjects(&mut conn, community.id, viewer, &filters, after).await?
     };
     let more_url = more.map(|cursor| filters.url(Some(cursor)));
+    let (total, tag_counts) = if search_too_long {
+        (0, Vec::new())
+    } else {
+        facets(&mut conn, community.id, viewer, &filters).await?
+    };
+    let tag_chips = tag_counts
+        .into_iter()
+        .map(|(name, count)| {
+            let current = filters
+                .tag
+                .as_deref()
+                .is_some_and(|tag| tag.to_lowercase() == name.to_lowercase());
+            let url = if current {
+                filters.with_tag(None).url(None)
+            } else {
+                filters.with_tag(Some(&name)).url(None)
+            };
+            TagChip {
+                name,
+                count,
+                url,
+                current,
+            }
+        })
+        .collect();
 
     if headers.contains_key("hx-request") && after.is_some() {
         let items = ListItems { subjects, more_url };
@@ -421,6 +459,8 @@ pub(crate) async fn subject_list(
                 closing_first: filters.sort == SortOrder::Closed,
             }
         }),
+        tag_chips,
+        count_line: count_line(total, filters.view),
         filtered: filters.is_filtered(),
         error: search_too_long
             .then(|| format!("Recherche : {MAX_SEARCH_CHARS} caractères au plus.")),
@@ -429,6 +469,75 @@ pub(crate) async fn subject_list(
     };
     let body = page.render().map_err(AppError::internal)?;
     Ok(([(VARY, "HX-Request")], Html(body)).into_response())
+}
+
+/// « 1 sujet en cours », « 3 sujets décidés », « 12 sujets au total ».
+fn count_line(total: i64, view: StatusView) -> String {
+    let one = total == 1;
+    let noun = if one { "sujet" } else { "sujets" };
+    let qualifier = match (view, one) {
+        (StatusView::Current, _) => "en cours",
+        (StatusView::Decided, true) => "décidé",
+        (StatusView::Decided, false) => "décidés",
+        (StatusView::Closed, true) => "clos, abandonné ou retiré",
+        (StatusView::Closed, false) => "clos, abandonnés ou retirés",
+        (StatusView::All, _) => "au total",
+    };
+    format!("{total} {noun} {qualifier}")
+}
+
+/// How many subjects match every filter, and the tags of the subjects in
+/// the status view and search (whatever the tag filter), with how many
+/// carry each: the list's count line and its tag filters.
+async fn facets(
+    conn: &mut sqlx::PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    filters: &Filters,
+) -> Result<(i64, Vec<(String, i64)>), AppError> {
+    let rows = sqlx::query!(
+        r#"with matching as (
+               select s.id from subjects s
+               where s.community_id = $1
+                 and can_see_subject(s.id, $2, $3)
+                 and s.status = any($4)
+                 and ($5::text is null
+                      or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $5)
+                      or word_similarity(lower(immutable_unaccent($5)), s.search_text) >= $7)
+           )
+           select null::text as tag,
+                  (select count(*) from matching m
+                   where $6::text is null
+                      or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id
+                                 where st.subject_id = m.id and t.name = $6::text::citext))
+                      as "count!"
+           union all
+           (select t.name::text, count(*)
+            from matching m
+            join subject_tags st on st.subject_id = m.id
+            join tags t on t.id = st.tag_id
+            group by t.name
+            order by count(*) desc, t.name)"#,
+        community as CommunityId,
+        viewer.membership_id as MembershipId,
+        viewer.is_cs,
+        &filters.view.statuses() as &[SubjectStatus],
+        filters.search.as_deref(),
+        filters.tag.as_deref(),
+        FUZZY_MATCH
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(AppError::internal)?;
+    let total = rows
+        .iter()
+        .find(|row| row.tag.is_none())
+        .map_or(0, |row| row.count);
+    let tags = rows
+        .into_iter()
+        .filter_map(|row| row.tag.map(|tag| (tag, row.count)))
+        .collect();
+    Ok((total, tags))
 }
 
 /// One page of subjects after `after`, and where the next page starts if

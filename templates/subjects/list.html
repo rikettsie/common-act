@@ -1,34 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Sujets{% endblock %}
 {% block content %}
-  <h1>Sujets</h1>
-  <p><a class="button" href="/subjects/new">Proposer un sujet</a></p>
-  <form method="get" action="/subjects" class="search" role="search">
-    <label for="q">Rechercher dans les sujets</label>
-    <div class="actions-row">
-      <input id="q" name="q" type="search" maxlength="200" value="{{ search }}">
-      {% if let Some(status) = status_param %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-      {% if let Some(tag) = tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
-      <button type="submit">Rechercher</button>
-    </div>
-  </form>
-  <nav class="views" aria-label="Sujets par statut">
-    <ul>
-      {% for view in views %}<li><a href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a></li>{% endfor %}
-    </ul>
-  </nav>
-  {% if let Some(sort) = sort_links %}
-  <p class="sort">Trier :
-    {% if sort.closing_first %}<a href="{{ sort.by_creation }}">par date de création</a> · <strong>par date de clôture</strong>
-    {% else %}<strong>par date de création</strong> · <a href="{{ sort.by_closing }}">par date de clôture</a>{% endif %}
-  </p>
-  {% endif %}
-  {% if filtered %}
-  <p class="active-filters">
-    {% if !search.is_empty() %}<span>Recherche : « {{ search }} » <a href="{{ without_search }}">effacer</a></span>{% endif %}
-    {% if let Some(tag) = tag %}<span>Étiquette : {{ tag }} <a href="{{ without_tag }}">retirer</a></span>{% endif %}
-  </p>
-  {% endif %}
+  <div class="page-head">
+    <h1>Sujets</h1>
+    <a class="button" href="/subjects/new">Proposer un sujet</a>
+  </div>
+  <section class="controls" aria-label="Rechercher et filtrer les sujets">
+    <form method="get" action="/subjects" class="search" role="search">
+      <label for="q" class="visually-hidden">Rechercher dans les sujets</label>
+      <div class="search-field">
+        <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" name="q" type="search" maxlength="200" value="{{ search }}" placeholder="Rechercher un sujet…">
+        {% if let Some(status) = status_param %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+        {% if let Some(tag) = tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+        <button type="submit">Rechercher</button>
+      </div>
+    </form>
+    <nav class="chips" aria-label="Sujets par statut">
+      <ul>
+        {% for view in views %}<li><a class="chip" href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    {% if !tag_chips.is_empty() %}
+    <nav class="chips tag-chips" aria-label="Filtrer par étiquette">
+      <ul>
+        {% for chip in tag_chips %}<li><a class="chip tag-chip" href="{{ chip.url }}"{% if chip.current %} aria-current="true" title="Retirer ce filtre"{% endif %}>{{ chip.name }} <span class="count">({{ chip.count }})</span>{% if chip.current %} <span aria-hidden="true">×</span>{% endif %}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
+  </section>
+  <div class="results-head">
+    <p class="count" aria-live="polite"><strong>{{ count_line }}</strong>{% if !search.is_empty() %} pour « {{ search }} » <a href="{{ without_search }}" class="clear">effacer</a>{% endif %}{% if let Some(tag) = tag %} avec l'étiquette {{ tag }} <a href="{{ without_tag }}" class="clear">retirer</a>{% endif %}</p>
+    {% if filtered %}<a href="{{ clear_all }}">Effacer la recherche et les filtres</a>{% endif %}
+    {% if let Some(sort) = sort_links %}
+    <p class="sort">Trier :
+      {% if sort.closing_first %}<a href="{{ sort.by_creation }}">par date de création</a> · <strong>par date de clôture</strong>
+      {% else %}<strong>par date de création</strong> · <a href="{{ sort.by_closing }}">par date de clôture</a>{% endif %}
+    </p>
+    {% endif %}
+  </div>
   {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if subjects.is_empty() %}
   {% if filtered %}
