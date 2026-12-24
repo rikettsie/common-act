@@ -31,11 +31,20 @@ async fn the_login_page_welcomes_and_reassures(db: PgPool) {
     community_with_welcome(&db).await;
     let page = get(&app(&db), "demo", "/login", None).await;
     assert_eq!(page.status, StatusCode::OK);
+    assert!(
+        page.body
+            .contains("<h2 id=\"welcome-title\">Bonjour à tous les voisins.</h2>"),
+        "the CS's welcome text is the title: {}",
+        page.body
+    );
+    assert!(
+        !page.body.contains("Bienvenue dans l'espace"),
+        "no second welcome"
+    );
     for expected in [
-        "Bienvenue dans l'espace de demo",
-        "Bonjour à tous les voisins.",
         "Proposez",
         "votez",
+        "Suivez</strong> avec le conseil syndical ce qui est transmis au Syndic",
         "valable 15 minutes",
         "ni publicité, ni pistage",
     ] {
@@ -59,4 +68,15 @@ async fn a_visitor_sees_the_welcome_on_the_community_home(db: PgPool) {
     let signed_in = get(&app(&db), "demo", "/", Some(&cookie)).await;
     assert!(!signed_in.body.contains("welcome-panel"));
     assert!(signed_in.body.contains("Bonjour à tous les voisins."));
+}
+
+#[sqlx::test]
+async fn without_a_welcome_text_the_panel_has_a_generic_title(db: PgPool) {
+    support::community(&db, "demo").await;
+    let page = get(&app(&db), "demo", "/login", None).await;
+    assert!(
+        page.body.contains("Bienvenue dans l'espace de demo"),
+        "{}",
+        page.body
+    );
 }

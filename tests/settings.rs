@@ -203,7 +203,7 @@ async fn welcome_text_appears_on_the_home_page_as_escaped_paragraphs(db: PgPool)
     assert!(!home.body.contains("<b>"), "HTML is escaped");
     assert!(
         home.body
-            .contains("<p>Bienvenue &#60;b&#62;à tous&#60;/b&#62;.</p>"),
+            .contains(">Bienvenue &#60;b&#62;à tous&#60;/b&#62;.</h2>"),
         "{}",
         home.body
     );
