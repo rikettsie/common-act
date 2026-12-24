@@ -8,7 +8,8 @@
     {% call brand::logo(layout, 120, "hero-logo") %}{% endcall %}
     <h1>Common Act</h1>
     <p class="tagline">Décider ensemble, <mark class="marker">agir en commun</mark>.</p>
-    <p class="lede">L'outil des copropriétaires et de leur conseil syndical pour proposer des sujets, en discuter, voter, transmettre au Syndic ce qui a été décidé, puis en suivre la réalisation.</p>
+    {#- « libre » once the source code is published (SOURCE_CODE_URL). -#}
+    <p class="lede">L'outil {% if layout.source_code_url.is_some() %}libre {% endif %}des copropriétaires et de leur conseil syndical pour proposer des sujets, en discuter, voter, transmettre au Syndic ce qui a été décidé, puis en suivre la réalisation.</p>
   </header>
 
   <section aria-labelledby="how-title">
