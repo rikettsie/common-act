@@ -194,7 +194,10 @@
     color: var(--soft);
     font-size: .85rem;
   }
-  footer.site .bar { padding-block: 14px; display: block; }
+  footer.site .bar { padding-block: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; }
+  /* The source code link (SOURCE_CODE_URL): on the right of the footer on
+     wider screens, under it on phones. */
+  footer.site .source-link a { display: inline-flex; align-items: center; gap: 6px; }
   footer.site p { margin: 2px 0; }
   footer.site a { color: var(--soft); }
   footer.site .signature { display: flex; align-items: center; gap: 8px; }
@@ -221,11 +224,6 @@
   @media (min-width: 840px) {
     .login-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
   }
-
-  /* ——— Source code band, above the footer (SOURCE_CODE_URL) ——— */
-  .source-band { text-align: center; padding: 10px var(--gutter); border-top: 1px solid var(--line); font-size: .92rem; }
-  .source-band a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
-  .source-band a:hover { text-decoration: underline; }
 
   /* ——— The platform home page (0046) ——— */
   .home { max-width: 62rem; margin-inline: auto; }
