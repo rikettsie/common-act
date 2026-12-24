@@ -21,6 +21,17 @@ struct HomePage {
     publisher: Option<Publisher>,
 }
 
+impl HomePage {
+    /// Whether the publisher is a registered association (it has an RNA
+    /// number): the home page then says so, instead of « en cours de
+    /// création ».
+    fn association_is_registered(&self) -> bool {
+        self.publisher
+            .as_ref()
+            .is_some_and(|publisher| publisher.rna.is_some())
+    }
+}
+
 #[derive(Template)]
 #[template(path = "platform/legal.html")]
 struct LegalPage {
