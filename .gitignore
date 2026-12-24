@@ -15,7 +15,8 @@
 *.swp
 .DS_Store
 
-CLAUDE.md
+# Personal instructions for AI assistants (CLAUDE.md itself is shared).
+CLAUDE.local.md
 
 # Coverage profiles (cargo llvm-cov)
 *.profraw

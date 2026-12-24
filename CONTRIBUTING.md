@@ -5,7 +5,7 @@ Thank you for your interest. Common Act helps the co-owners of a building and th
 ## Before you start
 
 - For anything beyond a small fix, open an issue first, so we can agree on the approach.
-- The interface and the emails are in French; code, identifiers, commit messages and the documentation in this repository are in English.
+- The interface and the emails are in French (support for other languages in the future); code, identifiers, commit messages and the documentation in this repository are in English.
 - **Never commit real data:** no real building, person, address, lot or tantièmes, not even in tests. Test data is fictional (`@example.test`, « Résidence Démo »).
 - Never commit secrets: `.env` files stay local.
 
