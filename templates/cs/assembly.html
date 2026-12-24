@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Résultat d'une AG{% endblock %}
+{% block content %}
+  <p class="breadcrumb"><a href="/cs">← Conseil syndical</a></p>
+  <h1>Enregistrer le résultat d'une AG</h1>
+  <p>Cochez toutes les personnes que l'AG a désignées, y compris les membres reconduits. Un récapitulatif vous montrera l'effet exact avant tout enregistrement.</p>
+  <p><small>Pour ajouter une personne désignée par la même AG que les mandats en cours, indiquez la même date : les mandats des personnes de nouveau cochées sont conservés.</small></p>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/cs/assembly" class="card">
+    <p><label for="ag_date">Date de l'AG</label> <input id="ag_date" name="ag_date" type="date" required value="{{ form.ag_date }}"></p>
+    <fieldset>
+      <legend>Personnes désignées</legend>
+      {% for candidate in candidates %}
+      <p>
+        <input id="member-{{ candidate.membership_id }}" name="member" type="checkbox" value="{{ candidate.membership_id }}"{% if form.has(candidate.membership_id) %} checked{% endif %}>
+        <label for="member-{{ candidate.membership_id }}">{{ candidate.name }}{% if candidate.is_co_member() %} (co-membre){% endif %}</label>
+      </p>
+      {% endfor %}
+    </fieldset>
+    <p>
+      <input id="written_mandate" name="written_mandate" type="checkbox" value="yes"{% if form.written_mandate %} checked{% endif %}>
+      <label for="written_mandate">Si un co-membre est désigné : j'ai vérifié le mandat écrit exprès du propriétaire (art. 21 de la loi de 1965).</label>
+    </p>
+    <div class="actions-row">
+      <button type="submit">Voir le récapitulatif</button>
+      <a class="button secondary" href="/cs">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

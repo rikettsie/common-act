@@ -180,6 +180,20 @@ pub(crate) async fn current_lots<'c>(
 }
 
 /// A person's name as shown to the CS; an anonymized account has none.
+/// « de Bob Durand », « d'Alice Martin »: `name` after « de », elided
+/// before a vowel or a mute h.
+pub(crate) fn of_name(name: &str) -> String {
+    let elided = name
+        .chars()
+        .next()
+        .is_some_and(|first| "AEIOUYÀÂÉÈÊÎÏÔÛÜaeiouyàâéèêîïôûüHh".contains(first));
+    if elided {
+        format!("d'{name}")
+    } else {
+        format!("de {name}")
+    }
+}
+
 pub(crate) fn display_name(first_name: Option<&str>, last_name: Option<&str>) -> String {
     match (first_name, last_name) {
         (Some(first), Some(last)) => format!("{first} {last}"),

@@ -2,9 +2,11 @@
 //! mandate cannot end: the CS is never left empty. A member may end their
 //! own mandate; they lose access to the CS pages at once.
 
+use askama::Template;
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use serde_json::json;
 use time::Date;
@@ -16,12 +18,80 @@ use crate::domain::ids::{CommunityId, MembershipId};
 use crate::error::AppError;
 use crate::history::{CommunityEvent, record_member_event};
 
-use super::page::render_cs_page;
+use crate::layout::{Layout, Section};
+use crate::lots::list::{display_name, of_name};
 
 /// The form: when the mandate ends.
 #[derive(Debug, Deserialize)]
 pub(crate) struct EndForm {
     ended_on: String,
+}
+
+#[derive(Template)]
+#[template(path = "cs/end.html")]
+struct EndPage {
+    layout: Layout,
+    membership_id: MembershipId,
+    /// « d'Alice Martin ».
+    of_member: String,
+    designated_on: String,
+    ended_on: String,
+    error: Option<String>,
+}
+
+/// The page ending `membership`'s mandate, with the date as typed and why
+/// it was refused.
+async fn render_end_page(
+    state: &AppState,
+    cs: &CsMember,
+    membership: MembershipId,
+    ended_on: String,
+    error: Option<String>,
+) -> Result<Response, AppError> {
+    let row = sqlx::query!(
+        r#"select u.first_name, u.last_name, to_char(c.ag_date, 'DD/MM/YYYY') as "designated_on!",
+                  to_char((now() at time zone 'Europe/Paris')::date, 'YYYY-MM-DD') as "today!"
+           from cs_mandates c
+           join memberships m on m.id = c.membership_id
+           join users u on u.id = m.user_id
+           where c.community_id = $1 and c.membership_id = $2 and c.ended_on is null"#,
+        cs.community.id as CommunityId,
+        membership as MembershipId
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(AppError::internal)?
+    .ok_or(AppError::NotFound)?;
+    let status = if error.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    let page = EndPage {
+        layout: Layout::member(&cs.community, &cs.user, true, Section::Cs),
+        membership_id: membership,
+        of_member: of_name(&display_name(
+            row.first_name.as_deref(),
+            row.last_name.as_deref(),
+        )),
+        designated_on: row.designated_on,
+        ended_on: if ended_on.is_empty() {
+            row.today
+        } else {
+            ended_on
+        },
+        error,
+    };
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// `GET /cs/mandates/{membership_id}/end`.
+pub(crate) async fn end_mandate_page(
+    State(state): State<AppState>,
+    cs: CsMember,
+    Path(membership): Path<MembershipId>,
+) -> Result<Response, AppError> {
+    render_end_page(&state, &cs, membership, String::new(), None).await
 }
 
 /// `POST /cs/mandates/{membership_id}/end`.
@@ -58,7 +128,8 @@ pub(crate) async fn end_mandate(
         format_description!("[year]-[month]-[day]"),
     ) else {
         drop(tx);
-        return render_cs_page(&state, cs, None, vec!["Date de fin invalide.".to_owned()]).await;
+        let error = Some("Date de fin invalide.".to_owned());
+        return render_end_page(&state, &cs, membership, form.ended_on, error).await;
     };
     let refusal = if mandate.current_count <= 1 {
         Some(
@@ -77,7 +148,7 @@ pub(crate) async fn end_mandate(
     };
     if let Some(refusal) = refusal {
         drop(tx);
-        return render_cs_page(&state, cs, None, vec![refusal]).await;
+        return render_end_page(&state, &cs, membership, form.ended_on, Some(refusal)).await;
     }
 
     sqlx::query!(

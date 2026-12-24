@@ -424,6 +424,19 @@
   .subjects .subject.status-poll { border-left-color: var(--accent); }
   .subjects .subject.status-done { border-left-color: var(--done-ink); }
 
+  /* ——— CS page (0047): read by default, each change on a page of its own ——— */
+  .sensitive {
+    background: var(--wait-bg);
+    color: var(--wait-ink);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: .95rem;
+  }
+  ul.cs-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 6px 0; }
+  .button.small { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+  .summary h2 { font-size: 1rem; margin: 12px 0 4px; }
+  .summary h2:first-child { margin-top: 0; }
+
   /* ——— Subject page: the description first ——— */
   .breadcrumb { margin: 0 0 8px; font-size: .95rem; }
   .description { font-size: 1.12rem; line-height: 1.6; padding: 22px 24px; margin-bottom: 22px; }

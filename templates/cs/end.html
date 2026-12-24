@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Fin d'un mandat{% endblock %}
+{% block content %}
+  <p class="breadcrumb"><a href="/cs">← Conseil syndical</a></p>
+  <h1>Mettre fin au mandat {{ of_member }}</h1>
+  <p>Mandat issu de l'AG du {{ designated_on }}. Une démission ou un départ en cours d'année ; pour enregistrer une nouvelle AG, <a href="/cs/assembly">passez par le résultat d'une AG</a>.</p>
+  {% if let Some(error) = error %}<p role="alert" id="end-error">{{ error }}</p>{% endif %}
+  <form method="post" action="/cs/mandates/{{ membership_id }}/end" class="card">
+    <p>
+      <label for="ended_on">Fin du mandat le</label>
+      <input id="ended_on" name="ended_on" type="date" required value="{{ ended_on }}"{% if error.is_some() %} aria-invalid="true" aria-describedby="end-error"{% endif %}>
+    </p>
+    <div class="actions-row">
+      <button type="submit" class="danger">Mettre fin au mandat {{ of_member }}</button>
+      <a class="button secondary" href="/cs">Annuler</a>
+    </div>
+  </form>
+{% endblock %}
