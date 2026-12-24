@@ -4,6 +4,7 @@
 
 pub mod community;
 pub mod data_controller;
+pub mod publisher;
 pub mod subdomain;
 
 use lettre::Address;

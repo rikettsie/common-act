@@ -48,7 +48,9 @@
     <div class="bar">
       <p class="signature">{% call brand::line_logo(layout, 28, "") %}{% endcall %}<span><span class="brand-name">Common Act</span> · Décider ensemble, agir en commun · v{{ layout.version }}</span></p>
       {%- if layout.community_name.is_some() %}
-      <p><a href="/privacy">Note d'information sur vos données</a>{% if let Some(first_name) = layout.signed_in_as %} · <a href="/feedback">Une idée ? Un problème ?</a> · Compte de {{ first_name }}{% endif %}</p>
+      <p><a href="/privacy">Note d'information sur vos données</a> · <a href="/legal">Mentions légales</a>{% if let Some(first_name) = layout.signed_in_as %} · <a href="/feedback">Une idée ? Un problème ?</a> · Compte de {{ first_name }}{% endif %}</p>
+      {%- else if layout.platform_links %}
+      <p><a href="/legal">Mentions légales</a> · <a href="/privacy">Données personnelles</a></p>
       {%- endif %}
     </div>
   </footer>

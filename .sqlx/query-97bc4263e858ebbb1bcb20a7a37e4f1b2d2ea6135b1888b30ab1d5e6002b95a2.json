@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select name, address, rna, director, contact_email::text as \"email!\", host\n           from platform_publisher",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "rna",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "rna"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "director",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "director"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "host",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "host"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "97bc4263e858ebbb1bcb20a7a37e4f1b2d2ea6135b1888b30ab1d5e6002b95a2"
+}

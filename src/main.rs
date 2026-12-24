@@ -87,6 +87,9 @@ enum AdminCommand {
         #[arg(long)]
         yes: bool,
     },
+    /// Set the platform's publisher, shown on the legal notice and the home
+    /// page. Shows a preview unless --yes.
+    SetPublisher(Box<SetPublisherArgs>),
     /// Name the person who answers for a community's personal data (GDPR),
     /// shown in invitations and on the privacy notice.
     SetDataController {
@@ -103,6 +106,34 @@ enum AdminCommand {
         #[arg(long = "as")]
         acting_admin: String,
     },
+}
+
+#[derive(Debug, clap::Args)]
+struct SetPublisherArgs {
+    /// A person's name, or an association's.
+    #[arg(long)]
+    name: String,
+    /// Its address, or an association's registered office.
+    #[arg(long)]
+    address: Option<String>,
+    /// An association's RNA number (W followed by 9 digits).
+    #[arg(long)]
+    rna: Option<String>,
+    /// The director of publication: a person.
+    #[arg(long)]
+    director: String,
+    /// The contact address shown on the site.
+    #[arg(long)]
+    email: String,
+    /// The host, as the legal notice must name it: name, address and phone.
+    #[arg(long)]
+    host: String,
+    /// Email address of the platform administrator doing it.
+    #[arg(long = "as")]
+    acting_admin: String,
+    /// Save it (without this flag, only a preview is shown).
+    #[arg(long)]
+    yes: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -232,6 +263,26 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
                     ),
                     None => println!("no account uses {email}"),
                 }
+            }
+        }
+        AdminCommand::SetPublisher(args) => {
+            let publisher = admin::publisher::Publisher {
+                name: args.name,
+                address: args.address,
+                rna: args.rna,
+                director: args.director,
+                email: parse_email(&args.email)?,
+                host: args.host,
+            };
+            if args.yes {
+                admin::publisher::set_publisher(&db, &publisher, &parse_email(&args.acting_admin)?)
+                    .await?;
+                println!("publisher set to {}", publisher.name);
+            } else {
+                let current = admin::publisher::current_publisher(&db).await?;
+                println!("current: {current:#?}");
+                println!("new:     {publisher:#?}");
+                println!("run again with --yes to save it");
             }
         }
         AdminCommand::SetDataController {

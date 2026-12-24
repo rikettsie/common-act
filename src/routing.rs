@@ -18,6 +18,8 @@ use crate::error::AppError;
 
 /// Paths answered whatever the host (container and uptime checks).
 const HOST_INDEPENDENT_PATHS: [&str; 1] = ["/health"];
+/// What the bare domain serves: the platform's home, legal and privacy pages.
+const BARE_DOMAIN_PATHS: [&str; 3] = ["/", "/legal", "/privacy"];
 /// Paths under this prefix are served whatever the host: stylesheets and
 /// fonts are also needed by the error pages of unknown hosts.
 const HOST_INDEPENDENT_PREFIX: &str = "/static/";
@@ -93,8 +95,10 @@ pub(crate) async fn route_by_host(
     match target {
         HostTarget::Unknown => AppError::NotFound.into_response(),
         HostTarget::Www => redirect_to_bare_domain(&request),
-        // The bare domain only serves its home page for now.
-        HostTarget::BareDomain if request.uri().path() != "/" => AppError::NotFound.into_response(),
+        // The bare domain serves the platform's own pages only (0046).
+        HostTarget::BareDomain if !BARE_DOMAIN_PATHS.contains(&request.uri().path()) => {
+            AppError::NotFound.into_response()
+        }
         HostTarget::BareDomain | HostTarget::Community(_) => {
             request.extensions_mut().insert(target);
             next.run(request).await

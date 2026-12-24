@@ -45,6 +45,9 @@ pub(crate) struct Layout {
     pub(crate) stylesheet: String,
     pub(crate) htmx: String,
     pub(crate) version: &'static str,
+    /// Whether the footer links to the platform's legal and privacy pages
+    /// (the bare domain's own pages; not the error pages of unknown hosts).
+    pub(crate) platform_links: bool,
 }
 
 impl Layout {
@@ -58,6 +61,15 @@ impl Layout {
             stylesheet: stylesheet_url(),
             htmx: htmx_url(),
             version: APP_VERSION,
+            platform_links: false,
+        }
+    }
+
+    /// One of the platform's own pages, on the bare domain.
+    pub(crate) fn platform() -> Self {
+        Self {
+            platform_links: true,
+            ..Self::bare()
         }
     }
 

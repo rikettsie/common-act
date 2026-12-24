@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into platform_publisher\n             (singleton, name, address, rna, director, contact_email, host, updated_at, updated_by)\n         values (true, $1, $2, $3, $4, $5::text::citext, $6, now(), $7)\n         on conflict (singleton) do update\n         set name = excluded.name, address = excluded.address, rna = excluded.rna,\n             director = excluded.director, contact_email = excluded.contact_email,\n             host = excluded.host, updated_at = now(), updated_by = excluded.updated_by",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0cd7856bf6318fd207dcc32aea2ff41ac5097ac4556a473d9762b6173423748b"
+}

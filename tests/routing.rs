@@ -145,7 +145,7 @@ async fn bare_domain_home_shows_the_logo_above_the_name(db: PgPool) {
     let home = get(&db, Some("localhost"), "/").await.body;
     let main = &home[home.find("<main").unwrap()..home.find("</main>").unwrap()];
     let logo = main
-        .find("class=\"logo landing-logo\"")
+        .find("class=\"logo hero-logo\"")
         .expect("logo in the page");
     assert!(logo < main.find("<h1>").unwrap(), "{main}");
 }
