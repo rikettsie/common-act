@@ -2,15 +2,16 @@
 //! without signing in, as invitations link to it.
 
 use askama::Template;
+use axum::Extension;
 use axum::extract::State;
-use axum::response::Html;
+use axum::response::{Html, IntoResponse, Response};
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
-use crate::routing::CurrentCommunity;
+use crate::routing::{CurrentCommunity, HostTarget};
 
 /// Who answers for the community's personal data.
 pub(crate) struct DataController {
@@ -48,12 +49,17 @@ pub(crate) async fn data_controller<'c>(
         .map(|(name, email)| DataController { name, email }))
 }
 
-/// `GET /privacy`.
+/// `GET /privacy`: the community's notice on its subdomain, the platform's
+/// on the bare domain.
 pub(crate) async fn privacy_page(
     State(state): State<AppState>,
-    community: CurrentCommunity,
+    Extension(target): Extension<HostTarget>,
     user: Option<CurrentUser>,
-) -> Result<Html<String>, AppError> {
+) -> Result<Response, AppError> {
+    let HostTarget::Community(subdomain) = target else {
+        return crate::platform::privacy_page(&state).await;
+    };
+    let community = CurrentCommunity::resolve(&state, &subdomain).await?;
     let controller = data_controller(&state.db, community.id)
         .await
         .map_err(AppError::internal)?;
@@ -63,5 +69,5 @@ pub(crate) async fn privacy_page(
         community_name: community.name,
         controller,
     };
-    Ok(Html(page.render().map_err(AppError::internal)?))
+    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }

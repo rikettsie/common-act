@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Mentions légales{% endblock %}
+{% block content %}
+  <h1>Mentions légales</h1>
+  {% if let Some(publisher) = publisher %}
+  <section class="card">
+    <h2>Éditeur</h2>
+    <p>{{ publisher.name }}{% if let Some(rna) = publisher.rna %} (RNA {{ rna }}){% endif %}</p>
+    {% if let Some(address) = publisher.address %}<p>{{ address }}</p>{% endif %}
+    <p>Contact : <a href="mailto:{{ publisher.email }}">{{ publisher.email }}</a></p>
+    <p>Directeur de la publication : {{ publisher.director }}</p>
+  </section>
+  <section class="card">
+    <h2>Hébergeur</h2>
+    <p>{{ publisher.host }}</p>
+  </section>
+  {% else %}
+  <p>Les mentions légales de ce site n'ont pas encore été renseignées.</p>
+  {% endif %}
+  <p>Pour vos données personnelles, voir la <a href="/privacy">note d'information</a>.</p>
+{% endblock %}

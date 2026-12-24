@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into platform_events (actor_user_id, kind, data)\n         values ($1, 'publisher_changed', $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3e06bfe246ea8439648e6911eef4c16d21063fed4736600a121b8e992ef0bf4b"
+}

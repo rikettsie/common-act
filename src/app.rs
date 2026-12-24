@@ -82,6 +82,7 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(home))
         .route("/health", get(health))
         .route("/privacy", get(crate::privacy::privacy_page))
+        .route("/legal", get(crate::platform::legal_page))
         .route("/static/{version}/{*path}", get(crate::assets::static_file))
         .merge(crate::auth::login::routes())
         .merge(crate::lots::routes())
@@ -108,12 +109,6 @@ async fn not_found() -> AppError {
 }
 
 #[derive(Template)]
-#[template(path = "landing.html")]
-struct LandingPage {
-    layout: Layout,
-}
-
-#[derive(Template)]
 #[template(path = "community_home.html")]
 struct CommunityHomePage {
     layout: Layout,
@@ -130,10 +125,7 @@ async fn home(
     user: Option<CurrentUser>,
 ) -> Result<Response, AppError> {
     let page = match target {
-        HostTarget::BareDomain => LandingPage {
-            layout: Layout::bare(),
-        }
-        .render(),
+        HostTarget::BareDomain => return crate::platform::home_page(&state).await,
         HostTarget::Community(subdomain) => {
             let community = CurrentCommunity::resolve(&state, &subdomain).await?;
             let welcome = sqlx::query_scalar!(

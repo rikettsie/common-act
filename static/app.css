@@ -209,7 +209,35 @@
   @media (prefers-color-scheme: dark) {
     .logo-line-only { filter: invert(1); }
   }
-  .landing-logo { margin: 24px 0 8px; }
+  /* ——— The platform home page (0046) ——— */
+  .home { max-width: 62rem; margin-inline: auto; }
+  .hero { text-align: center; padding: 24px 0 32px; }
+  .hero .hero-logo { display: inline-block; margin-bottom: 8px; }
+  .hero h1 { margin: 0; }
+  .hero .tagline { font-family: var(--font-display); font-size: 1.3rem; color: var(--accent); margin: 4px 0 14px; }
+  .hero .lede { max-width: 38rem; margin: 0 auto; }
+  .home section { margin: 0 0 36px; }
+  .home h2 { text-align: center; }
+  ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+  ol.steps .card { margin: 0; position: relative; }
+  ol.steps svg { color: var(--accent); }
+  ol.steps h3 { margin: 8px 0 4px; }
+  ol.steps h3::before { counter-increment: step; content: counter(step) ". "; color: var(--soft); }
+  ol.steps p, .principles p, .audiences p { margin: 0; }
+  .principles { display: grid; gap: 18px 28px; }
+  .principles h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .principles > div { border-left: 4px solid var(--no); padding-left: 14px; }
+  .audiences { display: grid; gap: 16px; }
+  .audiences .card { margin: 0; }
+  .audiences h2 { text-align: left; font-size: 1.15rem; margin-top: 0; }
+  @media (min-width: 720px) {
+    ol.steps { grid-template-columns: repeat(2, 1fr); }
+    .principles { grid-template-columns: repeat(2, 1fr); }
+    .audiences { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 1024px) {
+    ol.steps { grid-template-columns: repeat(4, 1fr); }
+  }
 
   /* ——— Text ——— */
   .lede { font-size: 1.1rem; color: var(--soft); }

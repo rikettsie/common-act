@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "brand.html" as brand %}
+{% block head %}<meta name="description" content="Common Act, l'outil libre des conseils syndicaux : proposer des sujets, en discuter, voter au poids des tantièmes et transmettre au Syndic ce qui est décidé.">{% endblock %}
+{% block title %}Décider ensemble, agir en commun{% endblock %}
+{% block content %}
+<div class="home">
+  <header class="hero">
+    {% call brand::logo(layout, 120, "hero-logo") %}{% endcall %}
+    <h1>Common Act</h1>
+    <p class="tagline">Décider ensemble, agir en commun.</p>
+    <p class="lede">L'outil des copropriétaires et de leur conseil syndical pour proposer des sujets, en discuter, voter, et transmettre au Syndic ce qui a été décidé.</p>
+  </header>
+
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">Comment ça marche</h2>
+    <ol class="steps">
+      <li class="card">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><path d="M8 10h32a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H20l-9 7v-7H8a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 16v12M18 22h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <h3>Proposer</h3>
+        <p>Une fuite, des travaux, une idée pour l'immeuble : chacun peut proposer un sujet, que le conseil syndical valide.</p>
+      </li>
+      <li class="card">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><path d="M6 8h24a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H15l-7 5v-5H6a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M37 17h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-2v5l-7-5H23a3 3 0 0 1-3-3v-2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
+        <h3>Discuter</h3>
+        <p>Les copropriétaires échangent sur le sujet, joignent photos et devis, et précisent ensemble la proposition.</p>
+      </li>
+      <li class="card">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><path d="M8 22h32v18a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 22l-2-14 16-2 2 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 15l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Voter</h3>
+        <p>Chaque foyer vote, au poids de ses tantièmes, c'est-à-dire de sa part dans la copropriété, comme en assemblée générale.</p>
+      </li>
+      <li class="card">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><path d="M12 5h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 5v9h9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="29" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20.5 29l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Certifier et transmettre</h3>
+        <p>Le conseil syndical certifie le résultat, puis le transmet au Syndic, qui peut suivre la demande jusqu'à sa réalisation.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="principles-title">
+    <h2 id="principles-title">Nos principes</h2>
+    <div class="principles">
+      <div>
+        <h3>Vos données restent celles de l'immeuble</h3>
+        <p>Ni publicité, ni pistage, ni revente. Chacun peut télécharger ses données ou supprimer son compte.</p>
+      </div>
+      <div>
+        <h3>Un foyer, une voix pondérée</h3>
+        <p>Chaque foyer vote une fois, au poids de ses tantièmes. Les résultats sont certifiés par le conseil syndical.</p>
+      </div>
+      <div>
+        <h3>Des décisions tracées</h3>
+        <p>Chaque décision est inscrite dans un registre que tous les copropriétaires peuvent consulter.</p>
+      </div>
+      <div>
+        <h3>Un outil, pas une institution</h3>
+        <p>Géré bénévolement, il prépare l'assemblée générale sans la remplacer, et facilite le dialogue avec le Syndic.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="audiences" aria-label="Rejoindre Common Act">
+    <div class="card">
+      <h2>Vous êtes copropriétaire ?</h2>
+      <p>Votre conseil syndical vous envoie une invitation par e-mail. L'adresse de votre copropriété y figure : c'est là que vous vous connectez.</p>
+    </div>
+    <div class="card">
+      <h2>Vous êtes au conseil syndical d'un autre immeuble ?</h2>
+      {% if let Some(publisher) = publisher %}
+      <p>Common Act peut accueillir votre copropriété. <a href="mailto:{{ publisher.email }}">Écrivez-nous</a> pour en parler.</p>
+      {% else %}
+      <p>Common Act pourra bientôt accueillir d'autres copropriétés.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
