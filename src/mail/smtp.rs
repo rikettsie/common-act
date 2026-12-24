@@ -19,6 +19,21 @@ const SMTP_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct SmtpMailer {
     transport: AsyncSmtpTransport<Tokio1Executor>,
     from_address: Address,
+    /// Whether to send to the domains reserved for testing (`.test`…): in
+    /// development only, where Mailpit catches everything.
+    deliver_to_test_domains: bool,
+}
+
+/// Top-level domains that can never receive mail (RFC 2606 and 6761):
+/// fictional members of a demo use them, and sending there would only
+/// produce bounces that harm the sender's reputation.
+const RESERVED_TOP_LEVEL_DOMAINS: [&str; 4] = ["test", "example", "invalid", "localhost"];
+
+/// Whether `domain` is reserved for testing, such as `example.test`.
+fn is_reserved_domain(domain: &str) -> bool {
+    let domain = domain.trim_end_matches('.').to_ascii_lowercase();
+    let top = domain.rsplit('.').next().unwrap_or_default();
+    RESERVED_TOP_LEVEL_DOMAINS.contains(&top)
 }
 
 impl SmtpMailer {
@@ -35,7 +50,16 @@ impl SmtpMailer {
         Ok(Self {
             transport,
             from_address,
+            deliver_to_test_domains: false,
         })
+    }
+
+    /// The same mailer, sending to the domains reserved for testing too
+    /// (`DELIVER_TO_TEST_DOMAINS`, for development with Mailpit).
+    #[must_use]
+    pub fn delivering_to_test_domains(mut self, deliver: bool) -> Self {
+        self.deliver_to_test_domains = deliver;
+        self
     }
 
     fn message(&self, email: &OutgoingEmail) -> Result<Message, MailError> {
@@ -67,6 +91,10 @@ fn body(email: &OutgoingEmail) -> Result<MultiPart, MailError> {
 
 impl Mailer for SmtpMailer {
     async fn send(&self, email: &OutgoingEmail) -> Result<(), MailError> {
+        if !self.deliver_to_test_domains && is_reserved_domain(email.to.email.domain()) {
+            tracing::info!("email not sent: the recipient is on a domain reserved for testing");
+            return Ok(());
+        }
         let message = self.message(email)?;
         self.transport
             .send(message)
@@ -94,6 +122,59 @@ fn classify(error: &SmtpError) -> MailError {
 mod tests {
     use super::*;
     use crate::mail::templates::{Footer, FooterKind, test_email};
+
+    #[test]
+    fn domains_reserved_for_testing_are_recognised() {
+        for domain in [
+            "example.test",
+            "demo.example",
+            "x.invalid",
+            "localhost",
+            "a.b.TEST.",
+        ] {
+            assert!(is_reserved_domain(domain), "{domain}");
+        }
+        for domain in ["example.org", "commonact.fr", "testing.fr", "test.com"] {
+            assert!(!is_reserved_domain(domain), "{domain}");
+        }
+    }
+
+    fn unreachable_mailer() -> SmtpMailer {
+        // Port 1 on the loopback: nothing listens, so a real attempt fails at once.
+        let url = crate::config::Config::from_lookup(|name| match name {
+            "DATABASE_URL" => Some("postgres://unused/none".to_owned()),
+            "SMTP_URL" => Some("smtp://127.0.0.1:1".to_owned()),
+            _ => None,
+        })
+        .unwrap()
+        .smtp_url;
+        SmtpMailer::new(&url, "notifications@commonact.fr".parse().unwrap()).unwrap()
+    }
+
+    fn email_to(address: &str) -> OutgoingEmail {
+        let footer = Footer {
+            kind: FooterKind::Platform,
+            community_name: String::new(),
+            privacy_url: String::new(),
+        };
+        test_email(address.parse().unwrap(), &footer).unwrap()
+    }
+
+    #[tokio::test]
+    async fn emails_to_test_domains_are_skipped_without_any_attempt() {
+        let mailer = unreachable_mailer();
+        assert!(mailer.send(&email_to("owner1@example.test")).await.is_ok());
+        assert!(
+            mailer.send(&email_to("someone@example.org")).await.is_err(),
+            "a real address is attempted (and fails here)"
+        );
+    }
+
+    #[tokio::test]
+    async fn development_may_deliver_to_test_domains() {
+        let mailer = unreachable_mailer().delivering_to_test_domains(true);
+        assert!(mailer.send(&email_to("owner1@example.test")).await.is_err());
+    }
 
     #[test]
     fn html_emails_carry_the_footer_logo_they_point_to() {

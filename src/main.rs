@@ -387,7 +387,8 @@ fn alert_channel(config: &Config) -> anyhow::Result<Option<AlertChannel<SmtpMail
             .clone()
             .unwrap_or_else(|| config.mail_from_address.clone()),
     )
-    .context("invalid SMTP settings for alerts")?;
+    .context("invalid SMTP settings for alerts")?
+    .delivering_to_test_domains(config.deliver_to_test_domains);
     Ok(Some(AlertChannel {
         mailer: Arc::new(mailer),
         to: lettre::message::Mailbox::new(None, to),
@@ -409,7 +410,8 @@ async fn serve(config: Config) -> anyhow::Result<()> {
 
     let shutdown = common_act::shutdown::on_termination_signal();
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
-        .context("invalid SMTP settings")?;
+        .context("invalid SMTP settings")?
+        .delivering_to_test_domains(config.deliver_to_test_domains);
     let runner = Arc::new(
         AppJobRunner::new(db.clone(), Arc::new(mailer), Links::from_config(&config))
             .with_feedback_to(
@@ -486,7 +488,8 @@ async fn send_test_email(config: Config, address: &str) -> anyhow::Result<()> {
     };
     let email = test_email(to, &footer).context("cannot render the test email")?;
     let mailer = SmtpMailer::new(&config.smtp_url, config.mail_from_address.clone())
-        .context("invalid SMTP settings")?;
+        .context("invalid SMTP settings")?
+        .delivering_to_test_domains(config.deliver_to_test_domains);
     mailer
         .send(&email)
         .await
