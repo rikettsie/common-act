@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/rikettsie/common-act/compare/v0.12.0...v0.12.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **mail:** never email domains reserved for testing ([580d57f](https://github.com/rikettsie/common-act/commit/580d57f1869a2c828709417f02dce29c89141d0f))
+
 ## [0.12.0](https://github.com/rikettsie/common-act/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
