@@ -72,6 +72,7 @@ async fn the_home_page_says_what_common_act_is_for(db: PgPool) {
         "Comment ça marche",
         "tantièmes",
         "Nos principes",
+        "L'outil des copropriétaires",
         "puis en suivre la réalisation",
         "Qui porte Common Act",
         "collectif",
