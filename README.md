@@ -1,5 +1,9 @@
 # Common Act
 
+[![CI](https://github.com/rikettsie/common-act/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rikettsie/common-act/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/rikettsie/common-act?sort=semver)](https://github.com/rikettsie/common-act/releases)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="static/brand/logo-dark.svg">
   <img src="static/brand/logo.svg" alt="Common Act logo: two raised hands under a roof" width="140" align="right">
