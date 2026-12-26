@@ -25,6 +25,7 @@ pub struct Status {
     dead: Vec<DeadJobs>,
     sweep_minutes_ago: Option<i64>,
     last_backup: Option<(String, i64)>,
+    paused: Vec<String>,
 }
 
 /// The state of the platform at `now`.
@@ -79,6 +80,11 @@ pub async fn status(db: &PgPool, now: OffsetDateTime) -> Result<Status, sqlx::Er
     )
     .fetch_all(db)
     .await?;
+    let paused = sqlx::query_scalar!(
+        "select subdomain from communities where suspended_at is not null order by subdomain"
+    )
+    .fetch_all(db)
+    .await?;
     let beat = |name: &str| beats.iter().find(|beat| beat.name == name);
     Ok(Status {
         jobs,
@@ -86,6 +92,7 @@ pub async fn status(db: &PgPool, now: OffsetDateTime) -> Result<Status, sqlx::Er
         dead,
         sweep_minutes_ago: beat("sweep").map(|beat| beat.minutes),
         last_backup: beat("backup").map(|beat| (beat.on.clone(), beat.minutes / 60)),
+        paused,
     })
 }
 
@@ -122,8 +129,13 @@ impl fmt::Display for Status {
             None => writeln!(f, "last sweep: never")?,
         }
         match &self.last_backup {
-            Some((on, hours)) => write!(f, "last backup: {on} UTC ({hours} h ago)"),
-            None => write!(f, "last backup: never"),
+            Some((on, hours)) => writeln!(f, "last backup: {on} UTC ({hours} h ago)")?,
+            None => writeln!(f, "last backup: never")?,
+        }
+        if self.paused.is_empty() {
+            write!(f, "paused communities: none")
+        } else {
+            write!(f, "paused communities: {}", self.paused.join(", "))
         }
     }
 }

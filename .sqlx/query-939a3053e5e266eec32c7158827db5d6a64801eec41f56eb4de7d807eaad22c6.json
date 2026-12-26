@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select suspended_at is not null as \"paused!\" from communities where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "paused!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "939a3053e5e266eec32c7158827db5d6a64801eec41f56eb4de7d807eaad22c6"
+}

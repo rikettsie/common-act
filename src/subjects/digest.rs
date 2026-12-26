@@ -43,6 +43,7 @@ pub async fn queue_digests(
                   (($1::timestamptz at time zone 'Europe/Paris')::date)::text as "day!"
            from memberships m
            where m.status = 'active' and m.role in ('owner', 'co_member') and m.digest_enabled
+             and m.community_id in (select id from communities where suspended_at is null)
              and ($1::timestamptz at time zone 'Europe/Paris')::time >= time '19:00'
              and coalesce(m.digest_sent_up_to, '-infinity'::timestamptz)
                  < ((($1::timestamptz at time zone 'Europe/Paris')::date + time '19:00')

@@ -57,7 +57,18 @@ impl<M: Mailer> AppJobRunner<M> {
 
 impl<M: Mailer> JobRunner for AppJobRunner<M> {
     async fn run(&self, job: ClaimedJob) -> Result<(), JobError> {
-        match Job::from_claimed(&job)? {
+        let job = Job::from_claimed(&job)?;
+        if let Some(community) = job.paused_with_community() {
+            let paused = crate::admin::pause::is_paused(&self.db, community)
+                .await
+                .map_err(|_| JobError::Retryable("cannot read the community's pause".to_owned()))?;
+            if paused {
+                // Dropped, not kept: weeks-old reminders must not go out on resuming.
+                tracing::info!(kind = job.kind(), "email dropped: the community is paused");
+                return Ok(());
+            }
+        }
+        match job {
             Job::LoginLinkEmail(payload) => {
                 send_login_link(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }

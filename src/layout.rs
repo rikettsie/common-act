@@ -37,6 +37,8 @@ pub(crate) struct NavLink {
 pub(crate) struct Layout {
     /// The community's name, shown in the header; `None` off a community.
     pub(crate) community_name: Option<String>,
+    /// Whether the community is paused (0051): a banner says so.
+    pub(crate) community_paused: bool,
     pub(crate) links: Vec<NavLink>,
     /// The signed-in member's first name.
     pub(crate) signed_in_as: Option<String>,
@@ -68,6 +70,7 @@ impl Layout {
     pub(crate) fn bare() -> Self {
         Self {
             community_name: None,
+            community_paused: false,
             links: Vec::new(),
             signed_in_as: None,
             offer_login: false,
@@ -91,6 +94,7 @@ impl Layout {
     pub(crate) fn visitor(community: &CurrentCommunity, section: Section) -> Self {
         Self {
             community_name: Some(community.name.clone()),
+            community_paused: community.paused,
             offer_login: section != Section::Login,
             ..Self::bare()
         }
@@ -117,6 +121,7 @@ impl Layout {
         }
         Self {
             community_name: Some(community.name.clone()),
+            community_paused: community.paused,
             links: entries
                 .into_iter()
                 .map(|(href, label, entry)| NavLink {
@@ -188,6 +193,7 @@ mod tests {
             id: "0193f6a2-7b1c-7d3e-8f40-cba987654321".parse().unwrap(),
             subdomain: Subdomain::from_host_label("demo").unwrap(),
             name: "Résidence Démo".to_owned(),
+            paused: false,
         }
     }
 

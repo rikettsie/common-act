@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select m.id as \"motion!\", m.poll_id as \"poll!: PollId\",\n                  m.community_id as \"community!: CommunityId\",\n                  c.membership_id as \"recipient!: MembershipId\", r.day as \"day!\"\n           from cs_motions m\n           join polls p on p.id = m.poll_id\n           cross join lateral (\n               select max(d) as day from unnest($2::int[]) d\n               where $1 >= ((((p.closed_at at time zone 'Europe/Paris')::date + d)::timestamp\n                             + time '09:00') at time zone 'Europe/Paris')\n           ) r\n           join cs_mandates c on c.community_id = m.community_id and c.ended_on is null\n           join memberships cm on cm.id = c.membership_id and cm.status = 'active'\n           where m.kind = 'poll_certification' and m.status = 'pending'\n             and m.deadline > $1 and r.day is not null\n             and not exists (select 1 from cs_motion_votes v\n                             where v.motion_id = m.id and v.membership_id = c.membership_id)",
+  "query": "select m.id as \"motion!\", m.poll_id as \"poll!: PollId\",\n                  m.community_id as \"community!: CommunityId\",\n                  c.membership_id as \"recipient!: MembershipId\", r.day as \"day!\"\n           from cs_motions m\n           join polls p on p.id = m.poll_id\n           cross join lateral (\n               select max(d) as day from unnest($2::int[]) d\n               where $1 >= ((((p.closed_at at time zone 'Europe/Paris')::date + d)::timestamp\n                             + time '09:00') at time zone 'Europe/Paris')\n           ) r\n           join cs_mandates c on c.community_id = m.community_id and c.ended_on is null\n           join memberships cm on cm.id = c.membership_id and cm.status = 'active'\n           where m.kind = 'poll_certification' and m.status = 'pending'\n             and m.community_id in (select id from communities where suspended_at is null)\n             and m.deadline > $1 and r.day is not null\n             and not exists (select 1 from cs_motion_votes v\n                             where v.motion_id = m.id and v.membership_id = c.membership_id)",
   "describe": {
     "columns": [
       {
@@ -68,5 +68,5 @@
       null
     ]
   },
-  "hash": "3863cb63a33101ccebfb979c2fc4483f99d500007c694936ba600a36d38b5bcd"
+  "hash": "4bc6eef183810c764a9d60e6afbf358fc039770d800322033ee0a7ab2d532c5c"
 }

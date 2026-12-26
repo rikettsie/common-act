@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select greatest(ceil(floor(extract(epoch from now() - $1::timestamptz) / 3600) / 24), 1)::int as \"days!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "days!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "13f4008b1b8a6748c64f64320a62f5e899aead7f43c5ff9eb27bd3c67e0a2923"
+}

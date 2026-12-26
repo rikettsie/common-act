@@ -164,6 +164,7 @@ async fn queue_invitation_reminders(conn: &mut PgConnection) -> Result<u64, sqlx
     let due = sqlx::query!(
         r#"update memberships set invitation_reminded_at = now()
            where status = 'invited' and invitation_reminded_at is null
+             and community_id in (select id from communities where suspended_at is null)
              and invited_at <= now() - make_interval(days => $1)
              and invited_at > now() - make_interval(days => $2)
            returning id as "id: MembershipId", community_id as "community_id: CommunityId""#,
@@ -202,7 +203,7 @@ pub async fn queue_subject_reminders(
            from subjects s
            join cs_mandates c on c.community_id = s.community_id and c.ended_on is null
            join memberships m on m.id = c.membership_id and m.status = 'active'
-           where s.status = 'pending'
+           where s.status = 'pending' and s.community_id in (select id from communities where suspended_at is null)
              and s.created_at <= $2 - make_interval(days => $1)
              and ($2::timestamptz at time zone 'Europe/Paris')::time >= time '09:00'
              and (m.id <> s.author_membership_id
@@ -256,7 +257,7 @@ pub async fn queue_vote_reminders(
                               and (m.id = e.owner_membership_id
                                    or (m.owner_membership_id = e.owner_membership_id
                                        and m.role = 'co_member'))
-           where p.status = 'open' and p.deadline > $1
+           where p.status = 'open' and p.deadline > $1 and p.community_id in (select id from communities where suspended_at is null)
              and $1 >= ((((p.deadline at time zone 'Europe/Paris')::date - 2)::timestamp
                          + time '09:00') at time zone 'Europe/Paris')
              and not exists (select 1 from poll_votes v

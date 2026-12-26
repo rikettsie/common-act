@@ -46,6 +46,7 @@ pub async fn close_due_polls(
                   subject_id as "subject: SubjectId"
            from polls
            where status = 'open' and deadline <= $1
+             and community_id in (select id from communities where suspended_at is null)
            for update skip locked"#,
         now
     )

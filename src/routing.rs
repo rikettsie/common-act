@@ -3,18 +3,20 @@
 //! The host is read once per request by a middleware; handlers then use
 //! the [`CurrentCommunity`] extractor and only ever see a [`CommunityId`].
 
+use askama::Template;
 use axum::extract::{FromRequestParts, Request, State};
 use axum::http::header::{HOST, LOCATION};
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 
 use crate::app::AppState;
 use crate::config::BaseDomain;
 use crate::domain::ids::CommunityId;
 use crate::domain::subdomain::Subdomain;
 use crate::error::AppError;
+use crate::layout::Layout;
 
 /// Paths answered whatever the host (container and uptime checks).
 const HOST_INDEPENDENT_PATHS: [&str; 1] = ["/health"];
@@ -131,6 +133,8 @@ pub struct CurrentCommunity {
     pub subdomain: Subdomain,
     /// Its display name.
     pub name: String,
+    /// Whether the platform paused it (0051): it can be read, not changed.
+    pub paused: bool,
 }
 
 impl FromRequestParts<AppState> for CurrentCommunity {
@@ -152,7 +156,8 @@ impl CurrentCommunity {
     /// Returns [`AppError::NotFound`] if no community has this subdomain.
     pub(crate) async fn resolve(state: &AppState, subdomain: &Subdomain) -> Result<Self, AppError> {
         let row = sqlx::query!(
-            r#"select id as "id: CommunityId", name from communities where subdomain = $1"#,
+            r#"select id as "id: CommunityId", name, suspended_at is not null as "paused!"
+               from communities where subdomain = $1"#,
             subdomain.as_str()
         )
         .fetch_optional(&state.db)
@@ -163,7 +168,70 @@ impl CurrentCommunity {
             id: row.id,
             subdomain: subdomain.clone(),
             name: row.name,
+            paused: row.paused,
         })
+    }
+}
+
+/// Changes still accepted on a paused community: signing in and out,
+/// deleting one's account (a GDPR right), and writing to the platform.
+const WRITABLE_WHILE_PAUSED: &[&str] = &["/login", "/logout", "/account/delete", "/feedback"];
+
+/// Middleware, after [`route_by_host`]: a paused community (0051) refuses
+/// every change but [`WRITABLE_WHILE_PAUSED`], in this one place rather
+/// than in each handler.
+pub(crate) async fn refuse_changes_when_paused(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let reads = matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    );
+    let path = request.uri().path();
+    let exempt = WRITABLE_WHILE_PAUSED.contains(&path) || path.starts_with("/login/link/");
+    let Some(HostTarget::Community(subdomain)) = request.extensions().get::<HostTarget>() else {
+        return next.run(request).await;
+    };
+    if reads || exempt {
+        return next.run(request).await;
+    }
+    match CurrentCommunity::resolve(&state, subdomain).await {
+        Ok(community) if community.paused => {
+            let htmx = request.headers().contains_key("hx-request");
+            paused_response(&community, htmx)
+        }
+        // An unknown community or a failed lookup: the handler answers as usual.
+        _ => next.run(request).await,
+    }
+}
+
+#[derive(Template)]
+#[template(path = "paused.html")]
+struct PausedPage {
+    layout: Layout,
+}
+
+/// The refusal of a change on a paused community. An htmx request, whose
+/// error responses are not shown, reloads the page instead: its banner
+/// tells why.
+fn paused_response(community: &CurrentCommunity, htmx: bool) -> Response {
+    if htmx {
+        return (StatusCode::CONFLICT, [("HX-Refresh", "true")]).into_response();
+    }
+    let page = PausedPage {
+        layout: Layout {
+            community_name: Some(community.name.clone()),
+            ..Layout::bare()
+        },
+    };
+    match page.render() {
+        Ok(body) => (StatusCode::CONFLICT, Html(body)).into_response(),
+        Err(error) => {
+            tracing::error!(%error, "cannot render the paused page");
+            (StatusCode::CONFLICT, "Cette copropriété est en pause.").into_response()
+        }
     }
 }
 

@@ -23,7 +23,7 @@ use crate::domain::ids::CommunityId;
 use crate::error::AppError;
 use crate::layout::{Layout, Section};
 use crate::links::Links;
-use crate::routing::{CurrentCommunity, HostTarget, route_by_host};
+use crate::routing::{CurrentCommunity, HostTarget, refuse_changes_when_paused, route_by_host};
 use crate::security::headers::security_headers;
 use crate::settings::identity::paragraphs;
 use crate::storage::DiskStorage;
@@ -105,6 +105,10 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::feedback::routes())
         .merge(crate::polls::routes())
         .fallback(not_found)
+        .layer(from_fn_with_state(
+            state.clone(),
+            refuse_changes_when_paused,
+        ))
         .layer(from_fn_with_state(state.clone(), route_by_host))
         .layer(from_fn(reject_cross_origin))
         .layer(from_fn(security_headers))
