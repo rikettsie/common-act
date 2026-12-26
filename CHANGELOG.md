@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/rikettsie/common-act/compare/v0.13.0...v0.13.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **admin:** show set-publisher's preview one field per line ([5bbb729](https://github.com/rikettsie/common-act/commit/5bbb729e6177970b7eff3bc86210b3ef3c5f176e))
+
 ## [0.13.0](https://github.com/rikettsie/common-act/compare/v0.12.1...v0.13.0) (2026-12-26)
 
 
