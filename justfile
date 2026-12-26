@@ -110,6 +110,14 @@ lint-ops:
     docker compose -f compose.yaml --env-file .env.example config --quiet
     APP_VERSION=v0.0.0 docker compose -f compose.prod.yaml --env-file ops/server.env.example config --quiet
 
+# Redirect a community's own domain to its subdomain (ops/redirect.sh):
+#   just redirect-prod add <subdomain> <domain> [<domain>...] | remove <domain> | list
+[positional-arguments]
+redirect-prod *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ssh "$DEPLOY_HOST" "/srv/common-act/ops/redirect.sh $(printf '%q ' "$@")"
+
 # Run a platform admin command on the production server (arguments are escaped for SSH).
 [positional-arguments]
 admin-prod *args:

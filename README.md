@@ -155,6 +155,7 @@ just deploy vX.Y.Z     # copy, back up, migrate, start, check health; rolls back
 | `just admin-prod status` | Job queue, recent dead jobs, last sweep and last backup. |
 | `just backup-now` / `just restore-test` | Backs up now; restores the latest backup into a throwaway local database. |
 | `just psql-prod` | A psql shell on the production database. |
+| `just redirect-prod add <subdomain> <domain>… / remove <domain> / list` | Redirects a community's own domain (and its `www.`) to its subdomain; the Caddy configuration is validated before each reload. See `ops/provisioning.md` §7. |
 | `just lint-ops` | Shellcheck on `ops/*.sh` and validation of both compose files, as CI does. |
 
 ## Contributing
