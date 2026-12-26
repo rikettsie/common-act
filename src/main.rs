@@ -285,8 +285,11 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
                 println!("publisher set to {}", publisher.name);
             } else {
                 let current = admin::publisher::current_publisher(&db).await?;
-                println!("current: {current:#?}");
-                println!("new:     {publisher:#?}");
+                match current {
+                    Some(current) => println!("current publisher:\n{current}\n"),
+                    None => println!("current publisher: none yet\n"),
+                }
+                println!("new publisher:\n{publisher}\n");
                 println!("run again with --yes to save it");
             }
         }
