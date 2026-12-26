@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/rikettsie/common-act/compare/v0.13.1...v0.14.0) (2026-12-26)
+
+
+### Features
+
+* **admin:** pause and resume a community ([56d18d5](https://github.com/rikettsie/common-act/commit/56d18d55a531b601b4a495d3233910200074bb64))
+
 ## [0.13.1](https://github.com/rikettsie/common-act/compare/v0.13.0...v0.13.1) (2026-12-26)
 
 
