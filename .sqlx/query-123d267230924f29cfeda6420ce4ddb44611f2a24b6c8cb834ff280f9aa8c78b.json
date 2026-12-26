@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select m.id as \"recipient: MembershipId\", m.community_id as \"community: CommunityId\",\n                  (($1::timestamptz at time zone 'Europe/Paris')::date)::text as \"day!\"\n           from memberships m\n           where m.status = 'active' and m.role in ('owner', 'co_member') and m.digest_enabled\n             and ($1::timestamptz at time zone 'Europe/Paris')::time >= time '19:00'\n             and coalesce(m.digest_sent_up_to, '-infinity'::timestamptz)\n                 < ((($1::timestamptz at time zone 'Europe/Paris')::date + time '19:00')\n                    at time zone 'Europe/Paris')",
+  "query": "select m.id as \"recipient: MembershipId\", m.community_id as \"community: CommunityId\",\n                  (($1::timestamptz at time zone 'Europe/Paris')::date)::text as \"day!\"\n           from memberships m\n           where m.status = 'active' and m.role in ('owner', 'co_member') and m.digest_enabled\n             and m.community_id in (select id from communities where suspended_at is null)\n             and ($1::timestamptz at time zone 'Europe/Paris')::time >= time '19:00'\n             and coalesce(m.digest_sent_up_to, '-infinity'::timestamptz)\n                 < ((($1::timestamptz at time zone 'Europe/Paris')::date + time '19:00')\n                    at time zone 'Europe/Paris')",
   "describe": {
     "columns": [
       {
@@ -43,5 +43,5 @@
       null
     ]
   },
-  "hash": "7ca677dbf9dc3180f23b750dfc777cce32f5fc3800fc82ce11ed860b748c76f1"
+  "hash": "123d267230924f29cfeda6420ce4ddb44611f2a24b6c8cb834ff280f9aa8c78b"
 }

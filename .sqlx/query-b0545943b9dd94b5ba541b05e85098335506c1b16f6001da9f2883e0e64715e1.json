@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select subdomain from communities where suspended_at is not null order by subdomain",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b0545943b9dd94b5ba541b05e85098335506c1b16f6001da9f2883e0e64715e1"
+}

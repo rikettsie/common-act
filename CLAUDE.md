@@ -95,6 +95,7 @@ These are the standards for this repository, for every contributor and every AI 
 - Background jobs live in a PostgreSQL `jobs` table, processed by a tokio worker inside the same binary (`SELECT … FOR UPDATE SKIP LOCKED`, retries with exponential backoff, `dead` after max attempts). No external queue or job library.
 - Jobs are inserted in the same transaction as the change that causes them.
 - Time-based work (poll deadlines, reminders, daily digest) is not scheduled as future jobs: a sweeper runs every minute, asks the database what is due, and enqueues jobs with a `dedup_key` so a replay never sends an email twice.
+- A community can be paused (`communities.suspended_at`, 0051): every sweeper rule that acts on a community filters `community_id in (select id from communities where suspended_at is null)`; the job runner drops its emails (`Job::paused_with_community`, login links excepted); `refuse_changes_when_paused` refuses its writes. A new rule, job kind or write route must keep to this.
 
 ## Web pages and emails
 

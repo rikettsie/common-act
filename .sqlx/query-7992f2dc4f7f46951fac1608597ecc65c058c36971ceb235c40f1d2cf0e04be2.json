@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cs_motions set deadline = deadline + make_interval(days => $2)\n         where community_id = $1 and status = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7992f2dc4f7f46951fac1608597ecc65c058c36971ceb235c40f1d2cf0e04be2"
+}

@@ -742,3 +742,13 @@
   .decision { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
   .decision a { color: inherit; text-decoration: none; }
 }
+
+/* A paused community (0051): a read-only band under the header. */
+.paused-banner {
+  margin: 0;
+  padding: 10px var(--gutter);
+  background: var(--wait-bg);
+  color: var(--wait-ink);
+  text-align: center;
+  font-weight: 600;
+}

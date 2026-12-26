@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: PollId\", community_id as \"community: CommunityId\",\n                  subject_id as \"subject: SubjectId\"\n           from polls\n           where status = 'open' and deadline <= $1\n           for update skip locked",
+  "query": "select id as \"id: PollId\", community_id as \"community: CommunityId\",\n                  subject_id as \"subject: SubjectId\"\n           from polls\n           where status = 'open' and deadline <= $1\n             and community_id in (select id from communities where suspended_at is null)\n           for update skip locked",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       false
     ]
   },
-  "hash": "70975516623342476f66720fc9688fc192ae2f50617f5d5f534afd9a97a67c8d"
+  "hash": "f553c7af4aa1fe6e210cb9354be921c838f9f5cfd5e29333562ec6b592dcc859"
 }

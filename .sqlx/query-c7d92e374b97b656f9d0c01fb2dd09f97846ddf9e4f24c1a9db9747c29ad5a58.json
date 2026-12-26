@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update communities set suspended_at = null where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7d92e374b97b656f9d0c01fb2dd09f97846ddf9e4f24c1a9db9747c29ad5a58"
+}

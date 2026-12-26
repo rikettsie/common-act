@@ -4,6 +4,7 @@
 
 pub mod community;
 pub mod data_controller;
+pub mod pause;
 pub mod publisher;
 pub mod subdomain;
 

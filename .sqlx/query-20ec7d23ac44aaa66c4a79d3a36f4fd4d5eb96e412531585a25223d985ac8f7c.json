@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update memberships set invitation_reminded_at = now()\n           where status = 'invited' and invitation_reminded_at is null\n             and invited_at <= now() - make_interval(days => $1)\n             and invited_at > now() - make_interval(days => $2)\n           returning id as \"id: MembershipId\", community_id as \"community_id: CommunityId\"",
+  "query": "update memberships set invitation_reminded_at = now()\n           where status = 'invited' and invitation_reminded_at is null\n             and community_id in (select id from communities where suspended_at is null)\n             and invited_at <= now() - make_interval(days => $1)\n             and invited_at > now() - make_interval(days => $2)\n           returning id as \"id: MembershipId\", community_id as \"community_id: CommunityId\"",
   "describe": {
     "columns": [
       {
@@ -37,5 +37,5 @@
       false
     ]
   },
-  "hash": "0f98549f66e141de1cda2b5776051bfb5d69388b2f59f7f674a5d1085fe69005"
+  "hash": "20ec7d23ac44aaa66c4a79d3a36f4fd4d5eb96e412531585a25223d985ac8f7c"
 }

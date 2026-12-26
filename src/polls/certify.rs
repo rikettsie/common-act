@@ -296,6 +296,7 @@ pub async fn queue_certification_reminders(
            join cs_mandates c on c.community_id = m.community_id and c.ended_on is null
            join memberships cm on cm.id = c.membership_id and cm.status = 'active'
            where m.kind = 'poll_certification' and m.status = 'pending'
+             and m.community_id in (select id from communities where suspended_at is null)
              and m.deadline > $1 and r.day is not null
              and not exists (select 1 from cs_motion_votes v
                              where v.motion_id = m.id and v.membership_id = c.membership_id)"#,

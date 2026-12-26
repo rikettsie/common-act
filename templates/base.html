@@ -41,6 +41,9 @@
       {%- endif %}
     </div>
   </header>
+  {%- if layout.community_paused %}
+  <p class="paused-banner" role="status">Cette copropriété est en pause : vous pouvez la consulter, mais plus rien n'y est modifié ni envoyé.</p>
+  {%- endif %}
   <main id="content" tabindex="-1">
 {% block content %}{% endblock %}
   </main>

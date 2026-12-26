@@ -90,6 +90,32 @@ enum AdminCommand {
     /// Set the platform's publisher, shown on the legal notice and the home
     /// page. Shows a preview unless --yes.
     SetPublisher(Box<SetPublisherArgs>),
+    /// Pause a community: it sends no email but login links, and can be read
+    /// but not changed. Shows a preview unless --yes.
+    SuspendCommunity {
+        /// The community's subdomain.
+        #[arg(long)]
+        community: String,
+        /// Email address of the platform administrator doing it.
+        #[arg(long = "as")]
+        acting_admin: String,
+        /// Pause it (without this flag, only a preview is shown).
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Resume a paused community, giving its open polls the days of the
+    /// pause back. Shows a preview unless --yes.
+    ResumeCommunity {
+        /// The community's subdomain.
+        #[arg(long)]
+        community: String,
+        /// Email address of the platform administrator doing it.
+        #[arg(long = "as")]
+        acting_admin: String,
+        /// Resume it (without this flag, only a preview is shown).
+        #[arg(long)]
+        yes: bool,
+    },
     /// Name the person who answers for a community's personal data (GDPR),
     /// shown in invitations and on the privacy notice.
     SetDataController {
@@ -291,6 +317,58 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
                 }
                 println!("new publisher:\n{publisher}\n");
                 println!("run again with --yes to save it");
+            }
+        }
+        AdminCommand::SuspendCommunity {
+            community,
+            acting_admin,
+            yes,
+        } => {
+            let state = admin::pause::pause_state(&db, &community).await?;
+            if yes {
+                admin::pause::suspend_community(&db, &community, &parse_email(&acting_admin)?)
+                    .await?;
+                println!("{community} ({}) is paused", state.name);
+            } else {
+                match state.paused_since {
+                    Some(since) => println!(
+                        "{community} ({}) is already paused since {}",
+                        state.name,
+                        utc_minute(since)
+                    ),
+                    None => println!(
+                        "{community} ({}) is active. Paused, it sends no email but login links, \
+                         its polls do not close, and its pages can be read but not changed.\n\
+                         run again with --yes to pause it",
+                        state.name
+                    ),
+                }
+            }
+        }
+        AdminCommand::ResumeCommunity {
+            community,
+            acting_admin,
+            yes,
+        } => {
+            let state = admin::pause::pause_state(&db, &community).await?;
+            if yes {
+                let outcome =
+                    admin::pause::resume_community(&db, &community, &parse_email(&acting_admin)?)
+                        .await?;
+                println!(
+                    "{community} ({}) is active again; {} open polls got {} more days",
+                    state.name, outcome.polls_extended, outcome.days_given_back
+                );
+            } else {
+                match state.paused_since {
+                    Some(since) => println!(
+                        "{community} ({}) is paused since {}. Resumed, its open polls get \
+                         the days of the pause back.\nrun again with --yes to resume it",
+                        state.name,
+                        utc_minute(since)
+                    ),
+                    None => println!("{community} ({}) is not paused", state.name),
+                }
             }
         }
         AdminCommand::SetDataController {
@@ -516,4 +594,10 @@ async fn migrate(config: Config) -> anyhow::Result<()> {
         .context("migration failed")?;
     tracing::info!("migrations applied");
     Ok(())
+}
+
+/// `2026-12-26 17:04 UTC`, for the commands' previews.
+fn utc_minute(at: time::OffsetDateTime) -> String {
+    let at = at.to_offset(time::UtcOffset::UTC);
+    format!("{} {:02}:{:02} UTC", at.date(), at.hour(), at.minute())
 }

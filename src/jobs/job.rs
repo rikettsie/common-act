@@ -107,6 +107,35 @@ jobs! {
     FeedbackEmail(FeedbackEmail) = "email.feedback",
 }
 
+impl Job {
+    /// The community whose pause stops this job, if any. A login link is
+    /// still sent, so that a paused community can be read; a feedback
+    /// message goes to the platform.
+    pub fn paused_with_community(&self) -> Option<CommunityId> {
+        match self {
+            Self::LoginLinkEmail(_) | Self::FeedbackEmail(_) => None,
+            Self::CommentDigestEmail(payload) => Some(payload.community_id),
+            Self::TantiemesChangedEmail(payload) => Some(payload.community_id),
+            Self::InvitationEmail(payload) => Some(payload.community_id),
+            Self::CoMemberInvitationEmail(payload) => Some(payload.community_id),
+            Self::SubjectPendingEmail(payload)
+            | Self::SubjectOpenedEmail(payload)
+            | Self::SubjectAbandonedEmail(payload)
+            | Self::HandoffEmail(payload)
+            | Self::SubjectShownToSyndicEmail(payload)
+            | Self::SyndicAcknowledgedEmail(payload)
+            | Self::SyndicDoneEmail(payload) => Some(payload.community_id),
+            Self::SubjectReminderEmail(payload) => Some(payload.subject.community_id),
+            Self::PollOpenedEmail(payload)
+            | Self::PollReminderEmail(payload)
+            | Self::PollClosedEmail(payload)
+            | Self::CertificationReminderEmail(payload)
+            | Self::PollCertifiedEmail(payload)
+            | Self::PollNotCertifiedEmail(payload) => Some(payload.community_id),
+        }
+    }
+}
+
 /// Payload of the poll emails: which poll, to whom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PollEmail {

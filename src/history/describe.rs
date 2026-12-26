@@ -92,6 +92,10 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
             text(data, "subdomain")
         ),
         "setting_changed" => setting(data),
+        "suspended" => "Copropriété mise en pause par l'administrateur de la plateforme".to_owned(),
+        "resumed" => {
+            "Copropriété remise en service par l'administrateur de la plateforme".to_owned()
+        }
         "member_return_requested" => format!(
             "Demande de retour après un refus, nouvelle invitation envoyée : {}",
             name("membership_id")
