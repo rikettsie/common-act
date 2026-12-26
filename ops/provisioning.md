@@ -72,8 +72,9 @@ image registry.
       Generate both database passwords on your machine with
       `openssl rand -hex 32` (hex: they go into connection URLs).
       `POSTGRES_PASSWORD` must not change after the first deployment.
-      Community redirect domains, if any, go in
-      `/srv/common-act/caddy/sites.d/*.caddy`, outside the repository.
+      Community redirect domains, if any, are set with `just redirect-prod`
+      (section 7); their files live in `/srv/common-act/caddy/sites.d/`,
+      outside the repository.
 
 ## 3. Email (Scaleway TEM)
 
@@ -166,6 +167,34 @@ ticket 0040).
 Day to day: `just logs` follows the app's logs, `just rollback` starts the
 previous release again, `just admin-prod status` sums up the job queue, the
 last sweep and the last backup.
+
+## 7. A community's own domain (redirect)
+
+A community may want an address of its own, easy to remember on a poster
+in the hall, such as `example-building.fr`. It **redirects permanently** to
+its subdomain, path included: `example-building.fr/decisions` leads to
+`https://<subdomain>.commonact.fr/decisions`. The app and every link in
+emails stay on `commonact.fr`, so if the domain ever lapses, only the
+redirect stops: no link we sent points to it.
+
+- [ ] The domain is bought by the association or the syndicat, not by a
+      person, so that it outlives changes on the CS, with **automatic
+      renewal**.
+- [ ] At its registrar, DNS records for the domain and its `www`:
+      `A` → the VPS IPv4, `AAAA` → the VPS IPv6.
+- [ ] Once the DNS answers, from your machine:
+      ```sh
+      just redirect-prod add <subdomain> example-building.fr          # adds www. too
+      just redirect-prod add <subdomain> example-building.fr example-building-long.fr
+      just redirect-prod list
+      just redirect-prod remove example-building.fr
+      ```
+      The script writes the Caddy file, **validates Caddy's configuration
+      and reloads it only if it is valid**; otherwise it undoes the change.
+      Caddy gets the domain's certificate by itself, through port 80.
+- [ ] Check: `curl -sI https://example-building.fr | head -3` answers `308`,
+      with a `Location` on the subdomain.
+- [ ] Real domains never go in the repository: they identify a building.
 
 ## Troubleshooting
 
