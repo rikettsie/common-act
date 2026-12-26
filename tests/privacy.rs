@@ -35,7 +35,22 @@ async fn notice_is_readable_without_signing_in_and_names_the_controller(db: PgPo
 async fn notice_names_the_processors_and_how_long_backups_keep_data(db: PgPool) {
     support::community(&db, "demo").await;
     let without = get(&app(&db), "demo", "/privacy", None).await.body;
-    assert!(without.contains("Infomaniak") && without.contains("Scaleway"));
+    assert!(
+        without.contains("l&#39;hébergeur de l&#39;application")
+            || without.contains("l'hébergeur de l'application"),
+        "the roles, without names, until providers are set: {without}"
+    );
+    assert!(!without.contains("Infomaniak"));
+    sqlx::query(
+        "insert into platform_publisher (name, director, contact_email, host, processors, updated_by)
+         select 'Association Exemple', 'Ada Lovelace', 'contact@example.org', 'Hébergeur Exemple SA',
+                array['Infomaniak, en Suisse : l''hébergement', 'Scaleway, en France : l''envoi des e-mails'],
+                id
+         from users limit 1",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     assert!(
         !without.contains("auvegardes"),
         "no backup mentioned while none runs"
@@ -48,7 +63,8 @@ async fn notice_names_the_processors_and_how_long_backups_keep_data(db: PgPool) 
     for expected in [
         "Infomaniak",
         "Scaleway",
-        "sauvegardes chiffrées",
+        "auvegardes sont chiffrées",
+        "Sauvegardes chiffrées",
         "30 jours",
         "un an",
     ] {

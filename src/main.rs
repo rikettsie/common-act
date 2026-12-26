@@ -128,6 +128,10 @@ struct SetPublisherArgs {
     /// The host, as the legal notice must name it: name, address and phone.
     #[arg(long)]
     host: String,
+    /// A technical provider, as the privacy notices name it, e.g.
+    /// "Scaleway, en France : l'envoi des e-mails"; repeat for each.
+    #[arg(long = "processor")]
+    processors: Vec<String>,
     /// Email address of the platform administrator doing it.
     #[arg(long = "as")]
     acting_admin: String,
@@ -273,6 +277,7 @@ async fn admin(config: Config, command: AdminCommand) -> anyhow::Result<()> {
                 director: args.director,
                 email: parse_email(&args.email)?,
                 host: args.host,
+                processors: args.processors,
             };
             if args.yes {
                 admin::publisher::set_publisher(&db, &publisher, &parse_email(&args.acting_admin)?)

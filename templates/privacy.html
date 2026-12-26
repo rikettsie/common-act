@@ -31,7 +31,14 @@
   <ul>
     <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
     <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
-    <li>Des prestataires techniques, qui travaillent pour le compte du responsable : l'hébergeur, Infomaniak, en Suisse (pays que l'Union européenne reconnaît comme offrant une protection adéquate des données personnelles), où se trouvent l'application et ses données ; et Scaleway, en France, qui achemine les e-mails{% if backups %} et conserve les sauvegardes, chiffrées avant de quitter le serveur : Scaleway ne peut pas les lire{% endif %}.</li>
+    {% if processors.is_empty() %}
+    <li>Des prestataires techniques, qui travaillent pour le compte du responsable : l'hébergeur de l'application et de ses données, et le prestataire qui achemine les e-mails{% if backups %}, et celui qui conserve les sauvegardes, chiffrées avant de quitter le serveur : il ne peut pas les lire{% endif %}.</li>
+    {% else %}
+    <li>Des prestataires techniques, qui travaillent pour le compte du responsable :
+      <ul>{% for processor in processors %}<li>{{ processor }}</li>{% endfor %}</ul>
+      {% if backups %}Les sauvegardes sont chiffrées avant de quitter le serveur : le prestataire qui les conserve ne peut pas les lire.{% endif %}
+    </li>
+    {% endif %}
   </ul>
   <p>Aucun outil de mesure d'audience, aucun pixel de suivi dans les e-mails, aucun cookie tiers. Le seul cookie est celui de la session, strictement nécessaire à la connexion.</p>
 

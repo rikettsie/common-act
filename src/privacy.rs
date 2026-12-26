@@ -27,6 +27,9 @@ struct PrivacyPage {
     controller: Option<DataController>,
     /// Whether backups run, so the notice mentions them only then.
     backups: bool,
+    /// The instance's providers, as set with the publisher; empty, the
+    /// notice names their roles only.
+    processors: Vec<String>,
 }
 
 /// The data controller of `community`, if the platform admin has named one.
@@ -73,6 +76,11 @@ pub(crate) async fn privacy_page(
         backups: crate::monitoring::backups_running(&state.db)
             .await
             .map_err(AppError::internal)?,
+        processors: crate::admin::publisher::current_publisher(&state.db)
+            .await
+            .map_err(AppError::internal)?
+            .map(|publisher| publisher.processors)
+            .unwrap_or_default(),
     };
     Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }

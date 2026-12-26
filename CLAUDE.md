@@ -7,7 +7,7 @@ These are the standards for this repository, for every contributor and every AI 
 - Common Act is a **web application**, not a published library: a Rust crate (library target + binary), server-rendered HTML, PostgreSQL.
 - Product decisions, the database schema, GDPR notes and email specs are not in this repository yet; they will be added under `docs/`. Until then, ask the maintainers, and if the code and those notes disagree, flag it rather than picking one.
 - The repository is public, history included: never commit real data (building names, owners' names, addresses, lots, tantièmes) or secrets. Test data is fictional (`@example.test`, « Résidence Démo »).
-- Values that are real or belong to one instance (the publisher, a community's data controller, the host, the source code URL) are set in production, by `admin` commands or environment variables, never written in code, templates or docs.
+- Values that are real or belong to one instance (the publisher, a community's data controller, the host and the technical providers, the source code URL) are set in production, by `admin` commands or environment variables, never written in code, templates or docs.
 
 ## Architecture
 

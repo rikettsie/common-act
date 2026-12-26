@@ -7,8 +7,15 @@
   <p>Chaque copropriété a son propre espace, à son adresse, et sa propre note d'information : elle nomme le responsable du traitement, en pratique une personne du conseil syndical, et dit quelles données sont traitées, pourquoi et combien de temps. Vous la trouvez en bas de chaque page de votre copropriété.</p>
   <h2>Services tiers utilisés</h2>
   <ul>
-    <li>Infomaniak, en Suisse : l'hébergement (la Suisse est reconnue par l'Union européenne comme offrant une protection adéquate des données personnelles).</li>
-    <li>Scaleway, en France : l'envoi des e-mails.</li>
+    {% if let Some(publisher) = publisher %}{% if !publisher.processors.is_empty() %}
+    {% for processor in publisher.processors %}<li>{{ processor }}</li>{% endfor %}
+    {% else %}
+    <li>L'hébergeur de l'application.</li>
+    <li>Le prestataire d'envoi des e-mails.</li>
+    {% endif %}{% else %}
+    <li>L'hébergeur de l'application.</li>
+    <li>Le prestataire d'envoi des e-mails.</li>
+    {% endif %}
   </ul>
   {% if let Some(publisher) = publisher %}
   <p>Une question sur la plateforme : <a href="mailto:{{ publisher.email }}">{{ publisher.email }}</a>. Vous pouvez aussi adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">www.cnil.fr</a>).</p>

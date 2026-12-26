@@ -112,7 +112,7 @@ Communities are opened from the command line, by platform administrators. `just 
 | `admin revoke <email>` | Removes someone from the platform administrators. |
 | `admin create-community --name … --address … --postcode … --city … --cs-email … --cs-first-name … --cs-last-name … --cs-ag-date YYYY-MM-DD --as <admin email> [--subdomain …] [--yes]` | Opens a community with its first CS member, designated by the general assembly of `--cs-ag-date`. Without `--yes`, only shows a preview, including the suggested subdomain. |
 | `admin set-data-controller --community <subdomain> --name … --email … --as <admin email>` | Names who answers for the community's personal data (GDPR), shown in invitations and on the privacy notice. |
-| `admin set-publisher --name … [--address …] [--rna W…] --director … --email … --host "…" --as <admin email> [--yes]` | Sets who publishes the platform, shown on the legal notice (`/legal`) and, for the contact address, on the home page of the bare domain. Real values live only in the production database. Without `--yes`, only shows the current and new values. |
+| `admin set-publisher --name … [--address …] [--rna W…] --director … --email … --host "…" [--processor "…"]… --as <admin email> [--yes]` | Sets who publishes the platform, shown on the legal notice (`/legal`) and, for the contact address, on the home page of the bare domain. Each `--processor` names a technical provider (host, email sending…) in the privacy notices; without any, they name the roles only. Real values live only in the production database. Without `--yes`, only shows the current and new values. |
 | `admin status` | Shows the job queue, the jobs that died in the last 7 days, the last sweep and the last backup. |
 | `admin check` | Exits with an error if something is wrong (sweeper late, jobs dying, retrying or stalled); run every 5 minutes by the server's heartbeat timer. |
 | `admin anonymize <email> --as <admin email> [--yes]` | Erases someone's account on a request received by email (GDPR): their personal data is anonymized, their household's votes and their comments stay. Without `--yes`, only shows how many memberships it would retire. Members can also do it themselves from their household page. |
@@ -160,10 +160,10 @@ just deploy vX.Y.Z     # copy, back up, migrate, start, check health; rolls back
 
 ## Contributing
 
-Contributions are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security issue, please do not open a public issue: see [`SECURITY.md`](SECURITY.md).
+Contributions are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). To run your own instance, see [`docs/self-hosting.md`](docs/self-hosting.md). To report a security issue, please do not open a public issue: see [`SECURITY.md`](SECURITY.md).
 
 ## License
 
 Common Act is free software, under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). You may use, study, modify and share it; if you run a modified version as an online service, you must offer its source code to its users, for instance with the `SOURCE_CODE_URL` setting, which shows a link at the bottom of every page.
 
-The name « Common Act » and its logo are not covered by the licence: a modified version offered to others should carry another name, so that people know which service they use.
+The name « Common Act » and its logo are not covered by the licence: see [`TRADEMARKS.md`](TRADEMARKS.md).
