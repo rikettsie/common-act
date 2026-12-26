@@ -24,7 +24,13 @@ pub struct Publisher {
     pub email: Address,
     /// The host: name, address and phone, as the legal notice must give.
     pub host: String,
+    /// The instance's technical providers, one line each, as the privacy
+    /// notices name them (« Scaleway, en France : l'envoi des e-mails »).
+    pub processors: Vec<String>,
 }
+
+/// Most providers named.
+const MAX_PROCESSORS: usize = 10;
 
 fn check_length(value: &str, field: &str, max: usize) -> Result<(), AdminError> {
     let length = value.trim().chars().count();
@@ -55,6 +61,14 @@ impl Publisher {
         }
         check_length(&self.director, "the director of publication", 120)?;
         check_length(&self.host, "the host", 400)?;
+        if self.processors.len() > MAX_PROCESSORS {
+            return Err(AdminError::InvalidInput(format!(
+                "at most {MAX_PROCESSORS} providers"
+            )));
+        }
+        for processor in &self.processors {
+            check_length(processor, "each provider", 300)?;
+        }
         if !self.email.domain().contains('.') {
             return Err(AdminError::InvalidInput(format!(
                 "{} has no dot in its domain",
@@ -67,7 +81,15 @@ impl Publisher {
     /// The fields that differ from `other`, by name.
     fn changes_from(&self, other: Option<&Self>) -> Vec<&'static str> {
         let Some(other) = other else {
-            return vec!["name", "address", "rna", "director", "email", "host"];
+            return vec![
+                "name",
+                "address",
+                "rna",
+                "director",
+                "email",
+                "host",
+                "processors",
+            ];
         };
         [
             ("name", self.name != other.name),
@@ -76,6 +98,7 @@ impl Publisher {
             ("director", self.director != other.director),
             ("email", self.email != other.email),
             ("host", self.host != other.host),
+            ("processors", self.processors != other.processors),
         ]
         .into_iter()
         .filter_map(|(field, changed)| changed.then_some(field))
@@ -92,7 +115,7 @@ pub async fn current_publisher<'c>(
     executor: impl sqlx::PgExecutor<'c>,
 ) -> Result<Option<Publisher>, sqlx::Error> {
     let row = sqlx::query!(
-        r#"select name, address, rna, director, contact_email::text as "email!", host
+        r#"select name, address, rna, director, contact_email::text as "email!", host, processors
            from platform_publisher"#
     )
     .fetch_optional(executor)
@@ -105,6 +128,7 @@ pub async fn current_publisher<'c>(
             director: row.director,
             email: row.email.parse().ok()?,
             host: row.host,
+            processors: row.processors,
         })
     }))
 }
@@ -132,19 +156,26 @@ pub async fn set_publisher(
     }
     sqlx::query!(
         "insert into platform_publisher
-             (singleton, name, address, rna, director, contact_email, host, updated_at, updated_by)
-         values (true, $1, $2, $3, $4, $5::text::citext, $6, now(), $7)
+             (singleton, name, address, rna, director, contact_email, host, processors,
+              updated_at, updated_by)
+         values (true, $1, $2, $3, $4, $5::text::citext, $6, $8, now(), $7)
          on conflict (singleton) do update
          set name = excluded.name, address = excluded.address, rna = excluded.rna,
              director = excluded.director, contact_email = excluded.contact_email,
-             host = excluded.host, updated_at = now(), updated_by = excluded.updated_by",
+             host = excluded.host, processors = excluded.processors,
+             updated_at = now(), updated_by = excluded.updated_by",
         publisher.name.trim(),
         publisher.address.as_deref().map(str::trim),
         publisher.rna.as_deref(),
         publisher.director.trim(),
         publisher.email.to_string(),
         publisher.host.trim(),
-        admin as UserId
+        admin as UserId,
+        &publisher
+            .processors
+            .iter()
+            .map(|processor| processor.trim().to_owned())
+            .collect::<Vec<_>>()
     )
     .execute(&mut *tx)
     .await?;

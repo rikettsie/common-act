@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select name, address, rna, director, contact_email::text as \"email!\", host\n           from platform_publisher",
+  "query": "select name, address, rna, director, contact_email::text as \"email!\", host, processors\n           from platform_publisher",
   "describe": {
     "columns": [
       {
@@ -63,6 +63,17 @@
             "name": "host"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "processors",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "platform_publisher",
+            "name": "processors"
+          }
+        }
       }
     ],
     "parameters": {
@@ -74,8 +85,9 @@
       true,
       false,
       null,
+      false,
       false
     ]
   },
-  "hash": "97bc4263e858ebbb1bcb20a7a37e4f1b2d2ea6135b1888b30ab1d5e6002b95a2"
+  "hash": "db325666e9406a4f1fc298a3e06c5ba7c4f0500fe392012c5786305b39e86810"
 }

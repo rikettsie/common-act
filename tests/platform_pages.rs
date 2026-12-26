@@ -60,6 +60,10 @@ fn publisher() -> Publisher {
         email: "contact@example.org".parse().unwrap(),
         host: "Hébergeur Exemple SA, 1 route de l'Exemple, 1200 Genève, Suisse, +41 00 000 00 00"
             .to_owned(),
+        processors: vec![
+            "Hébergeur Exemple, en Suisse : l'hébergement".to_owned(),
+            "Envoi Exemple, en France : l'envoi des e-mails".to_owned(),
+        ],
     }
 }
 
@@ -153,12 +157,20 @@ async fn the_bare_domain_has_a_platform_privacy_notice(db: PgPool) {
     assert_eq!(status, StatusCode::OK);
     for expected in [
         "chaque copropriété",
-        "Infomaniak",
-        "Scaleway",
+        "L&#39;hébergeur de l&#39;application",
         "aucun cookie",
     ] {
-        assert!(body.contains(expected), "missing « {expected} »: {body}");
+        assert!(
+            body.contains(expected) || body.contains(&expected.replace("&#39;", "'")),
+            "missing « {expected} »: {body}"
+        );
     }
+    assert!(!body.contains("Infomaniak"), "no provider named until set");
+    let admin = admin(&db).await;
+    set_publisher(&db, &publisher(), &admin).await.unwrap();
+    let (_, named) = bare(&db, "/privacy").await;
+    assert!(named.contains("Hébergeur Exemple, en Suisse"), "{named}");
+    assert!(named.contains("Envoi Exemple, en France"), "{named}");
     let (other, _) = bare(&db, "/subjects").await;
     assert_eq!(
         other,
