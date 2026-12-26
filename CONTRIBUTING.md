@@ -1,6 +1,6 @@
 # Contributing to Common Act
 
-Thank you for your interest. Common Act helps the co-owners of a building and their conseil syndical decide together; it is maintained by volunteers.
+Thank you for your interest. Common Act helps the co-owners of a building and their conseil syndical decide together; it is maintained by volunteers. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
