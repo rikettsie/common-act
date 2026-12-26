@@ -106,6 +106,31 @@ impl Publisher {
     }
 }
 
+impl std::fmt::Display for Publisher {
+    /// One field per line, as `admin set-publisher` shows its preview.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let none = "(none)";
+        writeln!(f, "  name:      {}", self.name)?;
+        writeln!(
+            f,
+            "  address:   {}",
+            self.address.as_deref().unwrap_or(none)
+        )?;
+        writeln!(f, "  RNA:       {}", self.rna.as_deref().unwrap_or(none))?;
+        writeln!(f, "  director:  {}", self.director)?;
+        writeln!(f, "  email:     {}", self.email)?;
+        writeln!(f, "  host:      {}", self.host)?;
+        match self.processors.split_first() {
+            None => write!(f, "  providers: {none}"),
+            Some((first, rest)) => {
+                write!(f, "  providers: {first}")?;
+                rest.iter()
+                    .try_for_each(|processor| write!(f, "\n             {processor}"))
+            }
+        }
+    }
+}
+
 /// The publisher, if one was set.
 ///
 /// # Errors
@@ -189,4 +214,33 @@ pub async fn set_publisher(
     .await?;
     tx.commit().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_reads_one_field_per_line() {
+        let publisher = Publisher {
+            name: "Association Exemple".to_owned(),
+            address: None,
+            rna: None,
+            director: "Ada Lovelace".to_owned(),
+            email: "contact@example.org".parse().unwrap(),
+            host: "Hébergeur Exemple SA, Genève".to_owned(),
+            processors: vec![
+                "Hébergeur Exemple : l'hébergement".to_owned(),
+                "Envoi Exemple : les e-mails".to_owned(),
+            ],
+        };
+        let shown = publisher.to_string();
+        assert!(
+            shown.contains("  email:     contact@example.org"),
+            "{shown}"
+        );
+        assert!(!shown.contains("at_start"), "no internal detail: {shown}");
+        assert!(shown.contains("  address:   (none)"));
+        assert!(shown.contains("  providers: Hébergeur Exemple : l'hébergement\n             Envoi Exemple : les e-mails"));
+    }
 }
