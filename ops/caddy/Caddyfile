@@ -2,6 +2,8 @@
 	email {$ACME_EMAIL}
 }
 
+# The wildcard certificate's DNS challenge. Another DNS provider: build Caddy
+# with its module (CADDY_DNS_MODULE) and adapt this line (docs/self-hosting.md).
 (dns_challenge) {
 	tls {
 		dns infomaniak {$INFOMANIAK_API_TOKEN}

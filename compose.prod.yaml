@@ -70,7 +70,11 @@ services:
         condition: service_healthy
 
   caddy:
-    build: ./ops/caddy
+    build:
+      context: ./ops/caddy
+      # The DNS module for the wildcard certificate (docs/self-hosting.md).
+      args:
+        CADDY_DNS_MODULE: ${CADDY_DNS_MODULE:-github.com/caddy-dns/infomaniak}
     image: common-act-caddy:local
     restart: unless-stopped
     logging: *logging
