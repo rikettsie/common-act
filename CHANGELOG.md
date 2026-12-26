@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/rikettsie/common-act/compare/v0.12.1...v0.13.0) (2026-12-26)
+
+
+### Features
+
+* **feat:** specify self hosting and processors commands ([7746560](https://github.com/rikettsie/common-act/commit/7746560eafa4c2b1b6ce0aabf135841d11ece383))
+* **ops:** redirect a community's own domain to its subdomain ([6b69710](https://github.com/rikettsie/common-act/commit/6b697104b4360c9a9a95c1d53c800f2358b3317c))
+
 ## [0.12.1](https://github.com/rikettsie/common-act/compare/v0.12.0...v0.12.1) (2026-12-24)
 
 
