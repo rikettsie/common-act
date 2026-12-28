@@ -329,3 +329,22 @@ async fn the_cs_form_shows_the_owner_s_numbers(db: PgPool) {
     assert_eq!(form.status, StatusCode::OK);
     assert!(form.body.contains(&stored[0]), "{}", form.body);
 }
+
+#[sqlx::test]
+async fn an_owner_of_another_community_is_not_found_even_with_an_invalid_number(db: PgPool) {
+    let building = building(&db).await;
+    let other = support::community(&db, "autre").await;
+    let carl = support::owner(&db, other.id, "carl@example.test").await;
+    sqlx::query("update users set first_name = 'Carlos', last_name = 'Secret' where email = 'carl@example.test'")
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let reply = building.set_by_cs(&db, carl, "pas un numéro").await;
+
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    assert!(
+        !reply.body.contains("Secret"),
+        "no name from another community"
+    );
+}

@@ -162,16 +162,24 @@ struct OwnerPhonesPage {
     errors: Vec<String>,
 }
 
-async fn owner_name(conn: &mut PgConnection, owner: MembershipId) -> Result<String, AppError> {
+/// The name of `owner`, an owner of `community`; anyone else is not found,
+/// so that no name leaks from another community.
+async fn owner_name(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    owner: MembershipId,
+) -> Result<String, AppError> {
     sqlx::query!(
         "select u.first_name, u.last_name from memberships m join users u on u.id = m.user_id
-         where m.id = $1",
-        owner as MembershipId
+         where m.id = $1 and m.community_id = $2 and m.role = 'owner'",
+        owner as MembershipId,
+        community as CommunityId
     )
-    .fetch_one(conn)
+    .fetch_optional(conn)
     .await
+    .map_err(AppError::internal)?
     .map(|row| display_name(row.first_name.as_deref(), row.last_name.as_deref()))
-    .map_err(AppError::internal)
+    .ok_or(AppError::NotFound)
 }
 
 async fn owner_phones_page(
@@ -185,7 +193,7 @@ async fn owner_phones_page(
     let page = OwnerPhonesPage {
         layout: Layout::cs(cs, Section::Lots),
         owner,
-        owner_name: owner_name(&mut conn, owner).await?,
+        owner_name: owner_name(&mut conn, cs.community.id, owner).await?,
         phone_numbers,
         errors,
     };
