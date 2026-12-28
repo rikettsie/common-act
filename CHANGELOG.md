@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/rikettsie/common-act/compare/v0.14.0...v0.15.0) (2026-12-28)
+
+
+### Features
+
+* **decisions:** record decisions taken outside the application ([f869bb2](https://github.com/rikettsie/common-act/commit/f869bb23082b6e44a40069cd91f30c824bdab43d))
+* **lots:** show and correct owners' contact details ([be3b4e8](https://github.com/rikettsie/common-act/commit/be3b4e892ee1fea43eb71f9efbda121df100469e))
+
+
+### Bug Fixes
+
+* **phones:** store numbers in international form and drop duplicates ([d6b38b9](https://github.com/rikettsie/common-act/commit/d6b38b95a20c83bd0de01b6165c9580ea598eefb))
+
 ## [0.14.0](https://github.com/rikettsie/common-act/compare/v0.13.1...v0.14.0) (2026-12-26)
 
 
