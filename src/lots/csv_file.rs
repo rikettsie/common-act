@@ -8,7 +8,7 @@ use lettre::Address;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::admin::PersonName;
-use crate::domain::phone::{MAX_PHONE_NUMBERS, phone_number_list};
+use crate::domain::phone::{MAX_PHONE_NUMBERS, phone_number_list, same_number};
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
 use crate::lots::fields;
 
@@ -318,7 +318,7 @@ impl FileBuilder {
     fn add_phone_numbers(&mut self, line: u64, owner: usize, numbers: Vec<String>) {
         let known = &mut self.owners[owner].phone_numbers;
         for number in numbers {
-            if !known.contains(&number) {
+            if !known.iter().any(|existing| same_number(existing, &number)) {
                 known.push(number);
             }
         }
