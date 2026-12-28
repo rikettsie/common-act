@@ -32,6 +32,7 @@ use crate::subjects::handoff::{
     Handoff, Recorder, SyndicStep, advance, handoff_of, lock_handoff, syndic_contacts,
 };
 use crate::subjects::history::{SubjectEvent, record_subject_event};
+use crate::subjects::outside::{OutsideDecisionView, outside_decision_of};
 use crate::subjects::view::{
     Badge, PageExtras, ShownSubject, Viewer, render_subject_page, status_badge, visible_subject,
 };
@@ -274,6 +275,8 @@ struct SyndicSubjectPage {
     layout: Layout,
     subject: SyndicSubject,
     poll: Option<PollView>,
+    /// A decision taken outside the application (0053), instead of a poll.
+    outside: Option<OutsideDecisionView>,
     handoff: Option<Handoff>,
     thread: Vec<CommentView>,
     draft: String,
@@ -310,6 +313,7 @@ pub(crate) async fn render_syndic_page(
     let page = SyndicSubjectPage {
         layout: Layout::member(community, user, false, Section::Subjects),
         poll: latest_poll(&mut conn, community.id, id, None, None).await?,
+        outside: outside_decision_of(&mut conn, id).await?,
         handoff: handoff_of(&mut conn, id).await?,
         thread: comments_of(&mut conn, id, CommentThread::Syndic).await?,
         subject,

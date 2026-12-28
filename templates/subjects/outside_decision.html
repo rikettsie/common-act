@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Consigner une décision prise hors application{% endblock %}
+{% block content %}
+  {% if let Some((id, title)) = subject %}
+  <p class="breadcrumb"><a href="/subjects/{{ id }}">← {{ title }}</a></p>
+  {% else %}
+  <p class="breadcrumb"><a href="/decisions">← Registre des décisions</a></p>
+  {% endif %}
+  <h1>Consigner une décision prise hors application</h1>
+  <p>Pour une décision prise en assemblée générale, par une convention, un contrat ou en réunion du conseil syndical. Elle figurera au registre avec l'étiquette « Hors application » et sa source, sans résultat de vote. Une décision adoptée pourra ensuite être transmise au Syndic. Personne n'est prévenu par e-mail.</p>
+  <form method="post" enctype="multipart/form-data" action="{% if let Some((id, _)) = subject %}/subjects/{{ id }}/outside-decision{% else %}/decisions/new{% endif %}" data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}>
+    {% if !errors.is_empty() %}
+    <ul role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if subject.is_none() %}
+    <p><label for="title">Titre</label> <input id="title" name="title" required maxlength="200" value="{{ form.title }}"></p>
+    <p><label for="description">Ce qui a été décidé</label> <textarea id="description" name="description" rows="6" required>{{ form.description }}</textarea></p>
+    {% endif %}
+    <p><label for="decided_on">Date de la décision</label> <input id="decided_on" name="decided_on" type="date" required value="{{ form.decided_on }}"></p>
+    <p>
+      <label for="source">Source</label>
+      <input id="source" name="source" required maxlength="200" value="{{ form.source }}" aria-describedby="source-hint">
+      <small id="source-hint">Par exemple : « Assemblée générale du 12/06/2025 », « Convention signée avec les riverains », « Contrat signé avec SOLiHA Paris ».</small>
+    </p>
+    <fieldset>
+      <legend>Issue</legend>
+      <label><input type="radio" name="outcome" value="adopted"{% if form.is_adopted() %} checked{% endif %}> Adoptée</label>
+      <label><input type="radio" name="outcome" value="rejected"{% if !form.is_adopted() %} checked{% endif %}> Rejetée</label>
+    </fieldset>
+    <p>
+      <label for="files">Documents (procès-verbal, convention, contrat…)</label>
+      <input id="files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png">
+      <small>Facultatif. PDF ou photos, 20 Mo au plus par fichier. Ils seront joints au sujet dans un commentaire à votre nom.</small>
+    </p>
+    <div class="actions-row">
+      <button type="submit">Consigner la décision</button>
+    </div>
+  </form>
+{% endblock %}

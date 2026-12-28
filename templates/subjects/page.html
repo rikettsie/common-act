@@ -25,10 +25,19 @@
     {% endfor %}
   </ol>
   {% include "subjects/sections/ending_status.html" %}
+  {% if let Some(decision) = outside %}
+  <section class="card decision-outside" id="decision" aria-label="Décision prise hors application">
+    <p><span class="badge outside">Hors application</span> <strong>{% if subject.outcome == Some(DecisionOutcome::Rejected) %}Décision rejetée{% else %}Décision adoptée{% endif %} le {{ decision.decided_on }}.</strong></p>
+    <p>Source : {{ decision.source }}. Ses documents, s'il y en a, sont joints dans la discussion.</p>
+  </section>
+  {% endif %}
   {% include "subjects/sections/poll.html" %}
   {% include "subjects/sections/syndic.html" %}
-  {% if poll_section.can_open %}
-  <p><a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a></p>
+  {% if poll_section.can_open || can_record_outside %}
+  <div class="actions-row">
+    {% if poll_section.can_open %}<a class="button" href="/subjects/{{ subject.id }}/poll/new">Ouvrir un scrutin</a>{% endif %}
+    {% if can_record_outside %}<a class="button secondary" href="/subjects/{{ subject.id }}/outside-decision">Consigner une décision prise hors application</a>{% endif %}
+  </div>
   {% endif %}
   {% if can_validate || can_withdraw %}
   <div class="actions-row">

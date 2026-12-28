@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into subjects (community_id, author_membership_id, title, description,\n                                 visibility, status, decision_outcome,\n                                 created_at, opened_at, opened_by_membership_id, closed_at)\n           select $1, $2, $3, $4, $5, 'decided', $6, at, at, $2, at\n           from (select ($7::date)::timestamp at time zone 'Europe/Paris' as at) decided\n           returning id as \"id: SubjectId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: SubjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "subject_visibility",
+            "kind": {
+              "Enum": [
+                "public",
+                "private"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9dca03e2708d5e539227c3ed47b8ce683b3de63f5e1f3f900ccb9dbf8ba758a8"
+}

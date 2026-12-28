@@ -57,6 +57,10 @@ pub enum DomainError {
     /// The community has no Syndic contact to write to.
     #[error("no Syndic contact")]
     NoSyndicContact,
+    /// Only an open public subject, without a poll under way or a CS motion
+    /// pending, receives a decision taken outside the application (0053).
+    #[error("cannot record a decision taken outside the application here")]
+    CannotDecideOutside,
     /// A form value our pages never send (a choice, a step, a decision).
     #[error("unknown form value")]
     UnknownFormValue,
@@ -74,7 +78,8 @@ impl DomainError {
             | Self::NotHandedToSyndic
             | Self::CannotShowToSyndic
             | Self::CannotSharePermalink
-            | Self::NoSyndicContact => StatusCode::CONFLICT,
+            | Self::NoSyndicContact
+            | Self::CannotDecideOutside => StatusCode::CONFLICT,
         }
     }
 
@@ -99,6 +104,9 @@ impl DomainError {
                 "Seul un sujet public, une fois ouvert, peut être partagé par un lien."
             }
             Self::NoSyndicContact => "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
+            Self::CannotDecideOutside => {
+                "Seul un sujet public ouvert, sans scrutin en cours, peut recevoir une décision prise hors application."
+            }
             Self::UnknownFormValue => "Ce formulaire contient une valeur inconnue.",
         }
     }

@@ -229,7 +229,7 @@ async fn the_register_exports_the_filtered_decisions_as_csv(db: PgPool) {
         "a byte order mark for spreadsheets"
     );
     let lines: Vec<&str> = csv.trim_end().split("\r\n").collect();
-    assert!(lines[0].contains("Date de certification;Sujet;Proposition;Issue"));
+    assert!(lines[0].contains("Date;Sujet;Proposition;Issue"));
     assert_eq!(lines.len(), 5, "a header and four decisions");
     assert!(
         csv.contains("'=HYPERLINK"),

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select title from subjects where id = $1 and community_id = $2 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "228e44813aaa30acebe27833fd8672c783572d487641cb63bf0d83ebfca5533c"
+}

@@ -5,6 +5,8 @@
 //! their comment (the members' thread never to the Syndic), and deleted by
 //! their uploader or the CS.
 
+use std::collections::HashMap;
+
 use axum::Form;
 use axum::body::Body;
 use axum::extract::{FromRequest, Multipart, Path, Request, State};
@@ -37,6 +39,8 @@ pub(crate) const MAX_FILES: usize = 10;
 pub(crate) const MAX_FILE_BYTES: usize = 20 * 1024 * 1024;
 /// The largest comment request: its files, and room for the text.
 pub(crate) const MAX_REQUEST_BYTES: usize = MAX_FILES * (MAX_FILE_BYTES + 64 * 1024) + 1024 * 1024;
+/// The most other text fields kept from one form.
+const MAX_OTHER_FIELDS: usize = 10;
 /// The longest original name kept.
 const MAX_NAME_CHARS: usize = 200;
 
@@ -53,6 +57,9 @@ pub(crate) struct CommentSubmission {
     pub(crate) body: String,
     pub(crate) uploads: Vec<Upload>,
     pub(crate) refusal: Option<String>,
+    /// The form's other text fields, for forms that carry files besides a
+    /// comment's (a decision taken outside the application, 0053).
+    pub(crate) fields: HashMap<String, String>,
 }
 
 impl CommentSubmission {
@@ -74,13 +81,6 @@ impl CommentSubmission {
     }
 }
 
-/// The text field, when the form is sent without files.
-#[derive(Debug, Default, serde::Deserialize)]
-struct TextOnly {
-    #[serde(default)]
-    body: String,
-}
-
 impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
     type Rejection = Response;
 
@@ -91,13 +91,14 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("multipart/form-data"));
         if !multipart {
-            let Form(form) = Form::<TextOnly>::from_request(request, state)
+            let Form(mut fields) = Form::<HashMap<String, String>>::from_request(request, state)
                 .await
                 .map_err(IntoResponse::into_response)?;
             return Ok(Self {
-                body: form.body,
+                body: fields.remove("body").unwrap_or_default(),
                 uploads: Vec::new(),
                 refusal: None,
+                fields,
             });
         }
         let mut multipart = Multipart::from_request(request, state)
@@ -107,6 +108,7 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
             body: String::new(),
             uploads: Vec::new(),
             refusal: None,
+            fields: HashMap::new(),
         };
         while let Some(field) = multipart
             .next_field()
@@ -140,6 +142,11 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
                         Ok(upload) => submission.uploads.push(upload),
                         Err(refusal) => submission.refusal = Some(refusal),
                     }
+                }
+                Some(name) if submission.fields.len() < MAX_OTHER_FIELDS => {
+                    let name = name.to_owned();
+                    let value = field.text().await.map_err(IntoResponse::into_response)?;
+                    submission.fields.insert(name, value);
                 }
                 _ => {}
             }

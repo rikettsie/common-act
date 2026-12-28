@@ -20,6 +20,9 @@ pub(crate) enum SubjectEvent {
     Withdrawn,
     /// A CS member hid a comment: `{comment_id, reason}`.
     CommentHidden,
+    /// A CS member recorded a decision taken outside the application
+    /// (0053): `{source, decided_on, outcome}`.
+    DecidedOutside,
     /// A CS member recorded the Syndic's answer: `{comment_id, received_on}`.
     SyndicResponseRecorded,
     /// Someone was let into a private subject: `{membership_id}`.
@@ -60,6 +63,7 @@ impl SubjectEvent {
             Self::Validated => "validated",
             Self::Withdrawn => "withdrawn",
             Self::CommentHidden => "comment_hidden",
+            Self::DecidedOutside => "decided_outside",
             Self::SyndicResponseRecorded => "syndic_response_recorded",
             Self::ParticipantAdded => "participant_added",
             Self::TagAdded => "tag_added",

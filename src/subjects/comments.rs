@@ -180,7 +180,12 @@ pub(crate) async fn add_comment(
     Ok(Redirect::to(&format!("/subjects/{subject}#comment-{comment}")).into_response())
 }
 
-async fn insert_comment(
+/// Inserts a member comment, returning its identifier.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn insert_comment(
     conn: &mut PgConnection,
     community: CommunityId,
     subject: SubjectId,
