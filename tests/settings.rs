@@ -451,7 +451,7 @@ mod syndic_contacts {
         assert_eq!(
             phone_numbers(&db).await,
             Some(vec![
-                "01 23 45 67 89".to_owned(),
+                "+33 1 23 45 67 89".to_owned(),
                 "+33 6 12 34 56 78".to_owned()
             ])
         );
@@ -464,7 +464,7 @@ mod syndic_contacts {
         .await;
         assert!(
             page.body
-                .contains("<a href=\"tel:0123456789\">01 23 45 67 89</a>"),
+                .contains("<a href=\"tel:+33123456789\">+33 1 23 45 67 89</a>"),
             "{}",
             page.body
         );

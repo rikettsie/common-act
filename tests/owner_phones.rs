@@ -81,8 +81,8 @@ async fn the_cs_records_an_owners_numbers_and_sees_them_on_the_lots_page(db: PgP
     assert_eq!(
         numbers_of(&db, building.alice).await,
         Some(vec![
-            "01 23 45 67 89".to_owned(),
-            "06 12 34 56 78".to_owned()
+            "+33 1 23 45 67 89".to_owned(),
+            "+33 6 12 34 56 78".to_owned()
         ])
     );
     let lots = get(
@@ -94,7 +94,7 @@ async fn the_cs_records_an_owners_numbers_and_sees_them_on_the_lots_page(db: PgP
     .await;
     assert!(
         lots.body
-            .contains("<a href=\"tel:0612345678\">06 12 34 56 78</a>"),
+            .contains("<a href=\"tel:+33612345678\">+33 6 12 34 56 78</a>"),
         "{}",
         lots.body
     );
@@ -120,7 +120,7 @@ async fn an_owner_corrects_or_erases_their_own_numbers(db: PgPool) {
         .await;
     let cookie = sign_in(&db, building.alice).await;
     let page = get(&building.app, "demo", "/household", Some(&cookie)).await;
-    assert!(page.body.contains("01 23 45 67 89"), "{}", page.body);
+    assert!(page.body.contains("+33 1 23 45 67 89"), "{}", page.body);
     assert!(page.body.contains("conseil syndical"));
     let reply = post_form(
         &building.app,
@@ -133,7 +133,7 @@ async fn an_owner_corrects_or_erases_their_own_numbers(db: PgPool) {
     assert_eq!(reply.status, StatusCode::SEE_OTHER);
     assert_eq!(
         numbers_of(&db, building.alice).await,
-        Some(vec!["07 00 00 00 00".to_owned()])
+        Some(vec!["+33 7 00 00 00 00".to_owned()])
     );
     post_form(
         &building.app,
@@ -172,7 +172,7 @@ async fn an_owner_outside_the_cs_can_neither_see_nor_change_anothers_numbers(db:
     assert_eq!(change.status, StatusCode::FORBIDDEN);
     assert_eq!(
         numbers_of(&db, building.alice).await,
-        Some(vec!["01 23 45 67 89".to_owned()])
+        Some(vec!["+33 1 23 45 67 89".to_owned()])
     );
 }
 
@@ -232,8 +232,8 @@ async fn the_lots_file_may_carry_phone_numbers(db: PgPool) {
     assert_eq!(
         bob,
         Some(vec![
-            "01 23 45 67 89".to_owned(),
-            "06 12 34 56 78".to_owned()
+            "+33 1 23 45 67 89".to_owned(),
+            "+33 6 12 34 56 78".to_owned()
         ])
     );
 }
@@ -265,7 +265,7 @@ async fn a_new_owner_may_get_numbers_when_a_lot_is_assigned(db: PgPool) {
     .fetch_one(&db)
     .await
     .unwrap();
-    assert_eq!(nina, Some(vec!["06 11 22 33 44".to_owned()]));
+    assert_eq!(nina, Some(vec!["+33 6 11 22 33 44".to_owned()]));
 }
 
 #[sqlx::test]
