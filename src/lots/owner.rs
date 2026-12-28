@@ -107,7 +107,7 @@ pub(crate) async fn change_owner(
         form.date.trim(),
         format_description!("[year]-[month]-[day]"),
     )
-    .map_err(|_| "Date de la vente invalide.".to_owned());
+    .map_err(|_| "Date de la mutation invalide.".to_owned());
     let new_owner = read_new_owner(&form);
     let (date, new_owner) = match (date, new_owner) {
         (Ok(date), Ok(new_owner)) => (date, new_owner),

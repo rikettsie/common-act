@@ -13,6 +13,7 @@ pub(crate) mod import;
 pub(crate) mod list;
 pub mod notify;
 pub(crate) mod owner;
+pub mod owner_details;
 pub mod weight;
 
 /// The CS's lot management pages.
@@ -33,5 +34,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/lots/{lot_id}/owner",
             get(owner::owner_form).post(owner::change_owner),
+        )
+        .route(
+            "/owners/{membership_id}/edit",
+            get(owner_details::edit_form).post(owner_details::save),
         )
 }

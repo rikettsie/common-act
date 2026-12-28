@@ -68,6 +68,9 @@ pub(crate) enum CommunityEvent {
     /// An owner's phone numbers changed (0041): `{membership_id}`, never the
     /// numbers themselves.
     PhoneNumbersChanged,
+    /// The CS corrected an owner's name or address (0052):
+    /// `{membership_id, fields}`, never the values.
+    OwnerDetailsChanged,
 }
 
 impl CommunityEvent {
@@ -88,6 +91,7 @@ impl CommunityEvent {
             Self::SettingChanged => "setting_changed",
             Self::SyndicChanged => "syndic_changed",
             Self::PhoneNumbersChanged => "phone_numbers_changed",
+            Self::OwnerDetailsChanged => "owner_details_changed",
         }
     }
 }

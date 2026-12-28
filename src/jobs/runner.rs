@@ -14,6 +14,7 @@ use crate::jobs::job::Job;
 use crate::jobs::{ClaimedJob, JobError, JobRunner};
 use crate::links::Links;
 use crate::lots::notify::send_tantiemes_changed;
+use crate::lots::owner_details::send_address_replaced;
 use crate::mail::Mailer;
 use crate::polls::notify::{send_poll_closed, send_poll_opened, send_poll_reminder};
 use crate::polls::results::{
@@ -127,6 +128,9 @@ impl<M: Mailer> JobRunner for AppJobRunner<M> {
             }
             Job::PollNotCertifiedEmail(payload) => {
                 send_poll_not_certified(&self.db, self.mailer.as_ref(), &self.links, payload).await
+            }
+            Job::AddressReplacedEmail(payload) => {
+                send_address_replaced(&self.db, self.mailer.as_ref(), &self.links, payload).await
             }
             Job::FeedbackEmail(payload) => {
                 send_feedback(

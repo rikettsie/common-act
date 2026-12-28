@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Propriétaire du lot {{ lot_number }}{% endblock %}
+{% block title %}{% if current_owner.is_some() %}Mutation du lot {{ lot_number }}{% else %}Propriétaire du lot {{ lot_number }}{% endif %}{% endblock %}
 {% block content %}
   <p><a href="/lots">Lots et tantièmes</a></p>
-  <h1>Propriétaire du lot {{ lot_number }}</h1>
   {% if let Some(current) = current_owner %}
+  <h1>Mutation du lot {{ lot_number }}</h1>
+  <p>Vente, donation, succession… : le lot passe à un nouveau propriétaire à cette date. Pour corriger seulement le nom ou l'adresse du propriétaire actuel, modifiez ses coordonnées depuis la liste des propriétaires.</p>
   <p>Propriétaire actuel : {{ current }}.</p>
   {% else %}
+  <h1>Propriétaire du lot {{ lot_number }}</h1>
   <p>Ce lot n'a pas encore de propriétaire.</p>
   {% endif %}
   {% if !errors.is_empty() %}
@@ -15,7 +17,7 @@
   {% endif %}
   <form method="post" action="/lots/{{ lot_id }}/owner">
     <p>
-      <label for="date">{% if current_owner.is_some() %}Date de la vente{% else %}Propriétaire depuis le{% endif %}</label>
+      <label for="date">{% if current_owner.is_some() %}Date de la mutation{% else %}Propriétaire depuis le{% endif %}</label>
       <input id="date" name="date" type="date" required value="{{ form.date }}">
     </p>
     <p>
