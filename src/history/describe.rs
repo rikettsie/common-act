@@ -101,6 +101,24 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
             name("membership_id")
         ),
         "phone_numbers_changed" => format!("Téléphones modifiés : {}", name("membership_id")),
+        "owner_details_changed" => {
+            let fields: Vec<&str> = data
+                .get("fields")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|field| match field {
+                    "email" => "adresse e-mail",
+                    _ => "nom",
+                })
+                .collect();
+            format!(
+                "Coordonnées corrigées ({}) : {}",
+                fields.join(", "),
+                name("membership_id")
+            )
+        }
         "account_erased" => match text(data, "reason") {
             "no_lot_left" => "Compte effacé : plus aucun lot depuis trois mois".to_owned(),
             "platform_admin" => {

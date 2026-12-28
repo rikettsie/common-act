@@ -1,0 +1,6 @@
+{% extends "email/layout.txt" %}
+{% block content %}Bonjour {{ notice.first_name }} {{ notice.last_name }},
+
+Le conseil syndical de {{ notice.community_name }} a remplacé votre adresse e-mail dans Common Act par une autre adresse. Vous ne recevrez plus de messages de la copropriété à cette adresse-ci, et les liens déjà reçus ne fonctionnent plus.
+
+Si vous n'êtes pas à l'origine de cette demande, répondez simplement à cet e-mail : votre réponse parviendra aux membres du conseil syndical.{% endblock %}

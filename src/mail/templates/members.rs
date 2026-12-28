@@ -137,6 +137,67 @@ pub fn tantiemes_changed_email(
     )
 }
 
+/// What email 18 says to an owner's former address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddressReplaced<'a> {
+    /// The owner's first name.
+    pub first_name: &'a str,
+    /// The owner's last name.
+    pub last_name: &'a str,
+    /// The community's name.
+    pub community_name: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "email/address_replaced.html")]
+struct AddressReplacedHtml<'a> {
+    notice: &'a AddressReplaced<'a>,
+    footer: &'a Footer,
+}
+
+#[derive(Template)]
+#[template(path = "email/address_replaced.txt")]
+struct AddressReplacedText<'a> {
+    notice: &'a AddressReplaced<'a>,
+    footer: &'a Footer,
+}
+
+/// Email 18 (`trmails/18-adresse-modifiee.md`): the CS replaced a signed-up
+/// owner's address; sent to the former one, replies going to the CS.
+///
+/// # Errors
+///
+/// Returns the template error, if rendering fails.
+pub fn address_replaced_email(
+    to: Mailbox,
+    reply_to: Vec<Mailbox>,
+    privacy_url: &str,
+    notice: &AddressReplaced<'_>,
+) -> Result<OutgoingEmail, askama::Error> {
+    let footer = Footer {
+        kind: FooterKind::NoPersonalLinks,
+        community_name: notice.community_name.to_owned(),
+        privacy_url: privacy_url.to_owned(),
+    };
+    compose(
+        to,
+        from_cs(notice.community_name),
+        reply_to,
+        format!(
+            "Votre adresse e-mail a été remplacée – {}",
+            notice.community_name
+        ),
+        &AddressReplacedText {
+            notice,
+            footer: &footer,
+        },
+        &AddressReplacedHtml {
+            notice,
+            footer: &footer,
+        },
+    )
+}
+
 /// What email 01 says to one owner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invitation<'a> {

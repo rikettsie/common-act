@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n               select 1 from memberships m join users u on u.id = m.user_id\n               where m.community_id = $1 and u.email = $2::text::citext\n           ) as \"taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "taken!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "84182abd0023942aebaef56c29e44ce48ad453f959db8d7530de3c673df6db4b"
+}

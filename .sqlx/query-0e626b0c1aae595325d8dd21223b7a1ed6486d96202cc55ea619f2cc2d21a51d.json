@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.name as community_name, c.subdomain,\n                  former.email::text as \"email?\",\n                  owner_user.first_name, owner_user.last_name,\n                  array(select u.email::text from cs_mandates cm\n                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'\n                        join users u on u.id = mm.user_id\n                        where cm.community_id = c.id and cm.ended_on is null and u.email is not null\n                        order by u.email) as \"cs_emails!: Vec<String>\"\n           from memberships m\n           join communities c on c.id = m.community_id\n           join users owner_user on owner_user.id = m.user_id\n           join users former on former.id = $3\n           where m.id = $2 and m.community_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "community_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subdomain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "cs_emails!: Vec<String>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "0e626b0c1aae595325d8dd21223b7a1ed6486d96202cc55ea619f2cc2d21a51d"
+}

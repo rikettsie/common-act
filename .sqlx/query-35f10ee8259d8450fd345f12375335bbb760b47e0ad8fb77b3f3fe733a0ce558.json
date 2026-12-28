@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.user_id as \"user: UserId\", m.status as \"status: MembershipStatus\",\n                  u.email::text as \"email?\", u.first_name, u.last_name\n           from memberships m join users u on u.id = m.user_id\n           where m.id = $1 and m.community_id = $2 and m.role = 'owner'\n             and m.status in ('listed', 'invited', 'active', 'declined')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status: MembershipStatus",
+        "type_info": {
+          "Custom": {
+            "name": "membership_status",
+            "kind": {
+              "Enum": [
+                "listed",
+                "invited",
+                "active",
+                "declined",
+                "removed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "35f10ee8259d8450fd345f12375335bbb760b47e0ad8fb77b3f3fe733a0ce558"
+}

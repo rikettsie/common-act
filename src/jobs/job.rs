@@ -105,6 +105,9 @@ jobs! {
     PollNotCertifiedEmail(PollEmail) = "email.poll_not_certified",
     /// A feedback message, to the operator (0045).
     FeedbackEmail(FeedbackEmail) = "email.feedback",
+    /// Send email 18: the CS replaced a signed-up owner's address, to the
+    /// former one (0052).
+    AddressReplacedEmail(AddressReplacedEmail) = "email.address_replaced",
 }
 
 impl Job {
@@ -116,6 +119,7 @@ impl Job {
             Self::LoginLinkEmail(_) | Self::FeedbackEmail(_) => None,
             Self::CommentDigestEmail(payload) => Some(payload.community_id),
             Self::TantiemesChangedEmail(payload) => Some(payload.community_id),
+            Self::AddressReplacedEmail(payload) => Some(payload.community_id),
             Self::InvitationEmail(payload) => Some(payload.community_id),
             Self::CoMemberInvitationEmail(payload) => Some(payload.community_id),
             Self::SubjectPendingEmail(payload)
@@ -145,6 +149,17 @@ pub struct PollEmail {
     pub poll_id: PollId,
     /// An owner or co-member of a household called to vote.
     pub recipient: MembershipId,
+}
+
+/// Payload of [`Job::AddressReplacedEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddressReplacedEmail {
+    /// The community concerned.
+    pub community_id: CommunityId,
+    /// The owner, now on another account.
+    pub membership_id: MembershipId,
+    /// The account of the former address, which receives the email.
+    pub former_user: UserId,
 }
 
 /// Payload of [`Job::FeedbackEmail`].

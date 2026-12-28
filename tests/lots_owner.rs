@@ -295,7 +295,7 @@ async fn incomplete_form_lists_every_problem(db: PgPool) {
         .await;
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
     for message in [
-        "Date de la vente invalide.",
+        "Date de la mutation invalide.",
         "Adresse e-mail invalide",
         "Nom manquant.",
         "Prénom manquant.",

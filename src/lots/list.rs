@@ -33,6 +33,8 @@ pub(crate) struct LotView {
 pub(crate) struct OwnerView {
     pub(crate) membership_id: MembershipId,
     pub(crate) name: String,
+    /// Their address; an anonymized account has none.
+    pub(crate) email: Option<String>,
     pub(crate) status: MembershipStatus,
     /// When they were invited, as a date in Paris.
     pub(crate) invited_on: Option<String>,
@@ -50,6 +52,7 @@ pub(crate) struct OwnerView {
 struct OwnerSummary {
     membership_id: MembershipId,
     name: String,
+    email: Option<String>,
     status: String,
     can_invite: bool,
     /// They declined: shown as a badge, and counted above the list.
@@ -132,6 +135,7 @@ pub(crate) async fn current_lots<'c>(
                   m.id as "owner_id?: MembershipId",
                   m.status as "owner_status?: MembershipStatus",
                   u.first_name as "first_name?", u.last_name as "last_name?",
+                  u.email::text as "email?",
                   to_char(m.invited_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as invited_on,
                   to_char(m.invitation_reminded_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as reminded_on,
@@ -168,6 +172,7 @@ pub(crate) async fn current_lots<'c>(
                 .map(|(membership_id, status)| OwnerView {
                     membership_id,
                     name: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
+                    email: row.email.clone(),
                     status,
                     invited_on: row.invited_on,
                     reminded_on: row.reminded_on,
@@ -249,6 +254,7 @@ fn owner_summaries(lots: &[LotView]) -> Result<Vec<OwnerSummary>, AppError> {
                     OwnerSummary {
                         membership_id: owner.membership_id,
                         name: owner.name.clone(),
+                        email: owner.email.clone(),
                         status: status_label(owner),
                         can_invite: owner.status == MembershipStatus::Listed,
                         declined: owner.status == MembershipStatus::Declined,

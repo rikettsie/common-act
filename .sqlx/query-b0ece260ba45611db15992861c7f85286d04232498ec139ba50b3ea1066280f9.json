@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update memberships\n         set user_id = $2,\n             status = case when status in ('invited', 'declined') then 'listed' else status end,\n             invited_at = case when status in ('invited', 'declined') then null else invited_at end,\n             invitation_reminded_at =\n                 case when status in ('invited', 'declined') then null else invitation_reminded_at end,\n             do_not_contact = false\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0ece260ba45611db15992861c7f85286d04232498ec139ba50b3ea1066280f9"
+}
