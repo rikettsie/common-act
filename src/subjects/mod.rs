@@ -19,6 +19,7 @@ pub(crate) mod handoff;
 pub(crate) mod history;
 pub(crate) mod list;
 pub mod notify;
+pub(crate) mod outside;
 pub(crate) mod participants;
 pub(crate) mod permalink;
 pub(crate) mod syndic_access;
@@ -83,6 +84,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/p/{token}", get(permalink::permalink_page))
         .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
+        .route(
+            "/subjects/{subject_id}/outside-decision",
+            get(outside::record_form).post(outside::record),
+        )
         .route(
             "/subjects/{subject_id}/show-to-syndic",
             post(syndic_access::show_to_syndic),

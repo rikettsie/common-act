@@ -1,0 +1,143 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with decided as (\n               select s.id, s.title, p.question as proposal, p.outcome,\n                      p.yes_weight, p.no_weight, p.abstain_weight, p.total_weight,\n                      p.households_voted, p.households_total,\n                      p.certified_at as decided_at, null::text as source\n               from subjects s\n               join lateral (\n                   select * from polls\n                   where subject_id = s.id and status = 'certified'\n                   order by certified_at desc limit 1\n               ) p on true\n               where s.community_id = $1\n               union all\n               select s.id, s.title, s.description, s.decision_outcome::text::poll_outcome,\n                      null, null, null, null, null, null,\n                      o.decided_on::timestamp at time zone 'Europe/Paris', o.source\n               from subjects s join outside_decisions o on o.subject_id = s.id\n               where s.community_id = $1\n           )\n           select d.id as \"subject!: SubjectId\", d.title as \"title!\", d.proposal as \"proposal!\",\n                  d.outcome as \"outcome!: PollOutcome\",\n                  d.yes_weight as \"yes?\", d.no_weight as \"no?\", d.abstain_weight as \"abstain?\",\n                  d.total_weight as \"total?\", d.households_voted as \"voters?\",\n                  d.households_total as \"electors?\", d.source as \"source?\",\n                  to_char(d.decided_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"decided_on!\",\n                  array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id\n                        where st.subject_id = d.id order by t.name) as \"tags!\",\n                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,\n                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as acknowledged_on,\n                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on\n           from decided d\n           left join syndic_handoffs h on h.subject_id = d.id\n           where ($2 = 'all'\n                  or ($2 = 'adopted' and d.outcome = 'adopted')\n                  or ($2 = 'rejected' and d.outcome in ('rejected', 'rejected_no_votes')))\n             and ($3::text is null\n                  or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id\n                             where st.subject_id = d.id and t.name = $3::text::citext))\n             and ($4::date is null\n                  or d.decided_at >= ($4::date)::timestamp at time zone 'Europe/Paris')\n             and ($5::date is null\n                  or d.decided_at < ($5::date)::timestamp at time zone 'Europe/Paris')\n           order by d.decided_at desc, d.id desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject!: SubjectId",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "proposal!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "outcome!: PollOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "poll_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected",
+                "rejected_no_votes"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "yes?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "no?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "abstain?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "total?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "voters?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "electors?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "decided_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "tags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "handed_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "acknowledged_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "done_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "39a68f1ac5da26890557802ef59de599447f8b302602fbe5f51941938b7eef5c"
+}

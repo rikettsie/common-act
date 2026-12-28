@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select r.email::text as \"email?\", r.id as \"user: UserId\",\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  h.id as \"handoff: SyndicHandoffId\", h.request_text, h.done_at is not null as \"done!\",\n                  s.title, c.name as community_name, c.subdomain,\n                  p.question as \"question?\", p.yes_weight, p.no_weight, p.abstain_weight,\n                  p.total_weight,\n                  to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as certified_on,\n                  array(select u.email::text from cs_mandates cm\n                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'\n                        join users u on u.id = mm.user_id\n                        where cm.community_id = s.community_id and cm.ended_on is null\n                        order by u.email) as \"cs_emails!: Vec<String>\"\n           from syndic_handoffs h\n           join subjects s on s.id = h.subject_id\n           join communities c on c.id = s.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           left join lateral (\n               select * from polls where subject_id = s.id and status = 'certified'\n               order by certified_at desc limit 1\n           ) p on true\n           where s.id = $1 and s.community_id = $2",
+  "query": "select r.email::text as \"email?\", r.id as \"user: UserId\",\n                  rm.status as \"recipient_status: MembershipStatus\",\n                  h.id as \"handoff: SyndicHandoffId\", h.request_text, h.done_at is not null as \"done!\",\n                  s.title, c.name as community_name, c.subdomain,\n                  p.question as \"question?\", p.yes_weight, p.no_weight, p.abstain_weight,\n                  p.total_weight,\n                  to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as certified_on,\n                  s.description, o.source as \"outside_source?\",\n                  to_char(o.decided_on, 'DD/MM/YYYY') as outside_on,\n                  array(select u.email::text from cs_mandates cm\n                        join memberships mm on mm.id = cm.membership_id and mm.status = 'active'\n                        join users u on u.id = mm.user_id\n                        where cm.community_id = s.community_id and cm.ended_on is null\n                        order by u.email) as \"cs_emails!: Vec<String>\"\n           from syndic_handoffs h\n           join subjects s on s.id = h.subject_id\n           join communities c on c.id = s.community_id\n           join memberships rm on rm.id = $3 and rm.community_id = s.community_id\n           join users r on r.id = rm.user_id\n           left join lateral (\n               select * from polls where subject_id = s.id and status = 'certified'\n               order by certified_at desc limit 1\n           ) p on true\n           left join outside_decisions o on o.subject_id = s.id\n           where s.id = $1 and s.community_id = $2",
   "describe": {
     "columns": [
       {
@@ -168,6 +168,34 @@
       },
       {
         "ordinal": 15,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "outside_source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "outside_decisions",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "outside_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
         "name": "cs_emails!: Vec<String>",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -196,8 +224,11 @@
       true,
       true,
       null,
+      false,
+      true,
+      null,
       null
     ]
   },
-  "hash": "c62ef256578d0449199f453e07016fd9d95023b114810395eafe0b268a16f3c1"
+  "hash": "9854847db4223d9fd4eedf6e0ecbd90c136e0e46ec92de49175c1f0d08ffbf73"
 }

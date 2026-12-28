@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct t.name::text as \"name!\"\n           from tags t join subject_tags st on st.tag_id = t.id\n           where t.community_id = $1\n             and (exists (select 1 from polls p\n                          where p.subject_id = st.subject_id and p.status = 'certified')\n                  or exists (select 1 from outside_decisions o\n                             where o.subject_id = st.subject_id))\n           order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4b475ff73f8f0a7fbefff2ff1dfebce8b137895ace2f82557b7d26c728fbf4a0"
+}

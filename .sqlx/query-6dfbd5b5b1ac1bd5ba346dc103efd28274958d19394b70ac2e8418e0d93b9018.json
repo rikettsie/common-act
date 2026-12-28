@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects\n         set status = 'decided', decision_outcome = $2,\n             closed_at = ($3::date)::timestamp at time zone 'Europe/Paris'\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "decision_outcome",
+            "kind": {
+              "Enum": [
+                "adopted",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6dfbd5b5b1ac1bd5ba346dc103efd28274958d19394b70ac2e8418e0d93b9018"
+}

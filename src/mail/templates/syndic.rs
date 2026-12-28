@@ -16,16 +16,8 @@ pub struct HandoffMention<'a> {
     pub title: &'a str,
     /// The proposal adopted, as paragraphs.
     pub proposal: &'a [String],
-    /// When the CS certified the result, as « 12/01/2027 ».
-    pub certified_on: &'a str,
-    /// Tantièmes for, against and abstaining.
-    pub yes: i64,
-    /// Tantièmes against.
-    pub no: i64,
-    /// Tantièmes abstaining.
-    pub abstain: i64,
-    /// The tantièmes of the households that voted, in whole percent.
-    pub turnout_percent: i64,
+    /// How the decision was taken.
+    pub basis: HandoffBasis<'a>,
     /// What the CS asks the Syndic to do, as paragraphs.
     pub request: &'a [String],
     /// The personal link to acknowledge.
@@ -34,6 +26,31 @@ pub struct HandoffMention<'a> {
     pub done_url: &'a str,
     /// The subject in the application (sign-in required).
     pub dossier_url: &'a str,
+}
+
+/// How a decision handed to the Syndic was taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandoffBasis<'a> {
+    /// Voted in the application and certified by the CS.
+    Vote {
+        /// When the CS certified the result, as « 12/01/2027 ».
+        certified_on: &'a str,
+        /// Tantièmes for.
+        yes: i64,
+        /// Tantièmes against.
+        no: i64,
+        /// Tantièmes abstaining.
+        abstain: i64,
+        /// The tantièmes of the households that voted, in whole percent.
+        turnout_percent: i64,
+    },
+    /// Taken outside the application (0053).
+    Outside {
+        /// Where it comes from, e.g. « Assemblée générale du 12/06/2025 ».
+        source: &'a str,
+        /// When, as « 12/06/2025 ».
+        decided_on: &'a str,
+    },
 }
 
 #[derive(Template)]

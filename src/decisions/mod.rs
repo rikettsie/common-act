@@ -30,6 +30,10 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/decisions", get(register_page))
         .route("/decisions.csv", get(register_csv))
+        .route(
+            "/decisions/new",
+            get(crate::subjects::outside::new_form).post(crate::subjects::outside::create),
+        )
 }
 
 /// The filters, as the URL carries them.
@@ -136,23 +140,34 @@ impl Filters {
     }
 }
 
-/// A decision, as the register shows it.
+/// A decision, as the register shows it: a result voted in the
+/// application and certified by the CS, or a decision taken outside it
+/// (0053), shown with its source and no voting figures.
 pub(crate) struct Decision {
     subject: SubjectId,
     title: String,
     proposal: Vec<String>,
-    certified_on: String,
+    /// When it was certified, or taken outside the application.
+    decided_on: String,
     outcome: PollOutcome,
+    /// The vote, for a result certified in the application.
+    votes: Option<Votes>,
+    /// Where a decision taken outside the application comes from.
+    source: Option<String>,
+    tags: Vec<String>,
+    handed_on: Option<String>,
+    acknowledged_on: Option<String>,
+    done_on: Option<String>,
+}
+
+/// The figures of a vote held in the application.
+struct Votes {
     yes: i64,
     no: i64,
     abstain: i64,
     voters: i32,
     electors: i32,
     turnout_percent: i64,
-    tags: Vec<String>,
-    handed_on: Option<String>,
-    acknowledged_on: Option<String>,
-    done_on: Option<String>,
 }
 
 impl Decision {
@@ -162,6 +177,15 @@ impl Decision {
 
     fn adopted(&self) -> bool {
         self.outcome == PollOutcome::Adopted
+    }
+
+    /// « Décision adoptée », for a decision taken outside the application.
+    fn outside_outcome(&self) -> &'static str {
+        if self.adopted() {
+            "Décision adoptée"
+        } else {
+            "Décision rejetée"
+        }
     }
 }
 
@@ -214,37 +238,50 @@ async fn decisions(
 ) -> Result<Vec<Decision>, AppError> {
     let (from, until) = filters.period.bounds();
     let rows = sqlx::query!(
-        r#"select s.id as "subject: SubjectId", s.title, p.question,
-                  p.outcome as "outcome!: PollOutcome",
-                  p.yes_weight as "yes!", p.no_weight as "no!", p.abstain_weight as "abstain!",
-                  p.total_weight as "total!", p.households_voted as "voters!",
-                  p.households_total as "electors!",
-                  to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "certified_on!",
+        r#"with decided as (
+               select s.id, s.title, p.question as proposal, p.outcome,
+                      p.yes_weight, p.no_weight, p.abstain_weight, p.total_weight,
+                      p.households_voted, p.households_total,
+                      p.certified_at as decided_at, null::text as source
+               from subjects s
+               join lateral (
+                   select * from polls
+                   where subject_id = s.id and status = 'certified'
+                   order by certified_at desc limit 1
+               ) p on true
+               where s.community_id = $1
+               union all
+               select s.id, s.title, s.description, s.decision_outcome::text::poll_outcome,
+                      null, null, null, null, null, null,
+                      o.decided_on::timestamp at time zone 'Europe/Paris', o.source
+               from subjects s join outside_decisions o on o.subject_id = s.id
+               where s.community_id = $1
+           )
+           select d.id as "subject!: SubjectId", d.title as "title!", d.proposal as "proposal!",
+                  d.outcome as "outcome!: PollOutcome",
+                  d.yes_weight as "yes?", d.no_weight as "no?", d.abstain_weight as "abstain?",
+                  d.total_weight as "total?", d.households_voted as "voters?",
+                  d.households_total as "electors?", d.source as "source?",
+                  to_char(d.decided_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "decided_on!",
                   array(select t.name::text from subject_tags st join tags t on t.id = st.tag_id
-                        where st.subject_id = s.id order by t.name) as "tags!",
+                        where st.subject_id = d.id order by t.name) as "tags!",
                   to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,
                   to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as acknowledged_on,
                   to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on
-           from subjects s
-           join lateral (
-               select * from polls
-               where subject_id = s.id and status = 'certified'
-               order by certified_at desc limit 1
-           ) p on true
-           left join syndic_handoffs h on h.subject_id = s.id
-           where s.community_id = $1
-             and ($2 = 'all'
-                  or ($2 = 'adopted' and p.outcome = 'adopted')
-                  or ($2 = 'rejected' and p.outcome in ('rejected', 'rejected_no_votes')))
+           from decided d
+           left join syndic_handoffs h on h.subject_id = d.id
+           where ($2 = 'all'
+                  or ($2 = 'adopted' and d.outcome = 'adopted')
+                  or ($2 = 'rejected' and d.outcome in ('rejected', 'rejected_no_votes')))
              and ($3::text is null
                   or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id
-                             where st.subject_id = s.id and t.name = $3::text::citext))
+                             where st.subject_id = d.id and t.name = $3::text::citext))
              and ($4::date is null
-                  or p.certified_at >= ($4::date)::timestamp at time zone 'Europe/Paris')
+                  or d.decided_at >= ($4::date)::timestamp at time zone 'Europe/Paris')
              and ($5::date is null
-                  or p.certified_at < ($5::date)::timestamp at time zone 'Europe/Paris')
-           order by p.certified_at desc, s.id desc"#,
+                  or d.decided_at < ($5::date)::timestamp at time zone 'Europe/Paris')
+           order by d.decided_at desc, d.id desc"#,
         community as CommunityId,
         filters.outcome.param(),
         filters.tag.as_deref(),
@@ -256,25 +293,34 @@ async fn decisions(
     .map_err(AppError::internal)?;
     Ok(rows
         .into_iter()
-        .map(|row| Decision {
-            subject: row.subject,
-            title: row.title,
-            proposal: paragraphs(&row.question),
-            certified_on: row.certified_on,
-            outcome: row.outcome,
-            yes: row.yes,
-            no: row.no,
-            abstain: row.abstain,
-            voters: row.voters,
-            electors: row.electors,
-            turnout_percent: percent(
-                row.yes.saturating_add(row.no).saturating_add(row.abstain),
-                row.total,
-            ),
-            tags: row.tags,
-            handed_on: row.handed_on,
-            acknowledged_on: row.acknowledged_on,
-            done_on: row.done_on,
+        .map(|row| {
+            let votes = match (row.yes, row.no, row.abstain, row.voters, row.electors) {
+                (Some(yes), Some(no), Some(abstain), Some(voters), Some(electors)) => Some(Votes {
+                    yes,
+                    no,
+                    abstain,
+                    voters,
+                    electors,
+                    turnout_percent: percent(
+                        yes.saturating_add(no).saturating_add(abstain),
+                        row.total.unwrap_or(0),
+                    ),
+                }),
+                _ => None,
+            };
+            Decision {
+                subject: row.subject,
+                title: row.title,
+                proposal: paragraphs(&row.proposal),
+                decided_on: row.decided_on,
+                outcome: row.outcome,
+                votes,
+                source: row.source,
+                tags: row.tags,
+                handed_on: row.handed_on,
+                acknowledged_on: row.acknowledged_on,
+                done_on: row.done_on,
+            }
         })
         .collect())
 }
@@ -297,6 +343,8 @@ struct RegisterPage {
     tags: Vec<String>,
     export_query: String,
     period_label: String,
+    /// CS members may record a decision taken outside the application.
+    is_cs: bool,
 }
 
 async fn period_choices(
@@ -305,10 +353,14 @@ async fn period_choices(
     last_assembly: Option<time::Date>,
 ) -> Result<Vec<PeriodChoice>, AppError> {
     let years = sqlx::query_scalar!(
-        r#"select distinct extract(year from p.certified_at at time zone 'Europe/Paris')::int
-                  as "year!"
-           from polls p
-           where p.community_id = $1 and p.status = 'certified'
+        r#"select distinct year as "year!" from (
+               select extract(year from p.certified_at at time zone 'Europe/Paris')::int as year
+               from polls p where p.community_id = $1 and p.status = 'certified'
+               union
+               select extract(year from o.decided_on)::int
+               from outside_decisions o where o.community_id = $1
+           ) years
+           where year between 2000 and 2100
            order by 1 desc"#,
         community as CommunityId
     )
@@ -358,8 +410,11 @@ pub(crate) async fn register_page(
     let tags = sqlx::query_scalar!(
         r#"select distinct t.name::text as "name!"
            from tags t join subject_tags st on st.tag_id = t.id
-           join polls p on p.subject_id = st.subject_id and p.status = 'certified'
            where t.community_id = $1
+             and (exists (select 1 from polls p
+                          where p.subject_id = st.subject_id and p.status = 'certified')
+                  or exists (select 1 from outside_decisions o
+                             where o.subject_id = st.subject_id))
            order by 1"#,
         community.id as CommunityId
     )
@@ -385,6 +440,7 @@ pub(crate) async fn register_page(
         tags,
         export_query: filters.query(),
         period_label,
+        is_cs,
     };
     Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }
@@ -416,8 +472,8 @@ pub(crate) async fn register_csv(
         .into_response())
 }
 
-const CSV_HEADER: [&str; 14] = [
-    "Date de certification",
+const CSV_HEADER: [&str; 15] = [
+    "Date",
     "Sujet",
     "Proposition",
     "Issue",
@@ -431,6 +487,7 @@ const CSV_HEADER: [&str; 14] = [
     "Transmise au Syndic",
     "Prise en compte",
     "Réalisée",
+    "Source (décision prise hors application)",
 ];
 
 /// The decisions as CSV, as spreadsheets in France expect it: `;`, CRLF,
@@ -442,21 +499,24 @@ fn csv_of(decisions: &[Decision]) -> Result<String, csv::Error> {
         .from_writer(Vec::new());
     writer.write_record(CSV_HEADER)?;
     for decision in decisions {
+        let figure =
+            |pick: fn(&Votes) -> String| decision.votes.as_ref().map(pick).unwrap_or_default();
         writer.write_record([
-            decision.certified_on.clone(),
+            decision.decided_on.clone(),
             spreadsheet_safe(&decision.title),
             spreadsheet_safe(&decision.proposal.join("\n\n")),
             decision.outcome_label().to_owned(),
-            decision.yes.to_string(),
-            decision.no.to_string(),
-            decision.abstain.to_string(),
-            decision.turnout_percent.to_string(),
-            decision.voters.to_string(),
-            decision.electors.to_string(),
+            figure(|votes| votes.yes.to_string()),
+            figure(|votes| votes.no.to_string()),
+            figure(|votes| votes.abstain.to_string()),
+            figure(|votes| votes.turnout_percent.to_string()),
+            figure(|votes| votes.voters.to_string()),
+            figure(|votes| votes.electors.to_string()),
             spreadsheet_safe(&decision.tags.join(", ")),
             decision.handed_on.clone().unwrap_or_default(),
             decision.acknowledged_on.clone().unwrap_or_default(),
             decision.done_on.clone().unwrap_or_default(),
+            spreadsheet_safe(decision.source.as_deref().unwrap_or_default()),
         ])?;
     }
     let bytes = writer

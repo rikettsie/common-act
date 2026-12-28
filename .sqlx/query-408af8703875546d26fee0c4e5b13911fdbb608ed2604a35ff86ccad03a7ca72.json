@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n               select 1 from subjects s\n               where s.id = $1 and s.community_id = $2\n                 and s.status = 'open' and s.visibility = 'public'\n                 and not exists (select 1 from polls p\n                                 where p.subject_id = s.id and p.status in ('open', 'closed'))\n                 and not exists (select 1 from cs_motions m\n                                 where m.subject_id = s.id and m.status = 'pending')\n           ) as \"may!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "may!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "408af8703875546d26fee0c4e5b13911fdbb608ed2604a35ff86ccad03a7ca72"
+}

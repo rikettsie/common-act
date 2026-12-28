@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select source, to_char(decided_on, 'DD/MM/YYYY') as \"decided_on!\"\n           from outside_decisions where subject_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "outside_decisions",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "decided_on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "f0786dae7e7714867eacef6dc6b30cb0adbb731a1196bc79bdc6eb8a1a0b6d85"
+}

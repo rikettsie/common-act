@@ -12,7 +12,7 @@ use crate::jobs::job::SubjectEmail;
 use crate::links::Links;
 use crate::mail::Mailer;
 use crate::mail::templates::{
-    HandoffMention, ShownToSyndicMention, SyndicUpdateMention, handoff_email,
+    HandoffBasis, HandoffMention, ShownToSyndicMention, SyndicUpdateMention, handoff_email,
     shown_to_syndic_email, syndic_update_email,
 };
 use crate::polls::notify::percent;
@@ -52,6 +52,8 @@ pub async fn send_handoff<M: Mailer>(
                   p.question as "question?", p.yes_weight, p.no_weight, p.abstain_weight,
                   p.total_weight,
                   to_char(p.certified_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as certified_on,
+                  s.description, o.source as "outside_source?",
+                  to_char(o.decided_on, 'DD/MM/YYYY') as outside_on,
                   array(select u.email::text from cs_mandates cm
                         join memberships mm on mm.id = cm.membership_id and mm.status = 'active'
                         join users u on u.id = mm.user_id
@@ -66,6 +68,7 @@ pub async fn send_handoff<M: Mailer>(
                select * from polls where subject_id = s.id and status = 'certified'
                order by certified_at desc limit 1
            ) p on true
+           left join outside_decisions o on o.subject_id = s.id
            where s.id = $1 and s.community_id = $2"#,
         job.subject_id as SubjectId,
         job.community_id as CommunityId,
@@ -94,17 +97,29 @@ pub async fn send_handoff<M: Mailer>(
         row.abstain_weight.unwrap_or(0),
         row.total_weight.unwrap_or(0),
     );
-    let proposal = row.question.as_deref().map(paragraphs).unwrap_or_default();
+    // A decision taken outside the application has no poll: its text is the
+    // subject's description, and its basis the recorded source.
+    let proposal = match (&row.question, &row.outside_source) {
+        (Some(question), _) => paragraphs(question),
+        (None, Some(_)) => paragraphs(&row.description),
+        (None, None) => Vec::new(),
+    };
+    let basis = match (&row.outside_source, &row.outside_on) {
+        (Some(source), Some(decided_on)) => HandoffBasis::Outside { source, decided_on },
+        _ => HandoffBasis::Vote {
+            certified_on: row.certified_on.as_deref().unwrap_or("?"),
+            yes,
+            no,
+            abstain,
+            turnout_percent: percent(yes.saturating_add(no).saturating_add(abstain), total),
+        },
+    };
     let request = paragraphs(&row.request_text);
     let mention = HandoffMention {
         community_name: &row.community_name,
         title: &row.title,
         proposal: &proposal,
-        certified_on: row.certified_on.as_deref().unwrap_or("?"),
-        yes,
-        no,
-        abstain,
-        turnout_percent: percent(yes.saturating_add(no).saturating_add(abstain), total),
+        basis,
         request: &request,
         acknowledge_url: &acknowledge_url,
         done_url: &done_url,

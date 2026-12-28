@@ -296,6 +296,16 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
         "validated" => "Sujet validé et ouvert".to_owned(),
         "withdrawn" => "Sujet retiré par son auteur".to_owned(),
         "comment_hidden" => "Commentaire masqué".to_owned(),
+        "decided_outside" => format!(
+            "Décision prise hors application consignée ({}) : {}, le {}",
+            if text(data, "outcome") == Some("rejected") {
+                "rejetée"
+            } else {
+                "adoptée"
+            },
+            text(data, "source").unwrap_or("?"),
+            french_date(text(data, "decided_on").unwrap_or("?"))
+        ),
         "syndic_response_recorded" => match text(data, "received_on") {
             Some(date) => format!("Réponse du Syndic du {} enregistrée", french_date(date)),
             None => "Réponse du Syndic enregistrée".to_owned(),

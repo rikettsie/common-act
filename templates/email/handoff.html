@@ -2,12 +2,12 @@
 {% block title %}[{{ handoff.community_name }}] Décision des copropriétaires à exécuter : {{ handoff.title }}{% endblock %}
 {% block content %}
     <p>Madame, Monsieur,</p>
-    <p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ handoff.certified_on }}.</p>
+    {% match handoff.basis %}{% when HandoffBasis::Vote with { certified_on, yes: _, no: _, abstain: _, turnout_percent: _ } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ certified_on }}.</p>{% when HandoffBasis::Outside with { source, decided_on } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, prise le {{ decided_on }} hors de l'application. Source : {{ source }}.</p>{% endmatch %}
     <p><strong>Objet :</strong> {{ handoff.title }}</p>
     <blockquote style="margin:0 0 16px; padding:4px 0 4px 14px; border-left:3px solid #d0d7de;">
       {% for paragraph in handoff.proposal %}<p>{{ paragraph }}</p>{% endfor %}
     </blockquote>
-    <p><strong>Résultat :</strong> adoptée par {{ handoff.yes }} tantièmes contre {{ handoff.no }} ({{ handoff.abstain }} en abstention) ; participation de {{ handoff.turnout_percent }} % des tantièmes.</p>
+    {% if let HandoffBasis::Vote { certified_on: _, yes, no, abstain, turnout_percent } = handoff.basis %}<p><strong>Résultat :</strong> adoptée par {{ yes }} tantièmes contre {{ no }} ({{ abstain }} en abstention) ; participation de {{ turnout_percent }} % des tantièmes.</p>{% endif %}
     <p><strong>Demande :</strong></p>
     {% for paragraph in handoff.request %}<p>{{ paragraph }}</p>{% endfor %}
     <p>Merci de nous indiquer la prise en charge, puis la réalisation :</p>

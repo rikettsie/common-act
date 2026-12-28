@@ -2,7 +2,8 @@
 {% block title %}Registre des décisions{% endblock %}
 {% block content %}
   <h1>Registre des décisions</h1>
-  <p class="register-scope">Résultats certifiés par le conseil syndical {{ period_label }} : {{ decisions.len() }} {% if decisions.len() == 1 %}décision{% else %}décisions{% endif %}.</p>
+  <p class="register-scope">Résultats certifiés par le conseil syndical et décisions prises hors application, {{ period_label }} : {{ decisions.len() }} {% if decisions.len() == 1 %}décision{% else %}décisions{% endif %}.</p>
+  {% if is_cs %}<p><a class="button secondary" href="/decisions/new">Consigner une décision prise hors application</a></p>{% endif %}
   <form method="get" action="/decisions" class="register-filters">
     <div class="actions-row">
       <p>
@@ -38,10 +39,14 @@
   {% else %}
   {% for decision in decisions %}
   <article class="card decision">
-    <p class="meta">Certifiée le {{ decision.certified_on }}{% for name in decision.tags %} <span class="tag">{{ name }}</span>{% endfor %}</p>
+    <p class="meta">{% if decision.source.is_some() %}Décidée le {{ decision.decided_on }} <span class="badge outside">Hors application</span>{% else %}Certifiée le {{ decision.decided_on }}{% endif %}{% for name in decision.tags %} <span class="tag">{{ name }}</span>{% endfor %}</p>
     <h2><a href="/subjects/{{ decision.subject }}">{{ decision.title }}</a></h2>
     <div class="prose proposal">{% for paragraph in decision.proposal %}<p>{{ paragraph }}</p>{% endfor %}</div>
-    <p><strong>Résultat : {{ decision.outcome_label() }}.</strong> Oui : {{ decision.yes }} · Non : {{ decision.no }} · Abstention : {{ decision.abstain }} tantièmes ; {{ decision.voters }} foyers sur {{ decision.electors }} ont voté ({{ decision.turnout_percent }} % des tantièmes).</p>
+    {% if let Some(votes) = decision.votes %}
+    <p><strong>Résultat : {{ decision.outcome_label() }}.</strong> Oui : {{ votes.yes }} · Non : {{ votes.no }} · Abstention : {{ votes.abstain }} tantièmes ; {{ votes.voters }} foyers sur {{ votes.electors }} ont voté ({{ votes.turnout_percent }} % des tantièmes).</p>
+    {% else %}
+    <p><strong>{{ decision.outside_outcome() }}.</strong>{% if let Some(source) = decision.source %} Source : {{ source }}.{% endif %}</p>
+    {% endif %}
     {% if decision.adopted() %}
     <p>{% if let Some(on) = decision.handed_on %}Transmise au Syndic le {{ on }}{% if let Some(on) = decision.acknowledged_on %}, prise en compte le {{ on }}{% endif %}{% if let Some(on) = decision.done_on %}, réalisée le {{ on }}{% endif %}.{% else %}Pas encore transmise au Syndic.{% endif %}</p>
     {% endif %}

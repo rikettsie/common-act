@@ -29,6 +29,7 @@ use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
 use crate::subjects::ending::{EndingSection, ending_section};
+use crate::subjects::outside::{OutsideDecisionView, may_decide_outside, outside_decision_of};
 use crate::subjects::participants::{ParticipantSection, participant_section};
 use crate::subjects::permalink::{PermalinkSection, permalink_section};
 use crate::subjects::syndic_access::{SyndicSection, render_syndic_page, syndic_section};
@@ -245,6 +246,10 @@ struct SubjectPage {
     permalink_section: PermalinkSection,
     /// The members' discussion.
     comments: Vec<CommentView>,
+    /// A decision taken outside the application, recorded on it (0053).
+    outside: Option<OutsideDecisionView>,
+    /// A CS member may record such a decision on it.
+    can_record_outside: bool,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -379,6 +384,9 @@ pub(crate) async fn render_subject_page(
     let participant_section =
         participant_section(&mut conn, community.id, viewer, &subject).await?;
     let permalink_section = permalink_section(viewer, &subject, &state.links, &community);
+    let outside = outside_decision_of(&mut conn, id).await?;
+    let can_record_outside =
+        viewer.is_cs && may_decide_outside(&mut conn, community.id, id).await?;
     let status = if extras.has_error() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -403,6 +411,8 @@ pub(crate) async fn render_subject_page(
         syndic_section,
         permalink_section,
         comments,
+        outside,
+        can_record_outside,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }
