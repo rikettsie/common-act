@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into outside_decision_completions (subject_id, community_id, done_on,\n                                                   recorded_by_membership_id)\n         values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "29ebf214388933ce46f34fa14a42893a98a76be4d2331289c2066a1d584780fe"
+}

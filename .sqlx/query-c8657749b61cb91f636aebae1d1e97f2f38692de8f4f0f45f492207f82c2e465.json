@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into syndic_handoffs (community_id, subject_id, request_text,\n                                      handed_by_membership_id, handed_at, acknowledged_at, done_at)\n         values ($1, $2, $3, $4,\n                 ($5::date)::timestamp at time zone 'Europe/Paris',\n                 ($6::date)::timestamp at time zone 'Europe/Paris',\n                 ($7::date)::timestamp at time zone 'Europe/Paris')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Date",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c8657749b61cb91f636aebae1d1e97f2f38692de8f4f0f45f492207f82c2e465"
+}

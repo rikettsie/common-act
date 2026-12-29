@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update subjects\n             set status = $2::text::subject_status,\n                 syndic_visible_at = coalesce(syndic_visible_at, now()), updated_at = now()\n             where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6507a8f672a4b62e465784532398964b7929b65dfdd0118bfda82e9a94c4747"
+}

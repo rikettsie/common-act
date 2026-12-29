@@ -61,6 +61,10 @@ pub enum DomainError {
     /// pending, receives a decision taken outside the application (0053).
     #[error("cannot record a decision taken outside the application here")]
     CannotDecideOutside,
+    /// Only an adopted decision taken outside the application, neither
+    /// handed to the Syndic nor already carried out, gets a completion date.
+    #[error("cannot record the completion of this decision")]
+    CannotCompleteOutside,
     /// A form value our pages never send (a choice, a step, a decision).
     #[error("unknown form value")]
     UnknownFormValue,
@@ -79,7 +83,8 @@ impl DomainError {
             | Self::CannotShowToSyndic
             | Self::CannotSharePermalink
             | Self::NoSyndicContact
-            | Self::CannotDecideOutside => StatusCode::CONFLICT,
+            | Self::CannotDecideOutside
+            | Self::CannotCompleteOutside => StatusCode::CONFLICT,
         }
     }
 
@@ -106,6 +111,9 @@ impl DomainError {
             Self::NoSyndicContact => "Aucun contact du Syndic : ajoutez-en un dans les réglages.",
             Self::CannotDecideOutside => {
                 "Seul un sujet public ouvert, sans scrutin en cours, peut recevoir une décision prise hors application."
+            }
+            Self::CannotCompleteOutside => {
+                "Seule une décision adoptée hors application, ni transmise au Syndic ni déjà réalisée, peut recevoir une date de réalisation."
             }
             Self::UnknownFormValue => "Ce formulaire contient une valeur inconnue.",
         }

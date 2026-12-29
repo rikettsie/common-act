@@ -23,6 +23,9 @@ pub(crate) enum SubjectEvent {
     /// A CS member recorded a decision taken outside the application
     /// (0053): `{source, decided_on, outcome}`.
     DecidedOutside,
+    /// A CS member recorded when such a decision was carried out:
+    /// `{done_on}`.
+    DoneOutside,
     /// A CS member recorded the Syndic's answer: `{comment_id, received_on}`.
     SyndicResponseRecorded,
     /// Someone was let into a private subject: `{membership_id}`.
@@ -45,8 +48,15 @@ pub(crate) enum SubjectEvent {
     Closed,
     /// Its author or a CS member reopened it.
     Reopened,
-    /// A CS member handed it to the Syndic: `{request}`.
+    /// A CS member handed it to the Syndic: `{request}`; for a handoff
+    /// made outside the application, also `{outside, on}`.
     HandedToSyndic,
+    /// A CS member recorded, with its date, that the Syndic took a handoff
+    /// made outside the application into account: `{recorded_by_cs,
+    /// outside, on}`. (The Syndic's own steps are recorded in `advance`.)
+    SyndicAcknowledged,
+    /// The same, for the work reported done.
+    SyndicDone,
     /// Its author or a CS member showed it to the Syndic: `{message}`.
     MadeVisibleToSyndic,
     /// Its author or a CS member enabled the read-only link.
@@ -64,6 +74,7 @@ impl SubjectEvent {
             Self::Withdrawn => "withdrawn",
             Self::CommentHidden => "comment_hidden",
             Self::DecidedOutside => "decided_outside",
+            Self::DoneOutside => "done_outside",
             Self::SyndicResponseRecorded => "syndic_response_recorded",
             Self::ParticipantAdded => "participant_added",
             Self::TagAdded => "tag_added",
@@ -76,6 +87,8 @@ impl SubjectEvent {
             Self::Closed => "closed",
             Self::Reopened => "reopened",
             Self::HandedToSyndic => "handed_to_syndic",
+            Self::SyndicAcknowledged => "syndic_acknowledged",
+            Self::SyndicDone => "syndic_done",
             Self::MadeVisibleToSyndic => "made_visible_to_syndic",
             Self::PermalinkEnabled => "permalink_enabled",
             Self::PermalinkRevoked => "permalink_revoked",

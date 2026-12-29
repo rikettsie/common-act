@@ -30,6 +30,11 @@
       <label><input type="radio" name="outcome" value="rejected"{% if !form.is_adopted() %} checked{% endif %}> Rejetée</label>
     </fieldset>
     <p>
+      <label for="done_on">Date de réalisation (facultatif)</label>
+      <input id="done_on" name="done_on" type="date" value="{{ form.done_on }}" aria-describedby="done-hint">
+      <small id="done-hint">Si la décision a déjà été exécutée sans passer par le Syndic, par exemple des travaux terminés. Elle ne pourra alors plus lui être transmise.</small>
+    </p>
+    <p>
       <label for="files">Documents (procès-verbal, convention, contrat…)</label>
       <input id="files" name="files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png">
       <small>Facultatif. PDF ou photos, 20 Mo au plus par fichier. Ils seront joints au sujet dans un commentaire à votre nom.</small>

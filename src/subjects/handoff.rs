@@ -5,11 +5,14 @@
 //! them, when the Syndic answers by email or phone. Each step is told
 //! (email 13): to the author and the CS, and to every member once done.
 
+use askama::Template;
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde_json::json;
 use sqlx::PgConnection;
+use time::Date;
 
 use crate::app::AppState;
 use crate::auth::session::CurrentUser;
@@ -17,8 +20,10 @@ use crate::domain::enums::{DecisionOutcome, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId, SyndicHandoffId};
 use crate::error::{AppError, DomainError};
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
+use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
+use crate::subjects::outside::{iso_date, today_in_paris};
 use crate::subjects::view::{
     PageExtras, ShownSubject, Viewer, render_subject_page, visible_subject,
 };
@@ -59,6 +64,7 @@ pub(crate) fn may_hand_over(viewer: Viewer, subject: &ShownSubject) -> bool {
     viewer.is_cs
         && subject.status == SubjectStatus::Decided
         && subject.outcome == Some(DecisionOutcome::Adopted)
+        && !subject.done_outside
 }
 
 /// A handoff, as the subject page shows it.
@@ -435,4 +441,244 @@ async fn tell_about(
         .map_err(AppError::internal)?;
     }
     Ok(())
+}
+
+/// The form recording a handoff made outside the application, as typed.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub(crate) struct PastHandoffForm {
+    #[serde(default)]
+    handed_on: String,
+    #[serde(default)]
+    request: String,
+    #[serde(default)]
+    acknowledged_on: String,
+    #[serde(default)]
+    done_on: String,
+}
+
+#[derive(Template)]
+#[template(path = "subjects/past_handoff.html")]
+struct PastHandoffPage {
+    layout: Layout,
+    subject: SubjectId,
+    title: String,
+    form: PastHandoffForm,
+    errors: Vec<String>,
+}
+
+/// The past handoff, checked: its dates in order, from the decision's day
+/// to today.
+struct CheckedPastHandoff {
+    request: String,
+    handed_on: Date,
+    acknowledged_on: Option<Date>,
+    done_on: Option<Date>,
+}
+
+fn checked_past_handoff(
+    form: &PastHandoffForm,
+    decided_on: Date,
+    today: Date,
+) -> Result<CheckedPastHandoff, Vec<String>> {
+    let mut errors = Vec::new();
+    let request = form.request.trim().to_owned();
+    if request.is_empty() {
+        errors.push("Indiquez ce qui a été demandé au Syndic.".to_owned());
+    } else if request.chars().count() > MAX_REQUEST_CHARS {
+        errors.push("La demande dépasse 5 000 caractères.".to_owned());
+    }
+    let mut date = |text: &str, after: Option<Date>, message: &str| -> Option<Date> {
+        if text.trim().is_empty() {
+            return None;
+        }
+        let date = iso_date(text)
+            .filter(|date| *date <= today && after.is_none_or(|after| *date >= after));
+        if date.is_none() {
+            errors.push(message.to_owned());
+        }
+        date
+    };
+    let handed_on = date(
+        &form.handed_on,
+        Some(decided_on),
+        "Indiquez la date de la transmission : entre la date de la décision et aujourd'hui.",
+    );
+    let acknowledged_on = date(
+        &form.acknowledged_on,
+        handed_on,
+        "La prise en compte ne peut pas précéder la transmission, ni être dans le futur.",
+    );
+    let done_on = date(
+        &form.done_on,
+        acknowledged_on.or(handed_on),
+        "La réalisation ne peut pas précéder la prise en compte, ni être dans le futur.",
+    );
+    match handed_on {
+        Some(handed_on) if errors.is_empty() => Ok(CheckedPastHandoff {
+            request,
+            handed_on,
+            // Work done was necessarily taken into account.
+            acknowledged_on: acknowledged_on.or(done_on),
+            done_on,
+        }),
+        None if errors.is_empty() => Err(vec![
+            "Indiquez la date de la transmission : entre la date de la décision et aujourd'hui."
+                .to_owned(),
+        ]),
+        _ => Err(errors),
+    }
+}
+
+/// The subject's title and decision date, if the viewer may record a past
+/// handoff on it: the same rule as a handoff by email.
+async fn past_handoff_target(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    subject: SubjectId,
+) -> Result<(String, Date), AppError> {
+    let shown = visible_subject(&mut *conn, community, viewer, subject).await?;
+    if !viewer.is_cs {
+        return Err(AppError::Forbidden);
+    }
+    if !may_hand_over(viewer, &shown) {
+        return Err(DomainError::NotAnAdoptedDecision.into());
+    }
+    let decided_on = sqlx::query_scalar!(
+        r#"select (closed_at at time zone 'Europe/Paris')::date as "decided_on!"
+           from subjects where id = $1 for update"#,
+        subject as SubjectId
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok((shown.title, decided_on))
+}
+
+fn past_handoff_page(
+    community: &CurrentCommunity,
+    user: &CurrentUser,
+    subject: SubjectId,
+    title: String,
+    form: PastHandoffForm,
+    errors: Vec<String>,
+) -> Result<Response, AppError> {
+    let status = if errors.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::UNPROCESSABLE_ENTITY
+    };
+    let page = PastHandoffPage {
+        layout: Layout::member(community, user, true, Section::Subjects),
+        subject,
+        title,
+        form,
+        errors,
+    };
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// `GET /subjects/{subject_id}/handoff/past`.
+pub(crate) async fn past_handoff_form(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path(subject): Path<SubjectId>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let (title, _) = past_handoff_target(&mut tx, community.id, viewer, subject).await?;
+    drop(tx);
+    past_handoff_page(
+        &community,
+        &user,
+        subject,
+        title,
+        PastHandoffForm::default(),
+        Vec::new(),
+    )
+}
+
+/// `POST /subjects/{subject_id}/handoff/past`: a CS member records a
+/// handoff made outside the application, with its dates. The Syndic is not
+/// emailed: they already have the request.
+pub(crate) async fn record_past_handoff(
+    State(state): State<AppState>,
+    community: CurrentCommunity,
+    user: CurrentUser,
+    Path(subject): Path<SubjectId>,
+    Form(form): Form<PastHandoffForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let viewer = Viewer::of(&mut tx, community.id, &user)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let (title, decided_on) = past_handoff_target(&mut tx, community.id, viewer, subject).await?;
+    let today = today_in_paris(&mut tx).await?;
+    let handoff = match checked_past_handoff(&form, decided_on, today) {
+        Ok(handoff) => handoff,
+        Err(errors) => {
+            drop(tx);
+            return past_handoff_page(&community, &user, subject, title, form, errors);
+        }
+    };
+    sqlx::query!(
+        "insert into syndic_handoffs (community_id, subject_id, request_text,
+                                      handed_by_membership_id, handed_at, acknowledged_at, done_at)
+         values ($1, $2, $3, $4,
+                 ($5::date)::timestamp at time zone 'Europe/Paris',
+                 ($6::date)::timestamp at time zone 'Europe/Paris',
+                 ($7::date)::timestamp at time zone 'Europe/Paris')",
+        community.id as CommunityId,
+        subject as SubjectId,
+        handoff.request,
+        viewer.membership_id as MembershipId,
+        handoff.handed_on,
+        handoff.acknowledged_on,
+        handoff.done_on
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(AppError::internal)?;
+    // The status moves one step at a time, as the database requires.
+    let step = |on: Date| json!({ "recorded_by_cs": true, "outside": true, "on": on.to_string() });
+    let mut steps = vec![(
+        "handed_to_syndic",
+        SubjectEvent::HandedToSyndic,
+        json!({ "request": handoff.request, "outside": true, "on": handoff.handed_on.to_string() }),
+    )];
+    if let Some(on) = handoff.acknowledged_on {
+        steps.push(("acknowledged", SubjectEvent::SyndicAcknowledged, step(on)));
+    }
+    if let Some(on) = handoff.done_on {
+        steps.push(("done", SubjectEvent::SyndicDone, step(on)));
+    }
+    for (status, event, data) in steps {
+        sqlx::query!(
+            "update subjects
+             set status = $2::text::subject_status,
+                 syndic_visible_at = coalesce(syndic_visible_at, now()), updated_at = now()
+             where id = $1",
+            subject as SubjectId,
+            status
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(AppError::internal)?;
+        record_subject_event(
+            &mut tx,
+            community.id,
+            subject,
+            viewer.membership_id,
+            event,
+            data,
+        )
+        .await
+        .map_err(AppError::internal)?;
+    }
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("handoff made outside the application recorded");
+    Ok(Redirect::to(&format!("/subjects/{subject}")).into_response())
 }

@@ -377,3 +377,298 @@ async fn its_documents_go_with_a_comment_of_the_cs_member(db: PgPool) {
     .unwrap();
     assert_eq!((author, name.as_str()), (building.bob, "convention.pdf"));
 }
+
+async fn completion_of(db: &PgPool, subject: Uuid) -> Option<String> {
+    sqlx::query_scalar(
+        "select done_on::text from outside_decision_completions where subject_id = $1",
+    )
+    .bind(subject)
+    .fetch_optional(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn a_completion_date_may_be_given_when_recording(db: PgPool) {
+    let building = building(&db).await;
+    let mut form = AGREEMENT.to_vec();
+    form.push(("done_on", "2025-12-18"));
+    let reply = building.record(&db, building.bob, &form).await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(
+        completion_of(&db, building.subject).await.as_deref(),
+        Some("2025-12-18")
+    );
+    let register = building
+        .page(&db, "/decisions?period=all", building.alice)
+        .await;
+    assert!(
+        register.body.contains("Réalisée le 18/12/2025"),
+        "{}",
+        register.body
+    );
+    let csv = building
+        .page(&db, "/decisions.csv?period=all", building.alice)
+        .await;
+    assert!(csv.body.contains("18/12/2025"));
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.bob,
+        )
+        .await;
+    assert!(page.body.contains("Réalisée le 18/12/2025"));
+    assert!(
+        !page.body.contains("/handoff\""),
+        "a decision carried out is not handed to the Syndic"
+    );
+}
+
+#[sqlx::test]
+async fn a_completion_before_the_decision_or_on_a_rejection_is_refused(db: PgPool) {
+    let building = building(&db).await;
+    let mut early = AGREEMENT.to_vec();
+    early.push(("done_on", "2024-01-01"));
+    let reply = building.record(&db, building.bob, &early).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let rejected = [
+        ("decided_on", "2024-10-03"),
+        ("source", "AG"),
+        ("outcome", "rejected"),
+        ("done_on", "2025-01-01"),
+    ];
+    let reply = building.record(&db, building.bob, &rejected).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(subject_state(&db, building.subject).await.0, "open");
+}
+
+#[sqlx::test]
+async fn the_cs_indicates_the_completion_later(db: PgPool) {
+    let building = building(&db).await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    let link = format!("/subjects/{}/outside-decision/done", building.subject);
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.bob,
+        )
+        .await;
+    assert!(page.body.contains(&link), "{}", page.body);
+
+    let by_owner = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.alice).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert_eq!(by_owner.status, StatusCode::FORBIDDEN);
+
+    let reply = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(
+        completion_of(&db, building.subject).await.as_deref(),
+        Some("2025-12-18")
+    );
+    let again = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-19")],
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::CONFLICT, "recorded once");
+    let history = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.alice,
+        )
+        .await;
+    assert!(history.body.contains("Réalisation consignée"));
+}
+
+#[sqlx::test]
+async fn a_decision_handed_to_the_syndic_is_not_completed_here(db: PgPool) {
+    let building = building(&db).await;
+    support::syndic(&db, building.community.id, "gestion@cabinet.test").await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/handoff", building.subject),
+        &sign_in(&db, building.bob).await,
+        &[("request", "Entretenir la canalisation commune.")],
+    )
+    .await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/outside-decision/done", building.subject),
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::CONFLICT,
+        "the Syndic reports it done"
+    );
+}
+
+async fn record_past_handoff(
+    building: &Building,
+    db: &PgPool,
+    member: Uuid,
+    form: &[(&str, &str)],
+) -> Reply {
+    post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/handoff/past", building.subject),
+        &sign_in(db, member).await,
+        form,
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn a_handoff_already_made_is_recorded_with_its_dates_and_no_email(db: PgPool) {
+    let building = building(&db).await;
+    support::syndic(&db, building.community.id, "gestion@cabinet.test").await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.bob,
+        )
+        .await;
+    assert!(
+        page.body
+            .contains(&format!("/subjects/{}/handoff/past", building.subject))
+    );
+
+    let reply = record_past_handoff(
+        &building,
+        &db,
+        building.bob,
+        &[
+            ("handed_on", "2024-11-05"),
+            ("request", "Entretenir la canalisation commune."),
+            ("acknowledged_on", "2024-11-20"),
+            ("done_on", "2025-12-18"),
+        ],
+    )
+    .await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(subject_state(&db, building.subject).await.0, "done");
+    assert!(
+        send_queued_emails(&db).await.is_empty(),
+        "the Syndic is not emailed"
+    );
+
+    let register = building
+        .page(&db, "/decisions?period=all", building.alice)
+        .await;
+    assert!(
+        register.body.contains("Transmise au Syndic le 05/11/2024, prise en compte le 20/11/2024, réalisée le 18/12/2025"),
+        "{}",
+        register.body
+    );
+    let subject = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.alice,
+        )
+        .await;
+    assert!(
+        subject.body.contains("05/11/2024"),
+        "the progress shows the real dates"
+    );
+    assert!(
+        subject
+            .body
+            .contains("Transmission consignée, faite hors application")
+    );
+}
+
+#[sqlx::test]
+async fn a_past_handoff_may_stop_at_its_transmission(db: PgPool) {
+    let building = building(&db).await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    let reply = record_past_handoff(
+        &building,
+        &db,
+        building.bob,
+        &[("handed_on", "2024-11-05"), ("request", "Entretenir.")],
+    )
+    .await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(
+        subject_state(&db, building.subject).await.0,
+        "handed_to_syndic"
+    );
+}
+
+#[sqlx::test]
+async fn a_past_handoff_needs_ordered_dates_a_request_and_the_cs(db: PgPool) {
+    let building = building(&db).await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    for form in [
+        vec![("handed_on", "2024-01-01"), ("request", "Entretenir.")],
+        vec![("handed_on", "2024-11-05"), ("request", "  ")],
+        vec![
+            ("handed_on", "2024-11-05"),
+            ("request", "Entretenir."),
+            ("acknowledged_on", "2024-11-01"),
+        ],
+        vec![
+            ("handed_on", "2024-11-05"),
+            ("request", "Entretenir."),
+            ("acknowledged_on", "2024-11-20"),
+            ("done_on", "2024-11-10"),
+        ],
+        vec![("handed_on", "2999-01-01"), ("request", "Entretenir.")],
+    ] {
+        let reply = record_past_handoff(&building, &db, building.bob, &form).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{form:?}");
+    }
+    let by_owner = record_past_handoff(
+        &building,
+        &db,
+        building.alice,
+        &[("handed_on", "2024-11-05"), ("request", "Entretenir.")],
+    )
+    .await;
+    assert_eq!(by_owner.status, StatusCode::FORBIDDEN);
+    assert_eq!(subject_state(&db, building.subject).await.0, "decided");
+}
+
+#[sqlx::test]
+async fn a_decision_carried_out_without_the_syndic_gets_no_past_handoff(db: PgPool) {
+    let building = building(&db).await;
+    let mut form = AGREEMENT.to_vec();
+    form.push(("done_on", "2025-12-18"));
+    building.record(&db, building.bob, &form).await;
+    let reply = record_past_handoff(
+        &building,
+        &db,
+        building.bob,
+        &[("handed_on", "2024-11-05"), ("request", "Entretenir.")],
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Consigner une transmission déjà faite{% endblock %}
+{% block content %}
+  <p class="breadcrumb"><a href="/subjects/{{ subject }}">← {{ title }}</a></p>
+  <h1>Consigner une transmission déjà faite</h1>
+  <p>Pour une décision transmise au Syndic en dehors de l'application (par courrier, par téléphone, en réunion). Le Syndic n'est pas prévenu par e-mail : il a déjà la demande. Le sujet lui devient visible dans l'application, et ses dates figureront au registre. Elles ne pourront plus être modifiées.</p>
+  <form method="post" action="/subjects/{{ subject }}/handoff/past" data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}>
+    {% if !errors.is_empty() %}
+    <ul role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p><label for="handed_on">Date de la transmission</label> <input id="handed_on" name="handed_on" type="date" required value="{{ form.handed_on }}"></p>
+    <p><label for="request">Ce qui a été demandé au Syndic</label> <textarea id="request" name="request" rows="3" required maxlength="5000">{{ form.request }}</textarea></p>
+    <p>
+      <label for="acknowledged_on">Prise en compte par le Syndic (facultatif)</label>
+      <input id="acknowledged_on" name="acknowledged_on" type="date" value="{{ form.acknowledged_on }}">
+    </p>
+    <p>
+      <label for="done_on">Réalisation (facultatif)</label>
+      <input id="done_on" name="done_on" type="date" value="{{ form.done_on }}">
+    </p>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/subjects/{{ subject }}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}
