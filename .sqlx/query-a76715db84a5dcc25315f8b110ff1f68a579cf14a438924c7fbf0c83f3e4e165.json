@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into memberships (community_id, user_id, role, status, invited_at, joined_at,\n                                    digest_enabled, contact_job_title, contact_description,\n                                    contact_phone_numbers)\n           values ($1, $2, 'syndic', 'active', null, now(), false, $3, $4, $5)\n           on conflict (community_id, user_id) do update\n               set status = 'active', removed_at = null, invited_at = null, joined_at = now(),\n                   contact_job_title = excluded.contact_job_title,\n                   contact_description = excluded.contact_description,\n                   contact_phone_numbers = excluded.contact_phone_numbers\n               where memberships.role = 'syndic' and memberships.status = 'removed'\n           returning id as \"id: MembershipId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: MembershipId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a76715db84a5dcc25315f8b110ff1f68a579cf14a438924c7fbf0c83f3e4e165"
+}

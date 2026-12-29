@@ -289,12 +289,12 @@ mod syndic_contacts {
     }
 
     #[sqlx::test]
-    async fn added_contact_is_listed_and_receives_nothing(db: PgPool) {
+    async fn added_contact_is_active_and_receives_nothing(db: PgPool) {
         let building = building(&db).await;
         let reply = add(&building, "Service", "Copropriété", "gestion@cabinet.test").await;
         assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
         let (id, status, digest) = contact(&db).await;
-        assert_eq!((status.as_str(), digest), ("listed", false));
+        assert_eq!((status.as_str(), digest), ("active", false));
         let jobs: i64 = sqlx::query_scalar("select count(*) from jobs")
             .fetch_one(&db)
             .await
@@ -346,7 +346,7 @@ mod syndic_contacts {
         assert_eq!(removed.status, StatusCode::SEE_OTHER);
         assert_eq!(contact(&db).await.1, "removed");
         add(&building, "Service", "Copropriété", "gestion@cabinet.test").await;
-        assert_eq!(contact(&db).await, (id, "listed".to_owned(), false));
+        assert_eq!(contact(&db).await, (id, "active".to_owned(), false));
     }
 
     #[sqlx::test]

@@ -1,5 +1,7 @@
-//! The Syndic's contacts: `syndic` memberships, `listed` until the handoff
-//! emails (0032) and the optional sign-in (0033). Adding one sends nothing.
+//! The Syndic's contacts: `syndic` memberships, active once added, so that
+//! the CS can hand them decisions (0032) and they can sign in (0033).
+//! Adding one sends nothing: they are emailed only when the CS hands or
+//! shows them a subject.
 //! The history records ids only, never an address or a name.
 
 use axum::Form;
@@ -200,7 +202,7 @@ pub(crate) async fn add_contact(
     let user = find_or_create_user(&mut tx, &email, Some(&name))
         .await
         .map_err(AppError::internal)?;
-    let contact = listed_contact(&mut tx, cs.community.id, user, &contact_details).await?;
+    let contact = active_contact(&mut tx, cs.community.id, user, &contact_details).await?;
     record_member_event(
         &mut tx,
         cs.community.id,
@@ -245,20 +247,21 @@ pub(super) async fn account_names(
     }))
 }
 
-/// A `listed` Syndic membership for `user`: a removed one is reused, as a
+/// An active Syndic membership for `user`: a removed one is reused, as a
 /// person has one membership per community.
-async fn listed_contact(
+async fn active_contact(
     conn: &mut PgConnection,
     community: CommunityId,
     user: UserId,
     contact_details: &ContactDetails,
 ) -> Result<MembershipId, AppError> {
     sqlx::query_scalar!(
-        r#"insert into memberships (community_id, user_id, role, status, invited_at, digest_enabled,
-                                    contact_job_title, contact_description, contact_phone_numbers)
-           values ($1, $2, 'syndic', 'listed', null, false, $3, $4, $5)
+        r#"insert into memberships (community_id, user_id, role, status, invited_at, joined_at,
+                                    digest_enabled, contact_job_title, contact_description,
+                                    contact_phone_numbers)
+           values ($1, $2, 'syndic', 'active', null, now(), false, $3, $4, $5)
            on conflict (community_id, user_id) do update
-               set status = 'listed', removed_at = null, invited_at = null, joined_at = null,
+               set status = 'active', removed_at = null, invited_at = null, joined_at = now(),
                    contact_job_title = excluded.contact_job_title,
                    contact_description = excluded.contact_description,
                    contact_phone_numbers = excluded.contact_phone_numbers
