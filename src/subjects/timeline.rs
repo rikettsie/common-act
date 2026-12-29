@@ -175,10 +175,14 @@ pub(crate) fn progress(
 
 /// A Syndic step, noting when the CS recorded it for them.
 fn syndic_step(sentence: &str, data: &Value) -> String {
-    if data.get("recorded_by_cs").and_then(Value::as_bool) == Some(true) {
+    let noted = if data.get("recorded_by_cs").and_then(Value::as_bool) == Some(true) {
         format!("{sentence}, noté par le conseil syndical")
     } else {
         sentence.to_owned()
+    };
+    match text(data, "on") {
+        Some(on) => format!("{noted} (le {})", french_date(on)),
+        None => noted,
     }
 }
 
@@ -197,16 +201,13 @@ pub(crate) async fn milestones_of(
                   to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "proposed_on!",
                   to_char(s.opened_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as opened_on,
                   to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,
-                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
-                   from subject_events e
-                   where e.subject_id = s.id and e.kind = 'handed_to_syndic') as handed_on,
-                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
-                   from subject_events e
-                   where e.subject_id = s.id and e.kind = 'syndic_acknowledged') as acknowledged_on,
-                  (select to_char(min(e.created_at) at time zone 'Europe/Paris', 'DD/MM/YYYY')
-                   from subject_events e
-                   where e.subject_id = s.id and e.kind = 'syndic_done') as done_on
-           from subjects s where s.id = $1"#,
+                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,
+                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
+                      as acknowledged_on,
+                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on
+           from subjects s
+           left join syndic_handoffs h on h.subject_id = s.id
+           where s.id = $1"#,
         subject as SubjectId
     )
     .fetch_one(conn)
@@ -354,9 +355,13 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
             Some(name) => format!("Pièce jointe « {name} » supprimée"),
             None => "Pièce jointe supprimée".to_owned(),
         },
-        "handed_to_syndic" => match text(data, "request") {
-            Some(request) => format!("Transmis au Syndic : « {request} »"),
-            None => "Transmis au Syndic".to_owned(),
+        "handed_to_syndic" => match (text(data, "on"), text(data, "request")) {
+            (Some(on), Some(request)) => format!(
+                "Transmission consignée, faite hors application le {} : « {request} »",
+                french_date(on)
+            ),
+            (None, Some(request)) => format!("Transmis au Syndic : « {request} »"),
+            _ => "Transmis au Syndic".to_owned(),
         },
         "made_visible_to_syndic" => match text(data, "message") {
             Some(message) => format!("Montré au Syndic : « {message} »"),

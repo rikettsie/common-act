@@ -137,7 +137,8 @@ struct CheckedDecision {
     done_on: Option<Date>,
 }
 
-fn iso_date(text: &str) -> Option<Date> {
+/// A date typed as « 2025-12-18 », as date fields send it.
+pub(crate) fn iso_date(text: &str) -> Option<Date> {
     Date::parse(text.trim(), format_description!("[year]-[month]-[day]")).ok()
 }
 
@@ -201,7 +202,11 @@ fn checked_decision(
 }
 
 /// Today's date in Paris, from the database's clock and time zones.
-async fn today_in_paris(conn: &mut PgConnection) -> Result<Date, AppError> {
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn today_in_paris(conn: &mut PgConnection) -> Result<Date, AppError> {
     sqlx::query_scalar!(r#"select (now() at time zone 'Europe/Paris')::date as "today!""#)
         .fetch_one(conn)
         .await

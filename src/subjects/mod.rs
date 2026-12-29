@@ -85,6 +85,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/p/{token}", get(permalink::permalink_page))
         .route("/subjects/{subject_id}/handoff", post(handoff::hand_over))
         .route(
+            "/subjects/{subject_id}/handoff/past",
+            get(handoff::past_handoff_form).post(handoff::record_past_handoff),
+        )
+        .route(
             "/subjects/{subject_id}/outside-decision",
             get(outside::record_form).post(outside::record),
         )

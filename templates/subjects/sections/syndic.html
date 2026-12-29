@@ -25,6 +25,7 @@
 {% if syndic_section.can_hand_over %}
 <section class="card handoff" id="handoff" aria-labelledby="handoff-title">
   <h2 id="handoff-title">Transmettre au Syndic</h2>
+  <p><small>Déjà transmise par un autre moyen ? <a href="/subjects/{{ subject.id }}/handoff/past">Consigner une transmission déjà faite</a>, sans e-mail au Syndic.</small></p>
   {% if syndic_section.has_contact %}
   <form method="post" action="/subjects/{{ subject.id }}/handoff">
     <label for="handoff-request">Demande précise au Syndic : ce qu'il doit faire, et où</label>
