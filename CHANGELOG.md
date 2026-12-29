@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/rikettsie/common-act/compare/v0.15.0...v0.16.0) (2026-12-29)
+
+
+### Features
+
+* **attachments:** add each file choice to the files already chosen ([cc2a6ec](https://github.com/rikettsie/common-act/commit/cc2a6ec3e7aeb7f7ed3eac69a7ee038f49eae27e))
+* **syndic:** record a handoff made outside the application ([4012b8b](https://github.com/rikettsie/common-act/commit/4012b8b18c2bb7fe78ffbe3c15caafbbe40c123b))
+
+
+### Bug Fixes
+
+* **syndic:** make contacts added in the settings active ([4a29540](https://github.com/rikettsie/common-act/commit/4a29540394f2bd39471467b50a53bf095a991619))
+
 ## [0.15.0](https://github.com/rikettsie/common-act/compare/v0.14.0...v0.15.0) (2026-12-28)
 
 
