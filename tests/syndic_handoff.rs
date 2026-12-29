@@ -363,3 +363,38 @@ async fn the_syndic_link_refuses_an_unknown_step_and_a_too_long_comment(db: PgPo
         "nothing recorded"
     );
 }
+
+/// Contacts added in the settings used to stay `listed`, which the
+/// handoff ignored: it said to add a contact although there was one.
+#[sqlx::test]
+async fn a_contact_added_in_the_settings_receives_the_handoff(db: PgPool) {
+    let building = building(&db, false).await;
+    let added = post_form(
+        &app(&db),
+        "demo",
+        "/settings/syndic-contacts",
+        &sign_in(&db, building.bob).await,
+        &[
+            ("first_name", "Service"),
+            ("last_name", "Copropriété"),
+            ("email", "gestion@cabinet.test"),
+        ],
+    )
+    .await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    let page = building.page(&db, building.bob).await;
+    assert!(
+        !page.contains("Ajoutez d'abord un contact du Syndic"),
+        "{page}"
+    );
+
+    let reply = building.hand_over(&db).await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(building.status(&db).await, "handed_to_syndic");
+    let sent = send_queued_emails(&db).await;
+    assert!(
+        sent.iter()
+            .any(|email| email.to.email.to_string() == "gestion@cabinet.test"),
+        "the Syndic is emailed"
+    );
+}
