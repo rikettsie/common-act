@@ -24,7 +24,7 @@ use crate::lots::list::display_name;
 use crate::routing::CurrentCommunity;
 use crate::subjects::syndic_access::syndic_subject_list;
 use crate::subjects::tags::tag_name;
-use crate::subjects::view::{Badge, OVERDUE_AFTER_DAYS, Viewer, status_badge};
+use crate::subjects::view::{Badge, OVERDUE_AFTER_DAYS, Viewer, decision_badge};
 
 /// Subjects shown at once.
 const PAGE_SIZE: usize = 100;
@@ -589,6 +589,8 @@ async fn page_of_subjects(
            select l.id as "id!: SubjectId", l.title as "title!",
                   l.status as "status!: SubjectStatus",
                   l.decision_outcome as "outcome: DecisionOutcome",
+                  exists (select 1 from outside_decision_completions oc
+                          where oc.subject_id = l.id) as "done_outside!",
                   l.visibility as "visibility!: SubjectVisibility",
                   l.first_name, l.last_name,
                   to_char(l.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
@@ -637,7 +639,7 @@ async fn page_of_subjects(
             title: row.title,
             author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
             created_on: row.created_on,
-            badge: status_badge(row.status, row.outcome),
+            badge: decision_badge(row.status, row.outcome, row.done_outside),
             overdue: row.overdue,
             private: row.visibility == SubjectVisibility::Private,
             tags: row

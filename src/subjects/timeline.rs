@@ -82,6 +82,9 @@ pub(crate) struct Milestones {
     pub(crate) handed_on: Option<String>,
     pub(crate) acknowledged_on: Option<String>,
     pub(crate) done_on: Option<String>,
+    /// When a decision taken outside the application was carried out
+    /// without the Syndic (0053).
+    pub(crate) done_outside_on: Option<String>,
 }
 
 const PATH: [&str; 6] = [
@@ -133,6 +136,18 @@ pub(crate) fn progress(
         });
         steps
     };
+    // Carried out without the Syndic: decided, then done, no Syndic step.
+    if let (SubjectStatus::Decided, Some(DecisionOutcome::Adopted), Some(done_on)) =
+        (status, outcome, &milestones.done_outside_on)
+    {
+        let mut steps = reached(3);
+        steps.push(Step {
+            label: PATH[5],
+            state: StepState::Done,
+            date: Some(done_on.clone()),
+        });
+        return steps;
+    }
     let current = match status {
         SubjectStatus::Pending => 0,
         SubjectStatus::Open => 1,
@@ -204,9 +219,11 @@ pub(crate) async fn milestones_of(
                   to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,
                   to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as acknowledged_on,
-                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on
+                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on,
+                  to_char(oc.done_on, 'DD/MM/YYYY') as done_outside_on
            from subjects s
            left join syndic_handoffs h on h.subject_id = s.id
+           left join outside_decision_completions oc on oc.subject_id = s.id
            where s.id = $1"#,
         subject as SubjectId
     )
@@ -222,6 +239,7 @@ pub(crate) async fn milestones_of(
             handed_on: row.handed_on,
             acknowledged_on: row.acknowledged_on,
             done_on: row.done_on,
+            done_outside_on: row.done_outside_on,
         },
     ))
 }
@@ -519,6 +537,29 @@ mod tests {
         assert_eq!(steps[2].date.as_deref(), Some("20/06/2026"));
         assert_eq!(steps[3].state, StepState::Upcoming);
         assert_eq!(steps[3].date, None);
+    }
+
+    #[test]
+    fn a_decision_carried_out_without_the_syndic_skips_the_syndic_steps() {
+        let steps = progress(
+            SubjectStatus::Decided,
+            SubjectVisibility::Public,
+            Some(DecisionOutcome::Adopted),
+            &Milestones {
+                done_outside_on: Some("18/12/2025".to_owned()),
+                ..milestones()
+            },
+        );
+        assert_eq!(
+            states(&steps),
+            [
+                ("En attente de validation", StepState::Done),
+                ("Ouvert", StepState::Done),
+                ("Décidé", StepState::Done),
+                ("Réalisé", StepState::Done),
+            ]
+        );
+        assert_eq!(steps[3].date.as_deref(), Some("18/12/2025"));
     }
 
     #[test]

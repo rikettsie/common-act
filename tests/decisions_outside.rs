@@ -672,3 +672,34 @@ async fn a_decision_carried_out_without_the_syndic_gets_no_past_handoff(db: PgPo
     .await;
     assert_eq!(reply.status, StatusCode::CONFLICT);
 }
+
+#[sqlx::test]
+async fn a_decision_carried_out_without_the_syndic_reads_as_done(db: PgPool) {
+    let building = building(&db).await;
+    let mut form = AGREEMENT.to_vec();
+    form.push(("done_on", "2025-12-18"));
+    building.record(&db, building.bob, &form).await;
+
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.alice,
+        )
+        .await;
+    assert!(
+        page.body
+            .contains(r#"<span class="badge done">Réalisé</span>"#),
+        "{}",
+        page.body
+    );
+    assert!(!page.body.contains("Décidé : adopté"));
+    assert!(
+        !page.body.contains("Transmis au Syndic"),
+        "no Syndic step for work done without them"
+    );
+    let list = building
+        .page(&db, "/subjects?status=all", building.alice)
+        .await;
+    assert!(list.body.contains("Réalisé"), "{}", list.body);
+}
