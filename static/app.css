@@ -753,3 +753,11 @@
   text-align: center;
   font-weight: 600;
 }
+
+/* The files chosen in a multiple file field (forms.js). */
+.chosen-files {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.95rem;
+}
+.chosen-files li + li { margin-top: 2px; }
