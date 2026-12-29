@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/rikettsie/common-act/compare/v0.16.0...v0.16.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **decisions:** show a decision carried out without the Syndic as done ([ba6dce1](https://github.com/rikettsie/common-act/commit/ba6dce1a5bfaf58c04a275ecd1d41ac2def599dd))
+
 ## [0.16.0](https://github.com/rikettsie/common-act/compare/v0.15.0...v0.16.0) (2026-12-29)
 
 
