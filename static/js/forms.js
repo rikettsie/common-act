@@ -6,6 +6,8 @@
 //   with a short explanation, until something changes; `data-unsaved` (a
 //   refused save, shown again with the values typed) keeps it active.
 // - Leaving the page with unsaved changes on such a form asks first.
+// - A multiple file field adds each choice to the files already chosen,
+//   instead of replacing them, and lists them with a « Retirer » button.
 (() => {
   "use strict";
 
@@ -102,6 +104,70 @@
   });
   document.addEventListener("DOMContentLoaded", () => setUp(document));
   document.addEventListener("htmx:load", (event) => setUp(event.detail.elt));
+
+  // Multiple file fields: browsers replace the selection on each choice.
+  // The files chosen are kept here and put back into the field, through a
+  // DataTransfer; without it (old browsers), the field works as usual.
+  const MAX_FILES = 10;
+  const chosen = new WeakMap();
+
+  function sameFile(a, b) {
+    return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  }
+
+  function readableSize(bytes) {
+    return bytes < 1024 * 1024
+      ? `${Math.max(1, Math.round(bytes / 1024))} Ko`
+      : `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+  }
+
+  function putBack(input, files) {
+    const transfer = new DataTransfer();
+    files.forEach((file) => transfer.items.add(file));
+    input.files = transfer.files;
+    chosen.set(input, files);
+    showChosen(input, files);
+  }
+
+  function showChosen(input, files) {
+    let list = input.parentElement.querySelector(".chosen-files");
+    if (list === null) {
+      list = document.createElement("ul");
+      list.className = "chosen-files";
+      input.after(list);
+    }
+    list.replaceChildren(...files.map((file, index) => {
+      const item = document.createElement("li");
+      item.textContent = `${file.name} (${readableSize(file.size)}) `;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "link";
+      remove.textContent = "Retirer";
+      remove.setAttribute("aria-label", `Retirer ${file.name}`);
+      remove.addEventListener("click", () => {
+        putBack(input, chosen.get(input).filter((_, kept) => kept !== index));
+        input.focus();
+      });
+      item.append(remove);
+      return item;
+    }));
+    list.hidden = files.length === 0;
+  }
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== "file" || !input.multiple
+      || typeof DataTransfer !== "function") {
+      return;
+    }
+    const files = (chosen.get(input) || []).slice();
+    Array.from(input.files).forEach((file) => {
+      if (files.length < MAX_FILES && !files.some((known) => sameFile(known, file))) {
+        files.push(file);
+      }
+    });
+    putBack(input, files);
+  });
 
   // A « Copier » button (`data-copy` names the field to copy); without
   // JavaScript, the field stays selectable.
