@@ -29,7 +29,7 @@ use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
 use crate::subjects::handoff::{Handoff, handoff_of};
 use crate::subjects::history::{SubjectEvent, record_subject_event};
-use crate::subjects::view::{Badge, ShownSubject, Viewer, status_badge, visible_subject};
+use crate::subjects::view::{Badge, ShownSubject, Viewer, decision_badge, visible_subject};
 
 /// Whether `viewer` may enable or revoke the link of `subject`: its author
 /// or a CS member, on a public subject once open.
@@ -188,6 +188,8 @@ async fn shared_subject(
         r#"select id as "id: SubjectId", title, description,
                   status as "status: SubjectStatus",
                   decision_outcome as "outcome: DecisionOutcome",
+                  exists (select 1 from outside_decision_completions oc
+                          where oc.subject_id = subjects.id) as "done_outside!",
                   to_char(created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as "created_on!",
                   to_char(closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on
            from subjects
@@ -202,7 +204,7 @@ async fn shared_subject(
         id: row.id,
         title: row.title,
         paragraphs: paragraphs(&row.description),
-        badge: status_badge(row.status, row.outcome),
+        badge: decision_badge(row.status, row.outcome, row.done_outside),
         created_on: row.created_on,
         closed_on: row.closed_on,
     }))

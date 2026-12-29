@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: SubjectId\", title, description,\n                  status as \"status: SubjectStatus\",\n                  decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  to_char(closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on\n           from subjects\n           where permalink_token = $1 and community_id = $2 and visibility = 'public'",
+  "query": "select id as \"id: SubjectId\", title, description,\n                  status as \"status: SubjectStatus\",\n                  decision_outcome as \"outcome: DecisionOutcome\",\n                  exists (select 1 from outside_decision_completions oc\n                          where oc.subject_id = subjects.id) as \"done_outside!\",\n                  to_char(created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"created_on!\",\n                  to_char(closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on\n           from subjects\n           where permalink_token = $1 and community_id = $2 and visibility = 'public'",
   "describe": {
     "columns": [
       {
@@ -87,12 +87,18 @@
       },
       {
         "ordinal": 5,
+        "name": "done_outside!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
         "name": "created_on!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "closed_on",
         "type_info": "Text",
         "origin": "Expression"
@@ -111,8 +117,9 @@
       false,
       true,
       null,
+      null,
       null
     ]
   },
-  "hash": "4b7fbf6bb1f0981291bf327b31a5d041b97101b2c773c2365bc496c66fc7529d"
+  "hash": "f2eff0d1d2358ade86289b3fdb905c076d48494bc30e50357ed172b81405524a"
 }

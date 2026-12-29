@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"proposed_on!\",\n                  to_char(s.opened_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as opened_on,\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,\n                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as acknowledged_on,\n                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on\n           from subjects s\n           left join syndic_handoffs h on h.subject_id = s.id\n           where s.id = $1",
+  "query": "select s.decision_outcome as \"outcome: DecisionOutcome\",\n                  to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as \"proposed_on!\",\n                  to_char(s.opened_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as opened_on,\n                  to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,\n                  to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,\n                  to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')\n                      as acknowledged_on,\n                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on,\n                  to_char(oc.done_on, 'DD/MM/YYYY') as done_outside_on\n           from subjects s\n           left join syndic_handoffs h on h.subject_id = s.id\n           left join outside_decision_completions oc on oc.subject_id = s.id\n           where s.id = $1",
   "describe": {
     "columns": [
       {
@@ -59,6 +59,12 @@
         "name": "done_on",
         "type_info": "Text",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "done_outside_on",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -73,8 +79,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "1c243cac5e8b2ffb0361a3a8eb9f746bca93402b229ed031dc1d524c68d17b9e"
+  "hash": "b0d67aa4b5d5e46b7cf168b33e6c6fd250b21f5865bde19002dabd290b8a88bf"
 }

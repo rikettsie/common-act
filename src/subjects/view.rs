@@ -126,6 +126,25 @@ pub(crate) fn status_badge(status: SubjectStatus, outcome: Option<DecisionOutcom
     Badge { label, style }
 }
 
+/// The badge of a subject, as members read it: a decision carried out
+/// without the Syndic (0053) reads « Réalisé », although its stored status
+/// stays `decided` (`done` follows the Syndic's path, and shows the subject
+/// to them).
+pub(crate) fn decision_badge(
+    status: SubjectStatus,
+    outcome: Option<DecisionOutcome>,
+    done_outside: bool,
+) -> Badge {
+    if done_outside && status == SubjectStatus::Decided {
+        Badge {
+            label: "Réalisé",
+            style: "done",
+        }
+    } else {
+        status_badge(status, outcome)
+    }
+}
+
 /// A subject as its page shows it.
 pub(crate) struct ShownSubject {
     pub(crate) id: SubjectId,
@@ -409,7 +428,7 @@ pub(crate) async fn render_subject_page(
     };
     let page = SubjectPage {
         layout: Layout::member(&community, &user, viewer.is_cs, Section::Subjects),
-        badge: status_badge(subject.status, subject.outcome),
+        badge: decision_badge(subject.status, subject.outcome, subject.done_outside),
         subject,
         can_validate,
         can_withdraw,
