@@ -59,6 +59,7 @@ pub(crate) fn may_hand_over(viewer: Viewer, subject: &ShownSubject) -> bool {
     viewer.is_cs
         && subject.status == SubjectStatus::Decided
         && subject.outcome == Some(DecisionOutcome::Adopted)
+        && !subject.done_outside
 }
 
 /// A handoff, as the subject page shows it.

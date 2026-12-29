@@ -158,6 +158,8 @@ pub(crate) struct Decision {
     handed_on: Option<String>,
     acknowledged_on: Option<String>,
     done_on: Option<String>,
+    /// Carried out without the Syndic (0053).
+    done_outside: bool,
 }
 
 /// The figures of a vote held in the application.
@@ -242,7 +244,7 @@ async fn decisions(
                select s.id, s.title, p.question as proposal, p.outcome,
                       p.yes_weight, p.no_weight, p.abstain_weight, p.total_weight,
                       p.households_voted, p.households_total,
-                      p.certified_at as decided_at, null::text as source
+                      p.certified_at as decided_at, null::text as source, null::date as done_on
                from subjects s
                join lateral (
                    select * from polls
@@ -253,8 +255,9 @@ async fn decisions(
                union all
                select s.id, s.title, s.description, s.decision_outcome::text::poll_outcome,
                       null, null, null, null, null, null,
-                      o.decided_on::timestamp at time zone 'Europe/Paris', o.source
+                      o.decided_on::timestamp at time zone 'Europe/Paris', o.source, oc.done_on
                from subjects s join outside_decisions o on o.subject_id = s.id
+               left join outside_decision_completions oc on oc.subject_id = s.id
                where s.community_id = $1
            )
            select d.id as "subject!: SubjectId", d.title as "title!", d.proposal as "proposal!",
@@ -268,7 +271,9 @@ async fn decisions(
                   to_char(h.handed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as handed_on,
                   to_char(h.acknowledged_at at time zone 'Europe/Paris', 'DD/MM/YYYY')
                       as acknowledged_on,
-                  to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as done_on
+                  coalesce(to_char(h.done_at at time zone 'Europe/Paris', 'DD/MM/YYYY'),
+                           to_char(d.done_on, 'DD/MM/YYYY')) as done_on,
+                  d.done_on is not null as "done_outside!"
            from decided d
            left join syndic_handoffs h on h.subject_id = d.id
            where ($2 = 'all'
@@ -320,6 +325,7 @@ async fn decisions(
                 handed_on: row.handed_on,
                 acknowledged_on: row.acknowledged_on,
                 done_on: row.done_on,
+                done_outside: row.done_outside,
             }
         })
         .collect())

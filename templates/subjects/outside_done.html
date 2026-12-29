@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Indiquer la réalisation{% endblock %}
+{% block content %}
+  <p class="breadcrumb"><a href="/subjects/{{ subject }}">← {{ title }}</a></p>
+  <h1>Indiquer la réalisation</h1>
+  <p>Pour une décision prise hors application et exécutée sans passer par le Syndic, par exemple des travaux terminés. La date figurera au registre et dans l'historique du sujet ; elle ne pourra plus être modifiée, et la décision ne pourra plus être transmise au Syndic.</p>
+  <form method="post" action="/subjects/{{ subject }}/outside-decision/done" data-track-changes{% if error.is_some() %} data-unsaved{% endif %}>
+    {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
+    <p><label for="done_on">Date de réalisation</label> <input id="done_on" name="done_on" type="date" required value="{{ done_on }}"></p>
+    <div class="actions-row">
+      <button type="submit">Enregistrer</button>
+      <a class="button secondary" href="/subjects/{{ subject }}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

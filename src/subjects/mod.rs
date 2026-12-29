@@ -89,6 +89,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(outside::record_form).post(outside::record),
         )
         .route(
+            "/subjects/{subject_id}/outside-decision/done",
+            get(outside::done_form).post(outside::record_done),
+        )
+        .route(
             "/subjects/{subject_id}/show-to-syndic",
             post(syndic_access::show_to_syndic),
         )

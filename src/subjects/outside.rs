@@ -6,6 +6,7 @@
 //! with a comment of the CS member, like any attachment. Nobody is emailed.
 
 use askama::Template;
+use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
@@ -36,6 +37,8 @@ pub(crate) struct OutsideDecisionView {
     pub(crate) source: String,
     /// As « 03/10/2024 ».
     pub(crate) decided_on: String,
+    /// When it was carried out without the Syndic, as « 18/12/2025 ».
+    pub(crate) done_on: Option<String>,
 }
 
 /// The decision taken outside the application on `subject`, if any.
@@ -48,8 +51,11 @@ pub(crate) async fn outside_decision_of(
     subject: SubjectId,
 ) -> Result<Option<OutsideDecisionView>, AppError> {
     sqlx::query!(
-        r#"select source, to_char(decided_on, 'DD/MM/YYYY') as "decided_on!"
-           from outside_decisions where subject_id = $1"#,
+        r#"select o.source, to_char(o.decided_on, 'DD/MM/YYYY') as "decided_on!",
+                  to_char(c.done_on, 'DD/MM/YYYY') as done_on
+           from outside_decisions o
+           left join outside_decision_completions c on c.subject_id = o.subject_id
+           where o.subject_id = $1"#,
         subject as SubjectId
     )
     .fetch_optional(conn)
@@ -59,6 +65,7 @@ pub(crate) async fn outside_decision_of(
         row.map(|row| OutsideDecisionView {
             source: row.source,
             decided_on: row.decided_on,
+            done_on: row.done_on,
         })
     })
 }
@@ -100,6 +107,7 @@ pub(crate) struct OutsideForm {
     decided_on: String,
     source: String,
     outcome: String,
+    done_on: String,
 }
 
 impl OutsideForm {
@@ -111,6 +119,7 @@ impl OutsideForm {
             decided_on: field("decided_on"),
             source: field("source"),
             outcome: field("outcome"),
+            done_on: field("done_on"),
         }
     }
 
@@ -124,6 +133,22 @@ struct CheckedDecision {
     decided_on: Date,
     source: String,
     outcome: DecisionOutcome,
+    /// When it was carried out, if it already was.
+    done_on: Option<Date>,
+}
+
+fn iso_date(text: &str) -> Option<Date> {
+    Date::parse(text.trim(), format_description!("[year]-[month]-[day]")).ok()
+}
+
+/// A completion date: from the decision's day to today; or why not.
+fn checked_done_on(text: &str, decided_on: Date, today: Date) -> Result<Date, String> {
+    iso_date(text)
+        .filter(|date| (decided_on..=today).contains(date))
+        .ok_or_else(|| {
+            "Indiquez la date de réalisation : entre la date de la décision et aujourd'hui."
+                .to_owned()
+        })
 }
 
 /// The decision's fields checked against `today`, or what is wrong.
@@ -139,12 +164,7 @@ fn checked_decision(
     let mut errors = Vec::new();
     let earliest =
         Date::from_calendar_date(1900, time::Month::January, 1).map_err(AppError::internal)?;
-    let decided_on = Date::parse(
-        form.decided_on.trim(),
-        format_description!("[year]-[month]-[day]"),
-    )
-    .ok()
-    .filter(|date| (earliest..=today).contains(date));
+    let decided_on = iso_date(&form.decided_on).filter(|date| (earliest..=today).contains(date));
     if decided_on.is_none() {
         errors.push("Indiquez la date de la décision : aujourd'hui ou avant.".to_owned());
     }
@@ -157,11 +177,24 @@ fn checked_decision(
     } else if source.chars().count() > MAX_SOURCE_CHARS {
         errors.push(format!("Source : {MAX_SOURCE_CHARS} caractères au plus."));
     }
+    let done_on = if form.done_on.trim().is_empty() {
+        None
+    } else if outcome == DecisionOutcome::Rejected {
+        errors.push("Seule une décision adoptée peut avoir été réalisée.".to_owned());
+        None
+    } else {
+        decided_on.and_then(|decided_on| {
+            checked_done_on(&form.done_on, decided_on, today)
+                .map_err(|error| errors.push(error))
+                .ok()
+        })
+    };
     Ok(match decided_on {
         Some(decided_on) if errors.is_empty() => Ok(CheckedDecision {
             decided_on,
             source,
             outcome,
+            done_on,
         }),
         _ => Err(errors),
     })
@@ -398,9 +431,165 @@ async fn finish(
     )
     .await
     .map_err(AppError::internal)?;
+    if let Some(done_on) = decision.done_on {
+        record_completion(conn, community, subject, member, done_on).await?;
+    }
     if !uploads.is_empty() {
         let comment = insert_comment(conn, community, subject, member, DOCUMENTS_COMMENT).await?;
         store_uploads(state, conn, community, subject, comment, member, uploads).await?;
     }
     Ok(())
+}
+
+/// Records that the decision on `subject` was carried out on `done_on`.
+async fn record_completion(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+    member: MembershipId,
+    done_on: Date,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "insert into outside_decision_completions (subject_id, community_id, done_on,
+                                                   recorded_by_membership_id)
+         values ($1, $2, $3, $4)",
+        subject as SubjectId,
+        community as CommunityId,
+        done_on,
+        member as MembershipId
+    )
+    .execute(&mut *conn)
+    .await
+    .map_err(AppError::internal)?;
+    record_subject_event(
+        conn,
+        community,
+        subject,
+        member,
+        SubjectEvent::DoneOutside,
+        json!({ "done_on": done_on.to_string() }),
+    )
+    .await
+    .map_err(AppError::internal)
+}
+
+/// The decision on `subject`, if a CS member may say it was carried out:
+/// taken outside the application, adopted, not handed to the Syndic and
+/// not already completed. Its title and date.
+async fn completable(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+) -> Result<Option<(String, Date)>, AppError> {
+    sqlx::query!(
+        r#"select s.title, o.decided_on
+           from subjects s join outside_decisions o on o.subject_id = s.id
+           where s.id = $1 and s.community_id = $2
+             and s.status = 'decided' and s.decision_outcome = 'adopted'
+             and not exists (select 1 from outside_decision_completions c
+                             where c.subject_id = s.id)
+           for update of s"#,
+        subject as SubjectId,
+        community as CommunityId
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(AppError::internal)
+    .map(|row| row.map(|row| (row.title, row.decided_on)))
+}
+
+/// Whether the CS may indicate the completion of `subject`'s decision.
+///
+/// # Errors
+///
+/// Returns the database error.
+pub(crate) async fn may_complete(
+    conn: &mut PgConnection,
+    community: CommunityId,
+    subject: SubjectId,
+) -> Result<bool, AppError> {
+    Ok(completable(conn, community, subject).await?.is_some())
+}
+
+#[derive(Template)]
+#[template(path = "subjects/outside_done.html")]
+struct DonePage {
+    layout: Layout,
+    subject: SubjectId,
+    title: String,
+    done_on: String,
+    error: Option<String>,
+}
+
+fn done_page(
+    cs: &CsMember,
+    subject: SubjectId,
+    title: String,
+    done_on: String,
+    error: Option<String>,
+) -> Result<Response, AppError> {
+    let status = if error.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    let page = DonePage {
+        layout: Layout::cs(cs, Section::Subjects),
+        subject,
+        title,
+        done_on,
+        error,
+    };
+    Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
+}
+
+/// The completion form, as sent.
+#[derive(Debug, Default, serde::Deserialize)]
+pub(crate) struct DoneForm {
+    #[serde(default)]
+    done_on: String,
+}
+
+/// `GET /subjects/{subject_id}/outside-decision/done`.
+pub(crate) async fn done_form(
+    State(state): State<AppState>,
+    cs: CsMember,
+    Path(subject): Path<SubjectId>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let (title, _) = completable(&mut tx, cs.community.id, subject)
+        .await?
+        .ok_or(DomainError::CannotCompleteOutside)?;
+    drop(tx);
+    done_page(&cs, subject, title, String::new(), None)
+}
+
+/// `POST /subjects/{subject_id}/outside-decision/done`: a CS member says
+/// when the decision was carried out.
+pub(crate) async fn record_done(
+    State(state): State<AppState>,
+    cs: CsMember,
+    Path(subject): Path<SubjectId>,
+    Form(form): Form<DoneForm>,
+) -> Result<Response, AppError> {
+    let mut tx = state.db.begin().await.map_err(AppError::internal)?;
+    let (title, decided_on) = completable(&mut tx, cs.community.id, subject)
+        .await?
+        .ok_or(DomainError::CannotCompleteOutside)?;
+    let today = today_in_paris(&mut tx).await?;
+    let done_on = match checked_done_on(&form.done_on, decided_on, today) {
+        Ok(date) => date,
+        Err(error) => return done_page(&cs, subject, title, form.done_on, Some(error)),
+    };
+    record_completion(
+        &mut tx,
+        cs.community.id,
+        subject,
+        cs.user.membership_id,
+        done_on,
+    )
+    .await?;
+    tx.commit().await.map_err(AppError::internal)?;
+    tracing::info!("completion of a decision taken outside the application recorded");
+    Ok(Redirect::to(&format!("/subjects/{subject}")).into_response())
 }

@@ -29,7 +29,9 @@ use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
 use crate::subjects::ending::{EndingSection, ending_section};
-use crate::subjects::outside::{OutsideDecisionView, may_decide_outside, outside_decision_of};
+use crate::subjects::outside::{
+    OutsideDecisionView, may_complete, may_decide_outside, outside_decision_of,
+};
 use crate::subjects::participants::{ParticipantSection, participant_section};
 use crate::subjects::permalink::{PermalinkSection, permalink_section};
 use crate::subjects::syndic_access::{SyndicSection, render_syndic_page, syndic_section};
@@ -149,6 +151,9 @@ pub(crate) struct ShownSubject {
     pub(crate) visibility: SubjectVisibility,
     /// The read-only link's token, while enabled (0037).
     pub(crate) permalink: Option<uuid::Uuid>,
+    /// A decision taken outside the application was carried out without
+    /// the Syndic: nothing is left to hand over.
+    pub(crate) done_outside: bool,
 }
 
 impl ShownSubject {
@@ -186,7 +191,9 @@ pub(crate) async fn visible_subject(
                   to_char(s.closed_at at time zone 'Europe/Paris', 'DD/MM/YYYY') as closed_on,
                   s.closing_note, s.abandon_reason,
                   s.syndic_visible_at is not null as "syndic_visible!",
-                  s.permalink_token
+                  s.permalink_token,
+                  exists (select 1 from outside_decision_completions oc
+                          where oc.subject_id = s.id) as "done_outside!"
            from subjects s
            join memberships m on m.id = s.author_membership_id
            join users u on u.id = m.user_id
@@ -219,6 +226,7 @@ pub(crate) async fn visible_subject(
         abandon_reason: row.abandon_reason,
         syndic_visible: row.syndic_visible,
         permalink: row.permalink_token,
+        done_outside: row.done_outside,
     })
 }
 
@@ -250,6 +258,8 @@ struct SubjectPage {
     outside: Option<OutsideDecisionView>,
     /// A CS member may record such a decision on it.
     can_record_outside: bool,
+    /// A CS member may say when such a decision was carried out.
+    can_complete_outside: bool,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -387,6 +397,11 @@ pub(crate) async fn render_subject_page(
     let outside = outside_decision_of(&mut conn, id).await?;
     let can_record_outside =
         viewer.is_cs && may_decide_outside(&mut conn, community.id, id).await?;
+    let can_complete_outside = viewer.is_cs
+        && outside
+            .as_ref()
+            .is_some_and(|decision| decision.done_on.is_none())
+        && may_complete(&mut conn, community.id, id).await?;
     let status = if extras.has_error() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -413,6 +428,7 @@ pub(crate) async fn render_subject_page(
         comments,
         outside,
         can_record_outside,
+        can_complete_outside,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

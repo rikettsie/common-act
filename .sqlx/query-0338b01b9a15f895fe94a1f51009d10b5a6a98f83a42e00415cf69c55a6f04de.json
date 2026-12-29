@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.title, o.decided_on\n           from subjects s join outside_decisions o on o.subject_id = s.id\n           where s.id = $1 and s.community_id = $2\n             and s.status = 'decided' and s.decision_outcome = 'adopted'\n             and not exists (select 1 from outside_decision_completions c\n                             where c.subject_id = s.id)\n           for update of s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "decided_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "outside_decisions",
+            "name": "decided_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "0338b01b9a15f895fe94a1f51009d10b5a6a98f83a42e00415cf69c55a6f04de"
+}

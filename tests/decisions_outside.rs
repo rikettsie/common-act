@@ -377,3 +377,152 @@ async fn its_documents_go_with_a_comment_of_the_cs_member(db: PgPool) {
     .unwrap();
     assert_eq!((author, name.as_str()), (building.bob, "convention.pdf"));
 }
+
+async fn completion_of(db: &PgPool, subject: Uuid) -> Option<String> {
+    sqlx::query_scalar(
+        "select done_on::text from outside_decision_completions where subject_id = $1",
+    )
+    .bind(subject)
+    .fetch_optional(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn a_completion_date_may_be_given_when_recording(db: PgPool) {
+    let building = building(&db).await;
+    let mut form = AGREEMENT.to_vec();
+    form.push(("done_on", "2025-12-18"));
+    let reply = building.record(&db, building.bob, &form).await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(
+        completion_of(&db, building.subject).await.as_deref(),
+        Some("2025-12-18")
+    );
+    let register = building
+        .page(&db, "/decisions?period=all", building.alice)
+        .await;
+    assert!(
+        register.body.contains("Réalisée le 18/12/2025"),
+        "{}",
+        register.body
+    );
+    let csv = building
+        .page(&db, "/decisions.csv?period=all", building.alice)
+        .await;
+    assert!(csv.body.contains("18/12/2025"));
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.bob,
+        )
+        .await;
+    assert!(page.body.contains("Réalisée le 18/12/2025"));
+    assert!(
+        !page.body.contains("/handoff\""),
+        "a decision carried out is not handed to the Syndic"
+    );
+}
+
+#[sqlx::test]
+async fn a_completion_before_the_decision_or_on_a_rejection_is_refused(db: PgPool) {
+    let building = building(&db).await;
+    let mut early = AGREEMENT.to_vec();
+    early.push(("done_on", "2024-01-01"));
+    let reply = building.record(&db, building.bob, &early).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let rejected = [
+        ("decided_on", "2024-10-03"),
+        ("source", "AG"),
+        ("outcome", "rejected"),
+        ("done_on", "2025-01-01"),
+    ];
+    let reply = building.record(&db, building.bob, &rejected).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(subject_state(&db, building.subject).await.0, "open");
+}
+
+#[sqlx::test]
+async fn the_cs_indicates_the_completion_later(db: PgPool) {
+    let building = building(&db).await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    let link = format!("/subjects/{}/outside-decision/done", building.subject);
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.bob,
+        )
+        .await;
+    assert!(page.body.contains(&link), "{}", page.body);
+
+    let by_owner = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.alice).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert_eq!(by_owner.status, StatusCode::FORBIDDEN);
+
+    let reply = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert!(reply.status.is_redirection(), "{}", reply.body);
+    assert_eq!(
+        completion_of(&db, building.subject).await.as_deref(),
+        Some("2025-12-18")
+    );
+    let again = post_form(
+        &building.app,
+        "demo",
+        &link,
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-19")],
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::CONFLICT, "recorded once");
+    let history = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.alice,
+        )
+        .await;
+    assert!(history.body.contains("Réalisation consignée"));
+}
+
+#[sqlx::test]
+async fn a_decision_handed_to_the_syndic_is_not_completed_here(db: PgPool) {
+    let building = building(&db).await;
+    support::syndic(&db, building.community.id, "gestion@cabinet.test").await;
+    building.record(&db, building.bob, &AGREEMENT).await;
+    post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/handoff", building.subject),
+        &sign_in(&db, building.bob).await,
+        &[("request", "Entretenir la canalisation commune.")],
+    )
+    .await;
+    let reply = post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{}/outside-decision/done", building.subject),
+        &sign_in(&db, building.bob).await,
+        &[("done_on", "2025-12-18")],
+    )
+    .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::CONFLICT,
+        "the Syndic reports it done"
+    );
+}

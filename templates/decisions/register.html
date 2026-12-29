@@ -47,7 +47,9 @@
     {% else %}
     <p><strong>{{ decision.outside_outcome() }}.</strong>{% if let Some(source) = decision.source %} Source : {{ source }}.{% endif %}</p>
     {% endif %}
-    {% if decision.adopted() %}
+    {% if decision.done_outside %}
+    <p>Réalisée le {% if let Some(on) = decision.done_on %}{{ on }}{% endif %}, sans passer par le Syndic.</p>
+    {% else if decision.adopted() %}
     <p>{% if let Some(on) = decision.handed_on %}Transmise au Syndic le {{ on }}{% if let Some(on) = decision.acknowledged_on %}, prise en compte le {{ on }}{% endif %}{% if let Some(on) = decision.done_on %}, réalisée le {{ on }}{% endif %}.{% else %}Pas encore transmise au Syndic.{% endif %}</p>
     {% endif %}
   </article>
