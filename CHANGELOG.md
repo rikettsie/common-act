@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/rikettsie/common-act/compare/v0.16.2...v0.17.0) (2026-12-30)
+
+
+### Features
+
+* **subjects:** format descriptions and attach documents at creation ([610f2f0](https://github.com/rikettsie/common-act/commit/610f2f0accc9a4985bd8d6eb05b7af9077fc117f))
+
 ## [0.16.2](https://github.com/rikettsie/common-act/compare/v0.16.1...v0.16.2) (2026-12-30)
 
 
