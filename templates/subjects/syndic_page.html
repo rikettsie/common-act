@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "subjects/rich_text.html" as rich %}
 {% block title %}{{ subject.title }}{% endblock %}
 {% block content %}
   <p class="meta"><a href="/subjects">Sujets transmis ou portés à votre connaissance</a></p>
   <h1>{{ subject.title }}</h1>
   <p><span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span></p>
   <div class="card prose">
-    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% call rich::description(subject.description) %}{% endcall %}
   </div>
   {% for (on, message) in subject.messages %}
   <p class="meta">Porté à votre connaissance le {{ on }}{% if let Some(message) = message %} : « {{ message }} »{% endif %}.</p>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "subjects/rich_text.html" as rich %}
 {% block referrer %}no-referrer{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block title %}{{ subject.title }}{% endblock %}
@@ -7,7 +8,7 @@
   <p><span class="badge {{ subject.badge.style }}">{{ subject.badge.label }}</span></p>
   <p class="meta">Proposé le {{ subject.created_on }}{% if let Some(on) = subject.closed_on %} · {{ subject.badge.label }} le {{ on }}{% endif %}</p>
   <div class="card prose">
-    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% call rich::description(subject.description) %}{% endcall %}
   </div>
 
   {% if let Some(poll) = poll %}

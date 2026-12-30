@@ -39,8 +39,9 @@ pub(crate) const MAX_FILES: usize = 10;
 pub(crate) const MAX_FILE_BYTES: usize = 20 * 1024 * 1024;
 /// The largest comment request: its files, and room for the text.
 pub(crate) const MAX_REQUEST_BYTES: usize = MAX_FILES * (MAX_FILE_BYTES + 64 * 1024) + 1024 * 1024;
-/// The most other text fields kept from one form.
-const MAX_OTHER_FIELDS: usize = 10;
+/// The most other text fields kept from one form (a new private subject
+/// sends one per participant ticked).
+const MAX_OTHER_FIELDS: usize = 500;
 /// The longest original name kept.
 const MAX_NAME_CHARS: usize = 200;
 
@@ -60,6 +61,9 @@ pub(crate) struct CommentSubmission {
     /// The form's other text fields, for forms that carry files besides a
     /// comment's (a decision taken outside the application, 0053).
     pub(crate) fields: HashMap<String, String>,
+    /// The same fields in order, repeated ones included (the participants
+    /// of a new private subject, 0054).
+    pub(crate) pairs: Vec<(String, String)>,
 }
 
 impl CommentSubmission {
@@ -91,14 +95,16 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("multipart/form-data"));
         if !multipart {
-            let Form(mut fields) = Form::<HashMap<String, String>>::from_request(request, state)
+            let Form(pairs) = Form::<Vec<(String, String)>>::from_request(request, state)
                 .await
                 .map_err(IntoResponse::into_response)?;
+            let mut fields: HashMap<String, String> = pairs.iter().cloned().collect();
             return Ok(Self {
                 body: fields.remove("body").unwrap_or_default(),
                 uploads: Vec::new(),
                 refusal: None,
                 fields,
+                pairs,
             });
         }
         let mut multipart = Multipart::from_request(request, state)
@@ -109,6 +115,7 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
             uploads: Vec::new(),
             refusal: None,
             fields: HashMap::new(),
+            pairs: Vec::new(),
         };
         while let Some(field) = multipart
             .next_field()
@@ -143,10 +150,11 @@ impl<S: Send + Sync> FromRequest<S> for CommentSubmission {
                         Err(refusal) => submission.refusal = Some(refusal),
                     }
                 }
-                Some(name) if submission.fields.len() < MAX_OTHER_FIELDS => {
+                Some(name) if submission.pairs.len() < MAX_OTHER_FIELDS => {
                     let name = name.to_owned();
                     let value = field.text().await.map_err(IntoResponse::into_response)?;
-                    submission.fields.insert(name, value);
+                    submission.fields.insert(name.clone(), value.clone());
+                    submission.pairs.push((name, value));
                 }
                 _ => {}
             }

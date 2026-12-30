@@ -703,3 +703,53 @@ async fn a_decision_carried_out_without_the_syndic_reads_as_done(db: PgPool) {
         .await;
     assert!(list.body.contains("Réalisé"), "{}", list.body);
 }
+
+#[sqlx::test]
+async fn the_syndic_s_email_spells_out_the_description_s_links(db: PgPool) {
+    let building = building(&db).await;
+    support::syndic(&db, building.community.id, "gestion@cabinet.test").await;
+    building
+        .create(
+            &db,
+            &[
+                ("title", "Entretien du local"),
+                (
+                    "description",
+                    "Selon [le devis](https://example.org/devis) :\n- nettoyer ;\n- **repeindre**.",
+                ),
+                ("decided_on", "2025-06-12"),
+                ("source", "AG du 12/06/2025"),
+                ("outcome", "adopted"),
+            ],
+        )
+        .await;
+    let subject: Uuid =
+        sqlx::query_scalar("select id from subjects where title = 'Entretien du local'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    post_form(
+        &building.app,
+        "demo",
+        &format!("/subjects/{subject}/handoff"),
+        &sign_in(&db, building.bob).await,
+        &[("request", "Faire le nécessaire.")],
+    )
+    .await;
+    let sent = send_queued_emails(&db).await;
+    let email = sent
+        .iter()
+        .find(|email| email.to.email.to_string() == "gestion@cabinet.test")
+        .expect("the Syndic is emailed");
+    assert!(
+        email.text.contains("le devis (https://example.org/devis)"),
+        "{}",
+        email.text
+    );
+    assert!(email.text.contains("- repeindre."), "{}", email.text);
+    assert!(
+        !email.text.contains("**"),
+        "no Markdown left: {}",
+        email.text
+    );
+}

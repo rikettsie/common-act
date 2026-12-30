@@ -23,6 +23,7 @@ use crate::polls::close::outcome_label;
 use crate::polls::notify::percent;
 use crate::routing::CurrentCommunity;
 use crate::settings::identity::paragraphs;
+use crate::subjects::rich_text::{Block, blocks, plain_paragraphs};
 use crate::subjects::view::Viewer;
 
 /// The register and its CSV export.
@@ -146,7 +147,11 @@ impl Filters {
 pub(crate) struct Decision {
     subject: SubjectId,
     title: String,
+    /// The proposal as plain paragraphs, for the CSV.
     proposal: Vec<String>,
+    /// The proposal as displayed: a decision taken outside the application
+    /// shows its subject's formatted description (0054).
+    proposal_blocks: Vec<Block>,
     /// When it was certified, or taken outside the application.
     decided_on: String,
     outcome: PollOutcome,
@@ -316,7 +321,12 @@ async fn decisions(
             Decision {
                 subject: row.subject,
                 title: row.title,
-                proposal: paragraphs(&row.proposal),
+                proposal: if row.source.is_some() {
+                    plain_paragraphs(&row.proposal)
+                } else {
+                    paragraphs(&row.proposal)
+                },
+                proposal_blocks: blocks(&row.proposal),
                 decided_on: row.decided_on,
                 outcome: row.outcome,
                 votes,

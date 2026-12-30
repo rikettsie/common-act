@@ -25,7 +25,6 @@ use crate::layout::{Layout, Section};
 use crate::lots::list::display_name;
 use crate::polls::view::{PollSection, poll_section};
 use crate::routing::CurrentCommunity;
-use crate::settings::identity::paragraphs;
 use crate::subjects::comments::{CommentView, SyndicResponseForm, comments_of};
 use crate::subjects::edit::editable;
 use crate::subjects::ending::{EndingSection, ending_section};
@@ -34,6 +33,7 @@ use crate::subjects::outside::{
 };
 use crate::subjects::participants::{ParticipantSection, participant_section};
 use crate::subjects::permalink::{PermalinkSection, permalink_section};
+use crate::subjects::rich_text::{Block, blocks};
 use crate::subjects::syndic_access::{SyndicSection, render_syndic_page, syndic_section};
 use crate::subjects::tags::{TagSection, tag_section};
 use crate::subjects::timeline::{HistoryEntry, Step, history_of, milestones_of, progress};
@@ -149,7 +149,7 @@ pub(crate) fn decision_badge(
 pub(crate) struct ShownSubject {
     pub(crate) id: SubjectId,
     pub(crate) title: String,
-    pub(crate) paragraphs: Vec<String>,
+    pub(crate) description: Vec<Block>,
     pub(crate) author: String,
     pub(crate) author_id: MembershipId,
     pub(crate) created_on: String,
@@ -231,7 +231,7 @@ pub(crate) async fn visible_subject(
     Ok(ShownSubject {
         id,
         title: row.title,
-        paragraphs: paragraphs(&row.description),
+        description: blocks(&row.description),
         author: display_name(row.first_name.as_deref(), row.last_name.as_deref()),
         author_id: row.author_id,
         created_on: row.created_on,

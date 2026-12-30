@@ -4,7 +4,6 @@
 //! author chose; its visibility never changes afterwards.
 
 use askama::Template;
-use axum::Form;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
@@ -20,6 +19,8 @@ use crate::error::AppError;
 use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::routing::CurrentCommunity;
+use crate::subjects::attachments::{CommentSubmission, store_uploads};
+use crate::subjects::comments::insert_comment;
 use crate::subjects::history::{SubjectEvent, record_subject_event};
 use crate::subjects::participants::{self, ParticipantChoice, choices, chosen};
 use crate::subjects::tags::{self, tag_names};
@@ -27,6 +28,10 @@ use crate::subjects::view::Viewer;
 
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_DESCRIPTION_CHARS: usize = 20_000;
+/// The most documents sent with a new subject; more go in the discussion.
+const MAX_CREATION_FILES: usize = 5;
+/// The comment that carries a new subject's documents.
+const DOCUMENTS_COMMENT: &str = "Documents joints à la création du sujet.";
 
 /// The form, as typed.
 #[derive(Debug, Default, Deserialize)]
@@ -160,14 +165,23 @@ pub(crate) async fn create_subject(
     State(state): State<AppState>,
     community: CurrentCommunity,
     user: CurrentUser,
-    Form(pairs): Form<Vec<(String, String)>>,
+    submission: CommentSubmission,
 ) -> Result<Response, AppError> {
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let viewer = Viewer::of(&mut tx, community.id, &user)
         .await?
         .ok_or(AppError::NotFound)?;
-    let input = NewSubjectInput::from_pairs(pairs);
+    let input = NewSubjectInput::from_pairs(submission.pairs);
     let (form, mut errors) = checked(input.form);
+    errors.extend(submission.refusal);
+    if submission.uploads.len() > MAX_CREATION_FILES {
+        errors.push(format!(
+            "Documents : {MAX_CREATION_FILES} fichiers au plus à la création du sujet ; vous pourrez en joindre d'autres dans la discussion."
+        ));
+    }
+    if !errors.is_empty() && !submission.uploads.is_empty() {
+        errors.push("Choisissez de nouveau vos documents : ils ne sont pas conservés quand le formulaire est refusé.".to_owned());
+    }
     let input = NewSubjectInput { form, ..input };
     let author = std::iter::once(viewer.membership_id).collect();
     let offered = choices(&mut tx, community.id, &author).await?;
@@ -236,6 +250,26 @@ pub(crate) async fn create_subject(
     .await?
     {
         return Err(AppError::internal(error));
+    }
+    if !submission.uploads.is_empty() {
+        let comment = insert_comment(
+            &mut tx,
+            community.id,
+            subject,
+            viewer.membership_id,
+            DOCUMENTS_COMMENT,
+        )
+        .await?;
+        store_uploads(
+            &state,
+            &mut tx,
+            community.id,
+            subject,
+            comment,
+            viewer.membership_id,
+            submission.uploads,
+        )
+        .await?;
     }
     tell_the_cs(&mut tx, community.id, subject, viewer.membership_id).await?;
     tx.commit().await.map_err(AppError::internal)?;

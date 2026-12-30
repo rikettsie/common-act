@@ -101,7 +101,7 @@ pub async fn send_handoff<M: Mailer>(
     // subject's description, and its basis the recorded source.
     let proposal = match (&row.question, &row.outside_source) {
         (Some(question), _) => paragraphs(question),
-        (None, Some(_)) => paragraphs(&row.description),
+        (None, Some(_)) => crate::subjects::rich_text::plain_paragraphs(&row.description),
         (None, None) => Vec::new(),
     };
     let basis = match (&row.outside_source, &row.outside_on) {

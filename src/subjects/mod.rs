@@ -22,6 +22,7 @@ pub mod notify;
 pub(crate) mod outside;
 pub(crate) mod participants;
 pub(crate) mod permalink;
+pub(crate) mod rich_text;
 pub(crate) mod syndic_access;
 pub(crate) mod syndic_link;
 pub mod syndic_notify;

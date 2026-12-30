@@ -16,7 +16,8 @@
     </p>
     <p>
       <label for="description">Description</label>
-      <textarea id="description" name="description" required rows="10" maxlength="20000">{{ form.description }}</textarea>
+      <textarea id="description" name="description" required rows="10" maxlength="20000" aria-describedby="description-hint">{{ form.description }}</textarea>
+      <small id="description-hint">Une ligne vide sépare deux paragraphes. Mise en forme possible : <code>[texte](adresse)</code> pour un lien, <code>**gras**</code>, <code>*italique*</code>, et une ligne commençant par « - » pour une liste. Une adresse collée devient un lien.</small>
     </p>
     <div class="actions-row">
       <button type="submit">Enregistrer</button>
