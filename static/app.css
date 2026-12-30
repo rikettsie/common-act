@@ -761,3 +761,10 @@
   font-size: 0.95rem;
 }
 .chosen-files li + li { margin-top: 2px; }
+
+/* The subject list's counts per view, under the search bar. */
+.view-counts {
+  margin: 0 0 4px;
+  color: var(--soft);
+  font-size: 0.95rem;
+}

@@ -30,6 +30,7 @@
     {% endif %}
   </section>
   <div class="results-head">
+    <p class="view-counts">{{ view_counts.line() }}</p>
     <p class="count" aria-live="polite"><strong>{{ count_line }}</strong>{% if !search.is_empty() %} pour « {{ search }} » <a href="{{ without_search }}" class="clear">effacer</a>{% endif %}{% if let Some(tag) = tag %} avec l'étiquette {{ tag }} <a href="{{ without_tag }}" class="clear">retirer</a>{% endif %}</p>
     {% if filtered %}<a href="{{ clear_all }}">Effacer la recherche et les filtres</a>{% endif %}
     {% if let Some(sort) = sort_links %}

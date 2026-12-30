@@ -397,3 +397,76 @@ async fn an_owner_of_another_community_cannot_be_reached(db: PgPool) {
     assert_eq!(reply.status, StatusCode::NOT_FOUND);
     assert_eq!(email_of(&db, carl).await, "carl@example.test");
 }
+
+/// The first invitation's job kept its dedup key for 30 days: inviting
+/// again after a new address added no job, and no email left, although
+/// the owner showed as invited.
+#[sqlx::test]
+async fn an_owner_invited_again_after_a_new_address_gets_the_email(db: PgPool) {
+    let building = building(&db).await;
+    let cs = sign_in(&db, building.paul).await;
+    let invite = format!("/owners/{}/invite", building.bob);
+    post_form(&building.app, "demo", &invite, &cs, &[]).await;
+    let first = send_queued_emails(&db).await;
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].to.email.to_string(), "bob@example.test");
+
+    building
+        .edit(
+            &db,
+            building.bob,
+            &details("Test", "User", "bob.durand@example.test"),
+        )
+        .await;
+    assert_eq!(status_of(&db, building.bob).await, "listed");
+    let again = post_form(&building.app, "demo", &invite, &cs, &[]).await;
+    assert!(again.status.is_redirection(), "{}", again.body);
+
+    let sent = send_queued_emails(&db).await;
+    assert_eq!(sent.len(), 1, "the new invitation leaves");
+    assert_eq!(sent[0].to.email.to_string(), "bob.durand@example.test");
+}
+
+#[sqlx::test]
+async fn an_owner_invited_again_gets_their_own_reminder(db: PgPool) {
+    let building = building(&db).await;
+    let cs = sign_in(&db, building.paul).await;
+    let invite = format!("/owners/{}/invite", building.bob);
+    let age = |days: i32| {
+        let db = db.clone();
+        let bob = building.bob;
+        async move {
+            sqlx::query("update memberships set invited_at = now() - make_interval(days => $2) where id = $1")
+                .bind(bob)
+                .bind(days)
+                .execute(&db)
+                .await
+                .unwrap();
+        }
+    };
+    post_form(&building.app, "demo", &invite, &cs, &[]).await;
+    age(11).await;
+    common_act::jobs::sweeper::sweep_once(&db).await.unwrap();
+    assert_eq!(
+        send_queued_emails(&db).await.len(),
+        2,
+        "invitation and its reminder"
+    );
+
+    building
+        .edit(
+            &db,
+            building.bob,
+            &details("Test", "User", "bob.durand@example.test"),
+        )
+        .await;
+    post_form(&building.app, "demo", &invite, &cs, &[]).await;
+    age(11).await;
+    common_act::jobs::sweeper::sweep_once(&db).await.unwrap();
+    let sent = send_queued_emails(&db).await;
+    assert_eq!(sent.len(), 2, "the new invitation and its own reminder");
+    assert!(
+        sent.iter()
+            .all(|email| email.to.email.to_string() == "bob.durand@example.test")
+    );
+}

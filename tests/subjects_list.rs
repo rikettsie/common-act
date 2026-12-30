@@ -335,3 +335,40 @@ async fn the_controls_count_the_results_and_offer_each_tag_with_its_count(db: Pg
         "a second click clears the tag: {filtered}"
     );
 }
+
+/// The summary under the search bar counts every view, whatever the view
+/// shown, and follows the search and the tag filter.
+#[sqlx::test]
+async fn the_summary_counts_each_view_and_the_total(db: PgPool) {
+    let building = building(&db).await;
+    building.subject(&db, "Interphone en panne", true).await;
+    building.subject(&db, "Vélos dans le hall", true).await;
+    let decided = building.subject(&db, "Ravalement de la façade", true).await;
+    decide(&db, decided).await;
+    let closed = building.subject(&db, "Local à vélos", true).await;
+    sqlx::query("update subjects set status = 'closed', closed_at = now() where id = $1")
+        .bind(closed)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let page = building.list(&db, building.bob, "").await;
+    let summary = r#"<p class="view-counts">En cours : 2 · Décidés : 1 · Clos, abandonnés ou retirés : 1 · Total : 4</p>"#;
+    assert!(page.body.contains(summary), "{}", page.body);
+    let decided_view = building.list(&db, building.bob, "?status=decided").await;
+    assert!(
+        decided_view.body.contains(summary),
+        "the same counts in every view"
+    );
+
+    let search = building
+        .list(&db, building.bob, "?status=all&q=v%C3%A9los")
+        .await;
+    assert!(
+        search
+            .body
+            .contains("En cours : 1 · Décidés : 0 · Clos, abandonnés ou retirés : 1 · Total : 2"),
+        "{}",
+        search.body
+    );
+}

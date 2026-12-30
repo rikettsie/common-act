@@ -54,7 +54,7 @@ async fn invite(
         return Err(AppError::NotFound);
     }
     for membership in &invited {
-        record_member_event(
+        let event = record_member_event(
             &mut tx,
             cs.community.id,
             cs.user.user_id,
@@ -68,9 +68,16 @@ async fn invite(
             membership_id: *membership,
             reminder: false,
         });
-        enqueue_job(&mut *tx, &job, Some(&format!("invitation:{membership}")))
+        // One key per invitation: an owner invited again (after a new
+        // address, 0052) must not meet the first invitation's job.
+        let dedup = format!("invitation:{membership}:{}", event.get());
+        if enqueue_job(&mut *tx, &job, Some(&dedup))
             .await
-            .map_err(AppError::internal)?;
+            .map_err(AppError::internal)?
+            .is_none()
+        {
+            return Err(AppError::internal("invitation already queued"));
+        }
     }
     tx.commit().await.map_err(AppError::internal)?;
     tracing::info!(count = invited.len(), "owners invited");

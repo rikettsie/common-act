@@ -357,6 +357,8 @@ struct ListPage {
     tag_chips: Vec<TagChip>,
     /// « 3 sujets en cours », for the whole list, beyond the first page.
     count_line: String,
+    /// How many subjects each view holds, whatever the view shown.
+    view_counts: ViewCounts,
     filtered: bool,
     /// Why the search could not run.
     error: Option<String>,
@@ -406,6 +408,11 @@ pub(crate) async fn subject_list(
         (0, Vec::new())
     } else {
         facets(&mut conn, community.id, viewer, &filters).await?
+    };
+    let view_counts = if search_too_long {
+        ViewCounts::default()
+    } else {
+        view_counts(&mut conn, community.id, viewer, &filters).await?
     };
     let tag_chips = tag_counts
         .into_iter()
@@ -461,6 +468,7 @@ pub(crate) async fn subject_list(
         }),
         tag_chips,
         count_line: count_line(total, filters.view),
+        view_counts,
         filtered: filters.is_filtered(),
         error: search_too_long
             .then(|| format!("Recherche : {MAX_SEARCH_CHARS} caractères au plus.")),
@@ -484,6 +492,79 @@ fn count_line(total: i64, view: StatusView) -> String {
         (StatusView::All, _) => "au total",
     };
     format!("{total} {noun} {qualifier}")
+}
+
+/// How many subjects each view holds, for the summary under the search bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ViewCounts {
+    current: i64,
+    decided: i64,
+    closed: i64,
+}
+
+impl ViewCounts {
+    fn total(self) -> i64 {
+        self.current
+            .saturating_add(self.decided)
+            .saturating_add(self.closed)
+    }
+
+    /// « En cours : 2 · Décidés : 1 · Clos, abandonnés ou retirés : 1 · Total : 4 ».
+    fn line(self) -> String {
+        format!(
+            "{} : {} · {} : {} · {} : {} · Total : {}",
+            StatusView::Current.label(),
+            self.current,
+            StatusView::Decided.label(),
+            self.decided,
+            StatusView::Closed.label(),
+            self.closed,
+            self.total()
+        )
+    }
+}
+
+/// The subjects the viewer sees in each view, with the search and the tag
+/// filter applied, whatever the view shown.
+async fn view_counts(
+    conn: &mut sqlx::PgConnection,
+    community: CommunityId,
+    viewer: Viewer,
+    filters: &Filters,
+) -> Result<ViewCounts, AppError> {
+    let rows = sqlx::query!(
+        r#"select s.status as "status!: SubjectStatus", count(*) as "count!"
+           from subjects s
+           where s.community_id = $1
+             and can_see_subject(s.id, $2, $3)
+             and ($4::text is null
+                  or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $4)
+                  or word_similarity(lower(immutable_unaccent($4)), s.search_text) >= $6)
+             and ($5::text is null
+                  or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id
+                             where st.subject_id = s.id and t.name = $5::text::citext))
+           group by s.status"#,
+        community as CommunityId,
+        viewer.membership_id as MembershipId,
+        viewer.is_cs,
+        filters.search.as_deref(),
+        filters.tag.as_deref(),
+        FUZZY_MATCH
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(rows
+        .into_iter()
+        .fold(ViewCounts::default(), |mut counts, row| {
+            let slot = match StatusView::of(row.status) {
+                StatusView::Current => &mut counts.current,
+                StatusView::Decided => &mut counts.decided,
+                StatusView::Closed | StatusView::All => &mut counts.closed,
+            };
+            *slot = slot.saturating_add(row.count);
+            counts
+        }))
 }
 
 /// How many subjects match every filter, and the tags of the subjects in
