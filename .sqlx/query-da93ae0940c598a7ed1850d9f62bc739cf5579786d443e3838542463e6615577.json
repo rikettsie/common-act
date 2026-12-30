@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.status as \"status!: SubjectStatus\", count(*) as \"count!\"\n           from subjects s\n           where s.community_id = $1\n             and can_see_subject(s.id, $2, $3)\n             and ($4::text is null\n                  or s.search_vector @@ websearch_to_tsquery('fr_unaccent', $4)\n                  or word_similarity(lower(immutable_unaccent($4)), s.search_text) >= $6)\n             and ($5::text is null\n                  or exists (select 1 from subject_tags st join tags t on t.id = st.tag_id\n                             where st.subject_id = s.id and t.name = $5::text::citext))\n           group by s.status",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!: SubjectStatus",
+        "type_info": {
+          "Custom": {
+            "name": "subject_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "open",
+                "decided",
+                "handed_to_syndic",
+                "acknowledged",
+                "done",
+                "closed",
+                "abandoned",
+                "withdrawn"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "subjects",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Text",
+        "Text",
+        "Float4"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "da93ae0940c598a7ed1850d9f62bc739cf5579786d443e3838542463e6615577"
+}
