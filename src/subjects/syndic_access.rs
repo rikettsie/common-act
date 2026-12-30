@@ -25,7 +25,6 @@ use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::polls::view::{PollView, latest_poll};
 use crate::routing::CurrentCommunity;
-use crate::settings::identity::paragraphs;
 use crate::subjects::attachments::{CommentSubmission, store_uploads};
 use crate::subjects::comments::{CommentView, comments_of};
 use crate::subjects::handoff::{
@@ -33,6 +32,7 @@ use crate::subjects::handoff::{
 };
 use crate::subjects::history::{SubjectEvent, record_subject_event};
 use crate::subjects::outside::{OutsideDecisionView, outside_decision_of};
+use crate::subjects::rich_text::{Block, blocks};
 use crate::subjects::view::{
     Badge, PageExtras, ShownSubject, Viewer, render_subject_page, status_badge, visible_subject,
 };
@@ -145,7 +145,7 @@ pub(crate) async fn show_to_syndic(
 pub(crate) struct SyndicSubject {
     pub(crate) id: SubjectId,
     pub(crate) title: String,
-    pub(crate) paragraphs: Vec<String>,
+    pub(crate) description: Vec<Block>,
     pub(crate) badge: Badge,
     /// The messages joined when it was shown to the Syndic, with their date.
     pub(crate) messages: Vec<(String, Option<String>)>,
@@ -205,7 +205,7 @@ async fn syndic_subject(
     Ok(SyndicSubject {
         id: subject,
         title: row.title,
-        paragraphs: paragraphs(&row.description),
+        description: blocks(&row.description),
         badge: status_badge(row.status, row.outcome),
         messages: row
             .shown_on

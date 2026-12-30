@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "subjects/rich_text.html" as rich %}
 {% block title %}{{ subject.title }}{% endblock %}
 {% block content %}
   <p class="breadcrumb"><a href="/subjects">← Sujets</a></p>
@@ -13,7 +14,7 @@
   </p>
   {% include "subjects/sections/tags.html" %}
   <div class="card prose description">
-    {% for paragraph in subject.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% call rich::description(subject.description) %}{% endcall %}
   </div>
   <ol class="progress" aria-label="Avancement du sujet">
     {% for step in progress %}
@@ -28,7 +29,7 @@
   {% if let Some(decision) = outside %}
   <section class="card decision-outside" id="decision" aria-label="Décision prise hors application">
     <p><span class="badge outside">Hors application</span> <strong>{% if subject.outcome == Some(DecisionOutcome::Rejected) %}Décision rejetée{% else %}Décision adoptée{% endif %} le {{ decision.decided_on }}.</strong></p>
-    <p>Source : {{ decision.source }}. Ses documents, s'il y en a, sont joints dans la discussion.</p>
+    <p>Source : {{ decision.source }}.</p>
     {% if let Some(on) = decision.done_on %}<p><strong>Réalisée le {{ on }}.</strong></p>{% endif %}
     {% if can_complete_outside %}<p><a class="button secondary" href="/subjects/{{ subject.id }}/outside-decision/done">Indiquer la réalisation</a></p>{% endif %}
   </section>

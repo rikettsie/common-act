@@ -16,7 +16,8 @@
     {% endif %}
     {% if subject.is_none() %}
     <p><label for="title">Titre</label> <input id="title" name="title" required maxlength="200" value="{{ form.title }}"></p>
-    <p><label for="description">Ce qui a été décidé</label> <textarea id="description" name="description" rows="6" required>{{ form.description }}</textarea></p>
+    <p><label for="description">Ce qui a été décidé</label> <textarea id="description" name="description" rows="6" required aria-describedby="description-hint">{{ form.description }}</textarea>
+      <small id="description-hint">Mise en forme possible : <code>[texte](adresse)</code> pour un lien, <code>**gras**</code>, <code>*italique*</code>, et une ligne commençant par « - » pour une liste. Une adresse collée devient un lien.</small></p>
     {% endif %}
     <p><label for="decided_on">Date de la décision</label> <input id="decided_on" name="decided_on" type="date" required value="{{ form.decided_on }}"></p>
     <p>

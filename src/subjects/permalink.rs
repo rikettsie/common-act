@@ -26,9 +26,9 @@ use crate::layout::{Layout, Section};
 use crate::links::Links;
 use crate::polls::view::{PollView, latest_poll};
 use crate::routing::CurrentCommunity;
-use crate::settings::identity::paragraphs;
 use crate::subjects::handoff::{Handoff, handoff_of};
 use crate::subjects::history::{SubjectEvent, record_subject_event};
+use crate::subjects::rich_text::{Block, blocks};
 use crate::subjects::view::{Badge, ShownSubject, Viewer, decision_badge, visible_subject};
 
 /// Whether `viewer` may enable or revoke the link of `subject`: its author
@@ -149,7 +149,7 @@ pub(crate) async fn manage_permalink(
 struct SharedSubject {
     id: SubjectId,
     title: String,
-    paragraphs: Vec<String>,
+    description: Vec<Block>,
     badge: Badge,
     created_on: String,
     closed_on: Option<String>,
@@ -203,7 +203,7 @@ async fn shared_subject(
     Ok(row.map(|row| SharedSubject {
         id: row.id,
         title: row.title,
-        paragraphs: paragraphs(&row.description),
+        description: blocks(&row.description),
         badge: decision_badge(row.status, row.outcome, row.done_outside),
         created_on: row.created_on,
         closed_on: row.closed_on,

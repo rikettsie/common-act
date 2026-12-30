@@ -1,0 +1,24 @@
+{#- A subject's description, formatted by `subjects::rich_text`: the text
+    is escaped as everywhere; only checked links, lists, bold and italics
+    are written as HTML. -#}
+{% macro description(blocks) -%}
+{%- for block in blocks -%}
+{%- if block.list -%}
+<ul>{% for line in block.lines %}<li>
+{%- for inline in line -%}
+{%- if inline.bold %}<strong>{% endif %}{% if inline.italic %}<em>{% endif -%}
+{%- if let Some(href) = inline.href %}<a href="{{ href }}"{% if inline.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ inline.text }}</a>{% else %}{{ inline.text }}{% endif -%}
+{%- if inline.italic %}</em>{% endif %}{% if inline.bold %}</strong>{% endif -%}
+{%- endfor -%}
+</li>{% endfor %}</ul>
+{%- else -%}
+{%- for line in block.lines %}<p>
+{%- for inline in line -%}
+{%- if inline.bold %}<strong>{% endif %}{% if inline.italic %}<em>{% endif -%}
+{%- if let Some(href) = inline.href %}<a href="{{ href }}"{% if inline.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ inline.text }}</a>{% else %}{{ inline.text }}{% endif -%}
+{%- if inline.italic %}</em>{% endif %}{% if inline.bold %}</strong>{% endif -%}
+{%- endfor -%}
+</p>{% endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}
