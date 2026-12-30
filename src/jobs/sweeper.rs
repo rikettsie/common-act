@@ -167,7 +167,8 @@ async fn queue_invitation_reminders(conn: &mut PgConnection) -> Result<u64, sqlx
              and community_id in (select id from communities where suspended_at is null)
              and invited_at <= now() - make_interval(days => $1)
              and invited_at > now() - make_interval(days => $2)
-           returning id as "id: MembershipId", community_id as "community_id: CommunityId""#,
+           returning id as "id: MembershipId", community_id as "community_id: CommunityId",
+                     (extract(epoch from invited_at) * 1000000)::bigint as "invited_micros!""#,
         INVITATION_REMINDER_AFTER_DAYS,
         NO_CONTACT_AFTER_DAYS
     )
@@ -179,7 +180,11 @@ async fn queue_invitation_reminders(conn: &mut PgConnection) -> Result<u64, sqlx
             membership_id: invitation.id,
             reminder: true,
         });
-        let dedup = format!("invitation_reminder:{}", invitation.id);
+        // One reminder per invitation: an owner invited again gets their own.
+        let dedup = format!(
+            "invitation_reminder:{}:{}",
+            invitation.id, invitation.invited_micros
+        );
         enqueue_job(&mut *conn, &job, Some(&dedup)).await?;
     }
     Ok(due.len() as u64)
