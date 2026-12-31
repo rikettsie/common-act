@@ -54,6 +54,11 @@ pub(crate) struct Layout {
     pub(crate) source_code_url: Option<&'static str>,
 }
 
+/// The Common Act project's site, linked from every footer. Deliberately
+/// not configurable: it is the project's address, part of its identity like
+/// its name, not a setting of one instance; every instance links to it.
+const PROJECT_URL: &str = "https://commonact.fr";
+
 /// Where this instance's source code is published (`SOURCE_CODE_URL`), set
 /// once at startup.
 static SOURCE_CODE_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -163,6 +168,11 @@ impl Layout {
             }
             None => Self::visitor(community, section),
         })
+    }
+
+    /// The Common Act project's site, for the footer.
+    pub(crate) fn project_url(&self) -> &'static str {
+        PROJECT_URL
     }
 
     /// The title's last part: the community, or the platform.
