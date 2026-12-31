@@ -114,8 +114,11 @@ impl Layout {
             entries.push(("/household", "Mon foyer", Section::Household));
         }
         entries.push(("/cs", "Conseil syndical", Section::Cs));
-        if is_cs {
+        let sees_lots = is_cs || (community.lots_visible && user.role != MembershipRole::Syndic);
+        if sees_lots {
             entries.push(("/lots", "Lots", Section::Lots));
+        }
+        if is_cs {
             entries.push(("/settings", "Réglages", Section::Settings));
             entries.push(("/history", "Historique", Section::History));
         }
@@ -194,6 +197,7 @@ mod tests {
             subdomain: Subdomain::from_host_label("demo").unwrap(),
             name: "Résidence Démo".to_owned(),
             paused: false,
+            lots_visible: false,
         }
     }
 

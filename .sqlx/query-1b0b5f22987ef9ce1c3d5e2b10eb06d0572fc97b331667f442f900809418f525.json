@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: CommunityId\", name, suspended_at is not null as \"paused!\"\n               from communities where subdomain = $1",
+  "query": "select id as \"id: CommunityId\", name, suspended_at is not null as \"paused!\",\n                      lots_visible_to_members as \"lots_visible!\"\n               from communities where subdomain = $1",
   "describe": {
     "columns": [
       {
@@ -30,6 +30,17 @@
         "name": "paused!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "lots_visible!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "communities",
+            "name": "lots_visible_to_members"
+          }
+        }
       }
     ],
     "parameters": {
@@ -40,8 +51,9 @@
     "nullable": [
       false,
       false,
-      null
+      null,
+      false
     ]
   },
-  "hash": "0c389fa4f7a670b999a4fceef5f41395f06783aa91fa18580b4567959032fcf6"
+  "hash": "1b0b5f22987ef9ce1c3d5e2b10eb06d0572fc97b331667f442f900809418f525"
 }

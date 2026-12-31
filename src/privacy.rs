@@ -30,6 +30,8 @@ struct PrivacyPage {
     /// The instance's providers, as set with the publisher; empty, the
     /// notice names their roles only.
     processors: Vec<String>,
+    /// Whether every member sees the lots and their owners (0055).
+    lots_visible: bool,
 }
 
 /// The data controller of `community`, if the platform admin has named one.
@@ -71,6 +73,7 @@ pub(crate) async fn privacy_page(
     let layout = Layout::for_viewer(&state, &community, user.as_ref(), Section::Other).await?;
     let page = PrivacyPage {
         layout,
+        lots_visible: community.lots_visible,
         community_name: community.name,
         controller,
         backups: crate::monitoring::backups_running(&state.db)

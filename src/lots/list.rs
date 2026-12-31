@@ -1,5 +1,7 @@
 //! `/lots`: the CS's view of the building: each lot, its general tantièmes
-//! and current owner, the owners' weights and the total.
+//! and current owner, the owners' weights and the total. Once the CS turns
+//! it on (0055), members see a read-only view: lots, descriptions,
+//! tantièmes and owners' names, never contact details or statuses.
 
 use askama::Template;
 use axum::extract::State;
@@ -8,8 +10,9 @@ use axum::response::{Html, IntoResponse, Response};
 use sqlx::PgExecutor;
 
 use crate::app::AppState;
-use crate::auth::cs_member::CsMember;
-use crate::domain::enums::MembershipStatus;
+use crate::auth::cs_member::{CsMember, has_cs_mandate};
+use crate::auth::session::CurrentUser;
+use crate::domain::enums::{MembershipRole, MembershipStatus};
 use crate::domain::ids::{CommunityId, LotId, MembershipId};
 use crate::domain::phone::phone_links;
 use crate::domain::tantiemes::{Tantiemes, TantiemesTotal};
@@ -17,6 +20,7 @@ use crate::error::AppError;
 use crate::household::phones::numbers_by_owner;
 use crate::layout::{Layout, Section};
 use crate::privacy::data_controller;
+use crate::routing::CurrentCommunity;
 
 /// A lot as the CS sees it.
 #[derive(Debug, Clone)]
@@ -310,12 +314,98 @@ impl LotsPage {
     }
 }
 
-/// `GET /lots`.
+/// `GET /lots`: the management page for the CS; the read-only view for
+/// owners and co-members once the CS opened it; nothing for the Syndic.
 pub(crate) async fn lots_page(
     State(state): State<AppState>,
-    cs: CsMember,
+    community: CurrentCommunity,
+    user: CurrentUser,
 ) -> Result<Response, AppError> {
-    render_lots_page(&state, cs, None).await
+    let is_cs = has_cs_mandate(&state.db, community.id, user.membership_id)
+        .await
+        .map_err(AppError::internal)?;
+    if is_cs {
+        return render_lots_page(&state, CsMember { user, community }, None).await;
+    }
+    if user.role == MembershipRole::Syndic || !community.lots_visible {
+        return Err(AppError::Forbidden);
+    }
+    render_members_page(&state, &community, &user).await
+}
+
+/// A lot as members see it.
+struct MemberLot {
+    number: String,
+    description: Option<String>,
+    tantiemes: Option<Tantiemes>,
+    owner: Option<String>,
+}
+
+/// An owner as members see them: name, lots, weight and share.
+struct MemberOwner {
+    name: String,
+    lots: Vec<String>,
+    weight: TantiemesTotal,
+    /// « 66,7 % » of the total.
+    share: String,
+}
+
+#[derive(Template)]
+#[template(path = "lots/members.html")]
+struct MembersLotsPage {
+    layout: Layout,
+    lots: Vec<MemberLot>,
+    owners: Vec<MemberOwner>,
+    total: TantiemesTotal,
+}
+
+/// « 66,7 % »: `part` of `total`, to a tenth of a percent.
+fn share(part: i64, total: i64) -> String {
+    if total <= 0 {
+        return "—".to_owned();
+    }
+    let tenths = part
+        .saturating_mul(2000)
+        .saturating_add(total)
+        .checked_div(total.saturating_mul(2))
+        .unwrap_or(0);
+    format!("{},{} %", tenths / 10, tenths % 10)
+}
+
+async fn render_members_page(
+    state: &AppState,
+    community: &CurrentCommunity,
+    user: &CurrentUser,
+) -> Result<Response, AppError> {
+    let lots = current_lots(&state.db, community.id)
+        .await
+        .map_err(AppError::internal)?;
+    let total = total_tantiemes(&lots)?;
+    let mut owners: Vec<MemberOwner> = owner_summaries(&lots)?
+        .into_iter()
+        .map(|owner| MemberOwner {
+            share: share(owner.weight.get(), total.get()),
+            name: owner.name,
+            lots: owner.lots,
+            weight: owner.weight,
+        })
+        .collect();
+    owners.sort_by_key(|owner| owner.name.to_lowercase());
+    let page = MembersLotsPage {
+        layout: Layout::member(community, user, false, Section::Lots),
+        lots: lots
+            .into_iter()
+            .map(|lot| MemberLot {
+                number: lot.number,
+                description: lot.description,
+                tantiemes: lot.tantiemes,
+                owner: lot.owner.map(|owner| owner.name),
+            })
+            .collect(),
+        owners,
+        total,
+    };
+    Ok(Html(page.render().map_err(AppError::internal)?).into_response())
 }
 
 /// The lots page, with `notice` explaining why an action was refused.
