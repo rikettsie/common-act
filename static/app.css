@@ -201,6 +201,8 @@
   footer.site p { margin: 2px 0; }
   footer.site a { color: var(--soft); }
   footer.site .signature { display: flex; align-items: center; gap: 8px; }
+  footer.site .project-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; border-radius: 10px; }
+  footer.site .project-link:hover .brand-name, footer.site .project-link:focus-visible .brand-name { text-decoration: underline; }
   .brand-name { font-family: var(--font-display); font-weight: 600; letter-spacing: .01em; }
 
   /* ——— Logo ——— */
