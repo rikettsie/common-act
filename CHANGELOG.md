@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/rikettsie/common-act/compare/v0.18.0...v0.19.0) (2026-12-31)
+
+
+### Features
+
+* **layout:** link the footer's Common Act name to the project site ([ebabbf1](https://github.com/rikettsie/common-act/commit/ebabbf1ab708c35dc965256bdae5aee46b7c0efe))
+
 ## [0.18.0](https://github.com/rikettsie/common-act/compare/v0.17.0...v0.18.0) (2026-12-31)
 
 
