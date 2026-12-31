@@ -135,6 +135,8 @@ pub struct CurrentCommunity {
     pub name: String,
     /// Whether the platform paused it (0051): it can be read, not changed.
     pub paused: bool,
+    /// Whether every member sees the lots and their owners (0055).
+    pub lots_visible: bool,
 }
 
 impl FromRequestParts<AppState> for CurrentCommunity {
@@ -156,7 +158,8 @@ impl CurrentCommunity {
     /// Returns [`AppError::NotFound`] if no community has this subdomain.
     pub(crate) async fn resolve(state: &AppState, subdomain: &Subdomain) -> Result<Self, AppError> {
         let row = sqlx::query!(
-            r#"select id as "id: CommunityId", name, suspended_at is not null as "paused!"
+            r#"select id as "id: CommunityId", name, suspended_at is not null as "paused!",
+                      lots_visible_to_members as "lots_visible!"
                from communities where subdomain = $1"#,
             subdomain.as_str()
         )
@@ -169,6 +172,7 @@ impl CurrentCommunity {
             subdomain: subdomain.clone(),
             name: row.name,
             paused: row.paused,
+            lots_visible: row.lots_visible,
         })
     }
 }

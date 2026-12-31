@@ -63,6 +63,7 @@ fn setting(data: &Value) -> String {
         "syndic_address" => ("Adresse du siège du cabinet du Syndic", true),
         "welcome_text" => ("Texte d'accueil modifié", false),
         "data_controller" => ("Responsable du traitement des données désigné", false),
+        "lots_visible" => ("Liste des lots visible des copropriétaires", true),
         _ => ("Réglage modifié", false),
     };
     if show_values {

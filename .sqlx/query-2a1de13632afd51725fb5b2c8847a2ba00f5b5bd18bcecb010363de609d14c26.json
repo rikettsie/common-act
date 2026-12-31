@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update communities set lots_visible_to_members = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a1de13632afd51725fb5b2c8847a2ba00f5b5bd18bcecb010363de609d14c26"
+}

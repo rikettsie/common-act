@@ -23,6 +23,15 @@
     <button type="submit">Enregistrer</button>
   </form>
 
+  <h2 id="lots">Lots et tantièmes</h2>
+  <form method="post" action="/settings/lots-visibility" data-track-changes>
+    <p>
+      <label><input type="checkbox" name="visible" value="on"{% if lots_visible %} checked{% endif %}> Montrer la liste des lots à tous les copropriétaires</label>
+      <small>Chacun verra, pour chaque lot, son descriptif, ses tantièmes et le nom de son propriétaire, jamais les adresses e-mail, les téléphones ni qui est inscrit. La note d'information l'indiquera. Pensez à prévenir les copropriétaires avant de l'activer.</small>
+    </p>
+    <button type="submit">Enregistrer</button>
+  </form>
+
   <h2>Contacts du Syndic</h2>
   {% if let Some(notice) = notice %}<p role="status" class="card">{{ notice }}</p>{% endif %}
   <p>Ces adresses recevront les décisions transmises au Syndic. Rien ne leur est envoyé pour l'instant.</p>

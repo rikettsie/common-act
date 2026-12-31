@@ -9,6 +9,7 @@ use crate::app::AppState;
 
 pub(crate) mod contact_edit;
 pub(crate) mod identity;
+pub(crate) mod lots_visibility;
 pub(crate) mod syndic;
 
 /// The settings routes.
@@ -16,6 +17,10 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/settings", get(identity::settings_page))
         .route("/settings/identity", post(identity::save_identity))
+        .route(
+            "/settings/lots-visibility",
+            post(lots_visibility::save_lots_visibility),
+        )
         .route("/settings/syndic-contacts", post(syndic::add_contact))
         .route(
             "/settings/syndic-contacts/{membership_id}",

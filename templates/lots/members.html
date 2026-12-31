@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Lots et tantièmes{% endblock %}
+{% block content %}
+  <h1>Lots et tantièmes</h1>
+  <p>Les lots de la copropriété, leurs tantièmes généraux et leurs propriétaires. <strong>Total : {{ total.get() }} tantièmes.</strong> Chaque foyer vote au poids de ses tantièmes.</p>
+  <h2>Par propriétaire</h2>
+  <table>
+    <thead>
+      <tr><th>Propriétaire</th><th>Lots</th><th>Tantièmes</th><th>Part</th></tr>
+    </thead>
+    <tbody>
+      {% for owner in owners %}
+      <tr>
+        <td>{{ owner.name }}</td>
+        <td data-label="Lots">{{ owner.lots.join(", ") }}</td>
+        <td data-label="Tantièmes">{{ owner.weight.get() }}</td>
+        <td data-label="Part">{{ owner.share }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h2>Par lot</h2>
+  <table>
+    <thead>
+      <tr><th>Lot</th><th>Description</th><th>Tantièmes</th><th>Propriétaire</th></tr>
+    </thead>
+    <tbody>
+      {% for lot in lots %}
+      <tr>
+        <td data-label="Lot">{{ lot.number }}</td>
+        <td data-label="Description">{% if let Some(description) = lot.description %}{{ description }}{% endif %}</td>
+        <td data-label="Tantièmes">{% if let Some(tantiemes) = lot.tantiemes %}{{ tantiemes.get() }}{% else %}—{% endif %}</td>
+        <td data-label="Propriétaire">{% if let Some(owner) = lot.owner %}{{ owner }}{% else %}<em>sans propriétaire</em>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

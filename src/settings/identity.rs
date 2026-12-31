@@ -47,6 +47,8 @@ struct SettingsPage {
     contact_form: ContactForm,
     contact_errors: Vec<String>,
     notice: Option<&'static str>,
+    /// Whether every member sees the lots and their owners (0055).
+    lots_visible: bool,
 }
 
 /// What the settings page shows besides the stored values: a form as
@@ -106,6 +108,7 @@ pub(crate) async fn render_settings(
         contact_form: shown.contact_form,
         contact_errors: shown.contact_errors,
         notice: shown.notice,
+        lots_visible: cs.community.lots_visible,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

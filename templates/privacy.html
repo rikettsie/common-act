@@ -30,6 +30,7 @@
   <h2>Destinataires</h2>
   <ul>
     <li>Les membres de la copropriété, selon la visibilité de chaque sujet (public : tous les membres ; privé : les personnes invitées et le conseil syndical).</li>
+    {% if lots_visible %}<li>Tous les membres de la copropriété voient aussi la liste des lots : leur descriptif, leurs tantièmes et le nom de leur propriétaire, jamais ses coordonnées.</li>{% endif %}
     <li>Le Syndic, pour les sujets qui lui sont transmis ou rendus visibles.</li>
     {% if processors.is_empty() %}
     <li>Des prestataires techniques, qui travaillent pour le compte du responsable : l'hébergeur de l'application et de ses données, et le prestataire qui achemine les e-mails{% if backups %}, et celui qui conserve les sauvegardes, chiffrées avant de quitter le serveur : il ne peut pas les lire{% endif %}.</li>
