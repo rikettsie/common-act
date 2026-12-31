@@ -92,9 +92,11 @@ rollback:
 logs:
     ssh "$DEPLOY_HOST" /srv/common-act/ops/compose.sh logs --follow --tail 200 app
 
+# A transaction left open locks rows the application then waits for: after
+# 5 minutes without a statement, the server ends it (as a rollback).
 # Open a psql shell on the production database (read carefully before typing).
 psql-prod:
-    ssh -t "$DEPLOY_HOST" 'cd /srv/common-act && set -a && . ./.env && set +a && ./ops/compose.sh exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+    ssh -t "$DEPLOY_HOST" 'cd /srv/common-act && set -a && . ./.env && set +a && ./ops/compose.sh exec -e PGOPTIONS="-c idle_in_transaction_session_timeout=5min" db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 # Run a production backup now.
 backup-now:
