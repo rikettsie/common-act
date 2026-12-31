@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/rikettsie/common-act/compare/v0.17.0...v0.18.0) (2026-12-31)
+
+
+### Features
+
+* **lots:** let the CS show the lots and their owners to every member ([8ffa2d0](https://github.com/rikettsie/common-act/commit/8ffa2d0cfa9c80a535559073042af32610797c63))
+
 ## [0.17.0](https://github.com/rikettsie/common-act/compare/v0.16.2...v0.17.0) (2026-12-30)
 
 
