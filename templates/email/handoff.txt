@@ -1,7 +1,7 @@
 {% extends "email/layout.txt" %}
 {% block content %}Madame, Monsieur,
 
-{% match handoff.basis %}{% when HandoffBasis::Vote with { certified_on, yes: _, no: _, abstain: _, turnout_percent: _ } %}Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ certified_on }}.{% when HandoffBasis::Outside with { source, decided_on } %}Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, prise le {{ decided_on }} hors de l'application. Source : {{ source }}.{% endmatch %}
+{% match handoff.basis %}{% when HandoffBasis::Vote with { certified_on, yes: _, no: _, abstain: _, turnout_percent: _ } %}Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ certified_on }}.{% when HandoffBasis::Outside with { source, decided_on } %}Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, prise le {{ decided_on }} hors de l'application. Source : {{ source }}{% endmatch %}
 
 Objet : {{ handoff.title }}
 

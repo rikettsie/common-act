@@ -753,3 +753,34 @@ async fn the_syndic_s_email_spells_out_the_description_s_links(db: PgPool) {
         email.text
     );
 }
+
+#[sqlx::test]
+async fn the_source_reads_as_typed_and_a_completion_needs_no_suffix(db: PgPool) {
+    let building = building(&db).await;
+    let mut form = AGREEMENT.to_vec();
+    form.push(("done_on", "2025-12-18"));
+    building.record(&db, building.bob, &form).await;
+    let register = building
+        .page(&db, "/decisions?period=all", building.alice)
+        .await;
+    assert!(
+        register
+            .body
+            .contains("Source : Convention signée avec les riverains</p>"),
+        "no period added after the source: {}",
+        register.body
+    );
+    assert!(register.body.contains("<p>Réalisée le 18/12/2025.</p>"));
+    assert!(!register.body.contains("sans passer par le Syndic"));
+    let page = building
+        .page(
+            &db,
+            &format!("/subjects/{}", building.subject),
+            building.alice,
+        )
+        .await;
+    assert!(
+        page.body
+            .contains("<p>Source : Convention signée avec les riverains</p>")
+    );
+}
