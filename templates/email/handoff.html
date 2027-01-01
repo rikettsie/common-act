@@ -2,7 +2,7 @@
 {% block title %}[{{ handoff.community_name }}] Décision des copropriétaires à exécuter : {{ handoff.title }}{% endblock %}
 {% block content %}
     <p>Madame, Monsieur,</p>
-    {% match handoff.basis %}{% when HandoffBasis::Vote with { certified_on, yes: _, no: _, abstain: _, turnout_percent: _ } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ certified_on }}.</p>{% when HandoffBasis::Outside with { source, decided_on } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, prise le {{ decided_on }} hors de l'application. Source : {{ source }}.</p>{% endmatch %}
+    {% match handoff.basis %}{% when HandoffBasis::Vote with { certified_on, yes: _, no: _, abstain: _, turnout_percent: _ } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, adoptée par les copropriétaires et certifiée par le conseil syndical le {{ certified_on }}.</p>{% when HandoffBasis::Outside with { source, decided_on } %}<p>Le conseil syndical de {{ handoff.community_name }} vous transmet la décision suivante, prise le {{ decided_on }} hors de l'application. Source : {{ source }}</p>{% endmatch %}
     <p><strong>Objet :</strong> {{ handoff.title }}</p>
     <blockquote style="margin:0 0 16px; padding:4px 0 4px 14px; border-left:3px solid #d0d7de;">
       {% for paragraph in handoff.proposal %}<p>{{ paragraph }}</p>{% endfor %}

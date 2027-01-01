@@ -29,7 +29,7 @@
   {% if let Some(decision) = outside %}
   <section class="card decision-outside" id="decision" aria-label="Décision prise hors application">
     <p><span class="badge outside">Hors application</span> <strong>{% if subject.outcome == Some(DecisionOutcome::Rejected) %}Décision rejetée{% else %}Décision adoptée{% endif %} le {{ decision.decided_on }}.</strong></p>
-    <p>Source : {{ decision.source }}.</p>
+    <p>Source : {{ decision.source }}</p>
     {% if let Some(on) = decision.done_on %}<p><strong>Réalisée le {{ on }}.</strong></p>{% endif %}
     {% if can_complete_outside %}<p><a class="button secondary" href="/subjects/{{ subject.id }}/outside-decision/done">Indiquer la réalisation</a></p>{% endif %}
   </section>
