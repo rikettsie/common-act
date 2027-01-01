@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{% if contact.is_some() %}{{ form.name }}{% else %}Ajouter un contact{% endif %}{% endblock %}
+{% block content %}
+  <p class="breadcrumb"><a href="/contacts">← Contacts</a></p>
+  <h1>{% if contact.is_some() %}{{ form.name }}{% else %}Ajouter un contact{% endif %}</h1>
+  {% if !errors.is_empty() %}
+  <ul role="alert">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="{% if let Some(id) = contact %}/contacts/{{ id }}{% else %}/contacts/new{% endif %}" data-track-changes{% if !errors.is_empty() %} data-unsaved{% endif %}>
+    <p><label for="name">Nom de l'organisme ou du professionnel</label> <input id="name" name="name" required maxlength="200" value="{{ form.name }}"></p>
+    <p>
+      <label for="role">Rôle pour l'immeuble</label>
+      <input id="role" name="role" required maxlength="120" value="{{ form.role }}" aria-describedby="role-hint">
+      <small id="role-hint">Par exemple « Accompagnement OAHD », « Architecte de l'immeuble », « Notaire », « Serrurier ».</small>
+    </p>
+    <p><label for="description">Description (facultative)</label> <textarea id="description" name="description" rows="3" maxlength="2000">{{ form.description }}</textarea></p>
+    <div class="actions-row">
+      <button type="submit">{% if contact.is_some() %}Enregistrer{% else %}Ajouter au carnet{% endif %}</button>
+      <a class="button secondary" href="/contacts">Annuler</a>
+    </div>
+  </form>
+
+  {% if let Some(id) = contact %}
+  <h2>Personnes</h2>
+  {% if people.is_empty() %}
+  <p>Aucune personne pour l'instant.</p>
+  {% else %}
+  <ul class="contacts">
+    {% for person in people %}
+    <li>
+      <div class="contact-details">
+        <strong>{{ person.name() }}</strong>{% if let Some(job_title) = person.job_title %}, {{ job_title }}{% endif %}
+        {% if let Some(email) = person.email %}<br><a href="mailto:{{ email }}">{{ email }}</a>{% endif %}
+        {% for (number, href) in person.phone_links() %}<br><a href="{{ href }}">{{ number }}</a>{% endfor %}
+      </div>
+      <div class="actions-row">
+        <a class="button secondary" href="/contacts/{{ id }}/people/{{ person.id }}">Modifier</a>
+        <a class="button secondary" href="/contacts/{{ id }}/people/{{ person.id }}/remove">Retirer</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h3>Ajouter une personne</h3>
+  {% if !person_errors.is_empty() %}
+  <ul role="alert">
+    {% for error in person_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/contacts/{{ id }}/people">
+    {% include "contacts/person_fields.html" %}
+    <button type="submit">Ajouter la personne</button>
+  </form>
+
+  <p class="more-actions"><a href="/contacts/{{ id }}/archive">Retirer ce contact du carnet</a></p>
+  {% endif %}
+{% endblock %}

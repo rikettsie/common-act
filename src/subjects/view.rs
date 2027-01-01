@@ -15,6 +15,7 @@ use sqlx::PgConnection;
 use crate::app::AppState;
 use crate::auth::cs_member::has_cs_mandate;
 use crate::auth::session::CurrentUser;
+use crate::contacts::subject::{ContactsSection, contacts_section};
 use crate::domain::enums::{
     CommentThread, DecisionOutcome, MembershipRole, PollStatus, SubjectStatus, SubjectVisibility,
 };
@@ -279,6 +280,8 @@ struct SubjectPage {
     can_record_outside: bool,
     /// A CS member may say when such a decision was carried out.
     can_complete_outside: bool,
+    /// The contacts involved (0056).
+    contacts_section: ContactsSection,
 }
 
 /// What the viewer may do on a pending subject: a CS member validates it,
@@ -414,6 +417,7 @@ pub(crate) async fn render_subject_page(
         participant_section(&mut conn, community.id, viewer, &subject).await?;
     let permalink_section = permalink_section(viewer, &subject, &state.links, &community);
     let outside = outside_decision_of(&mut conn, id).await?;
+    let contacts_section = contacts_section(&mut conn, community.id, viewer, id).await?;
     let can_record_outside =
         viewer.is_cs && may_decide_outside(&mut conn, community.id, id).await?;
     let can_complete_outside = viewer.is_cs
@@ -448,6 +452,7 @@ pub(crate) async fn render_subject_page(
         outside,
         can_record_outside,
         can_complete_outside,
+        contacts_section,
     };
     Ok((status, Html(page.render().map_err(AppError::internal)?)).into_response())
 }

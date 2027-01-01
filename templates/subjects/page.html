@@ -16,6 +16,7 @@
   <div class="card prose description">
     {% call rich::description(subject.description) %}{% endcall %}
   </div>
+  {% include "subjects/sections/contacts.html" %}
   <ol class="progress" aria-label="Avancement du sujet">
     {% for step in progress %}
     <li class="step {{ step.state.class() }}"{% if step.state.is_current() %} aria-current="step"{% endif %}>

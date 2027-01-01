@@ -18,6 +18,7 @@ pub(crate) enum Section {
     Household,
     Cs,
     Lots,
+    Contacts,
     Settings,
     History,
     Login,
@@ -124,6 +125,7 @@ impl Layout {
             entries.push(("/lots", "Lots", Section::Lots));
         }
         if is_cs {
+            entries.push(("/contacts", "Contacts", Section::Contacts));
             entries.push(("/settings", "Réglages", Section::Settings));
             entries.push(("/history", "Historique", Section::History));
         }
@@ -255,6 +257,7 @@ mod tests {
                 "Mon foyer",
                 "Conseil syndical",
                 "Lots",
+                "Contacts",
                 "Réglages",
                 "Historique"
             ]

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Contacts{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <h1>Contacts</h1>
+    <a class="button" href="/contacts/new">Ajouter un contact</a>
+  </div>
+  <p>Les interlocuteurs de la copropriété : partenaires, prestataires, notaire… Seul le conseil syndical voit ce carnet ; sur un sujet, les copropriétaires ne voient que le nom et le rôle de ses intervenants.</p>
+  <section class="controls" aria-label="Rechercher un contact">
+    <form method="get" action="/contacts" class="search" role="search">
+      <label for="q" class="visually-hidden">Rechercher dans les contacts</label>
+      <div class="search-field">
+        <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" name="q" type="search" maxlength="200" value="{{ search }}" placeholder="Rechercher un nom, un rôle, une adresse…">
+        <button type="submit">Rechercher</button>
+      </div>
+    </form>
+  </section>
+  {% if let Some(error) = error %}<p role="alert">{{ error }}</p>{% endif %}
+  <div class="results-head">
+    <p class="count" aria-live="polite"><strong>{{ count_line() }}</strong>{% if !search.is_empty() %} pour « {{ search }} » <a href="/contacts" class="clear">effacer</a>{% endif %}</p>
+  </div>
+
+  {% if !cards.is_empty() %}
+  <ul class="contacts">
+    {% for card in cards %}
+    <li class="card contact-card" id="contact-{{ card.id }}">
+      <div class="contact-details">
+        <h2><a href="/contacts/{{ card.id }}">{{ card.name }}</a></h2>
+        <p class="meta">{{ card.role }}</p>
+        {% if let Some(description) = card.description %}<p>{{ description }}</p>{% endif %}
+        {% if !card.people.is_empty() %}
+        <ul class="people">
+          {% for person in card.people %}
+          <li>
+            <strong>{{ person.name() }}</strong>{% if let Some(job_title) = person.job_title %}, {{ job_title }}{% endif %}
+            {% if let Some(email) = person.email %}<br><a href="mailto:{{ email }}">{{ email }}</a>{% endif %}
+            {% for (number, href) in person.phone_links() %}<br><a href="{{ href }}">{{ number }}</a>{% endfor %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      <div class="actions-row">
+        <a class="button secondary" href="/contacts/{{ card.id }}">Modifier</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if !syndic.is_empty() %}
+  <h2>Syndic</h2>
+  <p>Les contacts du Syndic se gèrent dans les <a href="/settings">réglages</a>.</p>
+  <ul class="contacts">
+    {% for contact in syndic %}
+    <li class="card contact-card">
+      <div class="contact-details">
+        <strong>{{ contact.name }}</strong>{% if let Some(job_title) = contact.job_title %}, {{ job_title }}{% endif %}
+        <br><a href="mailto:{{ contact.email }}">{{ contact.email }}</a>
+        {% for (number, href) in contact.phone_links() %}<br><a href="{{ href }}">{{ number }}</a>{% endfor %}
+        {% if let Some(description) = contact.description %}<br><small>{{ description }}</small>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: ContactPersonId\", contact_id as \"contact: ContactId\",\n                  first_name, last_name, job_title, email::text as email, phone_numbers\n           from contact_people\n           where id = $1 and contact_id = $2 and community_id = $3\n           for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ContactPersonId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "contact: ContactId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "contact_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "first_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "job_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "job_title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "email",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "phone_numbers",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "contact_people",
+            "name": "phone_numbers"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      false
+    ]
+  },
+  "hash": "937bdc513652e2a8ba49a455954d04e6e97e8231a504268b8bef180e576acb44"
+}

@@ -93,6 +93,14 @@ define_id!(
     /// Identifies a row of `syndic_handoffs`.
     SyndicHandoffId
 );
+define_id!(
+    /// Identifies a row of `contacts` (0056).
+    ContactId
+);
+define_id!(
+    /// Identifies a row of `contact_people` (0056).
+    ContactPersonId
+);
 
 #[cfg(test)]
 mod tests {

@@ -315,6 +315,8 @@ fn sentence(kind: &str, data: &Value, names: &Names) -> String {
         "validated" => "Sujet validé et ouvert".to_owned(),
         "withdrawn" => "Sujet retiré par son auteur".to_owned(),
         "comment_hidden" => "Commentaire masqué".to_owned(),
+        "contact_attached" => format!("Intervenant ajouté : {}", text(data, "name").unwrap_or("?")),
+        "contact_detached" => format!("Intervenant retiré : {}", text(data, "name").unwrap_or("?")),
         "done_outside" => format!(
             "Réalisation consignée : le {}",
             french_date(text(data, "done_on").unwrap_or("?"))

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contacts set archived_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86605bca5d538bbf910c0b984259e30451d7233c78fee05f431a725645a1f523"
+}

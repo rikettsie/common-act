@@ -102,6 +102,17 @@ pub(crate) fn describe(kind: &str, data: &Value, names: &Names) -> Option<String
             name("membership_id")
         ),
         "phone_numbers_changed" => format!("Téléphones modifiés : {}", name("membership_id")),
+        "contact_changed" => {
+            let card = text(data, "name");
+            match text(data, "change") {
+                "added" => format!("Contact ajouté au carnet : {card}"),
+                "archived" => format!("Contact retiré du carnet : {card}"),
+                "person_added" => format!("Personne ajoutée à la fiche {card}"),
+                "person_edited" => format!("Personne modifiée sur la fiche {card}"),
+                "person_removed" => format!("Personne retirée de la fiche {card}"),
+                _ => format!("Fiche de contact modifiée : {card}"),
+            }
+        }
         "owner_details_changed" => {
             let fields: Vec<&str> = data
                 .get("fields")
