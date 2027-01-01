@@ -97,6 +97,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::invitations::routes())
         .merge(crate::household::routes())
         .merge(crate::cs::routes())
+        .merge(crate::contacts::routes())
         .merge(crate::settings::routes())
         .merge(crate::history::routes())
         .merge(crate::subjects::routes())

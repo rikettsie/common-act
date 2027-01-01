@@ -26,6 +26,10 @@ pub(crate) enum SubjectEvent {
     /// A CS member recorded when such a decision was carried out:
     /// `{done_on}`.
     DoneOutside,
+    /// A CS member named a contact as involved (0056): `{contact_id, name}`.
+    ContactAttached,
+    /// A CS member removed a contact from those involved: `{contact_id, name}`.
+    ContactDetached,
     /// A CS member recorded the Syndic's answer: `{comment_id, received_on}`.
     SyndicResponseRecorded,
     /// Someone was let into a private subject: `{membership_id}`.
@@ -75,6 +79,8 @@ impl SubjectEvent {
             Self::CommentHidden => "comment_hidden",
             Self::DecidedOutside => "decided_outside",
             Self::DoneOutside => "done_outside",
+            Self::ContactAttached => "contact_attached",
+            Self::ContactDetached => "contact_detached",
             Self::SyndicResponseRecorded => "syndic_response_recorded",
             Self::ParticipantAdded => "participant_added",
             Self::TagAdded => "tag_added",

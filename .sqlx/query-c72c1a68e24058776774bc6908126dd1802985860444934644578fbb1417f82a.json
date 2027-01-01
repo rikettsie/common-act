@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with gone as (\n               delete from subject_contacts\n               where subject_id = $1 and contact_id = $2 and community_id = $3\n               returning contact_id\n           )\n           select c.name from gone join contacts c on c.id = gone.contact_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c72c1a68e24058776774bc6908126dd1802985860444934644578fbb1417f82a"
+}

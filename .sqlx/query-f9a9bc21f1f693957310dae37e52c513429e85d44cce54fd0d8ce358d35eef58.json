@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contacts set name = $2, role = $3, description = $4 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f9a9bc21f1f693957310dae37e52c513429e85d44cce54fd0d8ce358d35eef58"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from contact_people where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f373bc460fbddbfc0ffc8e8ea2bb0c69c12ae4a91379af1cfd27c175686a0d1"
+}

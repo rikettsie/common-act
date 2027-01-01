@@ -6,6 +6,7 @@ pub mod app;
 pub(crate) mod assets;
 pub mod auth;
 pub mod config;
+pub(crate) mod contacts;
 pub(crate) mod cs;
 pub mod database;
 pub(crate) mod decisions;

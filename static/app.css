@@ -770,3 +770,12 @@
   color: var(--soft);
   font-size: 0.95rem;
 }
+
+/* The contact book (0056) and a subject's contacts. */
+.contact-card { margin-bottom: 12px; }
+.contact-card h2 { font-size: 1.15rem; margin: 0 0 2px; }
+.contact-card .people { list-style: none; padding: 0; margin: 10px 0 0; }
+.contact-card .people li + li { margin-top: 8px; }
+.intervenants ul { list-style: none; padding: 0; margin: 0 0 10px; }
+.intervenants li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+form.inline { display: inline; margin: 0; }

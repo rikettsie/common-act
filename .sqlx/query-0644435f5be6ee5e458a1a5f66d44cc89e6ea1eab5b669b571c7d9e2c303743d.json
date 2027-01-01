@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.id as \"id: ContactId\", c.name, c.role, c.description\n           from contacts c\n           cross join lateral (\n               select lower(immutable_unaccent(concat_ws(' ', c.name, c.role, c.description,\n                   (select string_agg(concat_ws(' ', p.first_name, p.last_name, p.job_title,\n                                                p.email::text,\n                                                array_to_string(p.phone_numbers, ' '),\n                                                regexp_replace(array_to_string(p.phone_numbers, ' '),\n                                                               '[^0-9 ]', '', 'g')), ' ')\n                    from contact_people p where p.contact_id = c.id)))) as text\n           ) haystack\n           where c.community_id = $1 and c.archived_at is null\n             and ($2::text is null\n                  or strpos(haystack.text, lower(immutable_unaccent($2))) > 0\n                  or word_similarity(lower(immutable_unaccent($2)), haystack.text) >= $3)\n           order by lower(c.name), c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ContactId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Float4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "0644435f5be6ee5e458a1a5f66d44cc89e6ea1eab5b669b571c7d9e2c303743d"
+}
