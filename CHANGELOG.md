@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.0](https://github.com/rikettsie/common-act/compare/v0.19.0...v0.20.0) (2027-01-01)
+
+
+### Features
+
+* **contacts:** add a searchable contact book for the CS ([2e8d69e](https://github.com/rikettsie/common-act/commit/2e8d69eed233ac4ccc61a443e3da85aee855a77b))
+
+
+### Bug Fixes
+
+* **decisions:** show the source as typed and drop the Syndic suffix ([da836cf](https://github.com/rikettsie/common-act/commit/da836cfae96dfd75b8fe3ccff5085d1646f82811))
+
 ## [0.19.0](https://github.com/rikettsie/common-act/compare/v0.18.0...v0.19.0) (2026-12-31)
 
 
