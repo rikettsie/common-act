@@ -75,8 +75,8 @@ rclone delete --min-age 366d "backups:$BACKUP_BUCKET/monthly"
 echo "recording the backup"
 ./ops/compose.sh exec -T app common-act admin backup-done
 if [[ -n "${BACKUP_HEARTBEAT_URL:-}" ]]; then
-    curl --silent --show-error --max-time 10 --retry 3 --output /dev/null "$BACKUP_HEARTBEAT_URL" \
-        || echo "cannot ping the backup heartbeat" >&2
+    curl --silent --show-error --fail --max-time 10 --retry 3 --output /dev/null "$BACKUP_HEARTBEAT_URL" \
+        || echo "cannot ping the backup heartbeat: check BACKUP_HEARTBEAT_URL in .env" >&2
 fi
 
 echo "backup $ARCHIVE done"
