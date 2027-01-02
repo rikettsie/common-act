@@ -2,13 +2,14 @@
 //! contact, with personal links created just before sending, and email 13
 //! when the Syndic, or the CS for them, records a step.
 
+use lettre::message::Mailbox;
 use sqlx::PgPool;
 
 use crate::domain::enums::{DecisionOutcome, MembershipStatus, SubjectStatus};
 use crate::domain::ids::{CommunityId, MembershipId, SubjectId, SyndicHandoffId, UserId};
 use crate::domain::subdomain::Subdomain;
 use crate::jobs::JobError;
-use crate::jobs::job::SubjectEmail;
+use crate::jobs::job::{ShownToSyndicEmail, SubjectEmail};
 use crate::links::Links;
 use crate::mail::Mailer;
 use crate::mail::templates::{
@@ -273,7 +274,7 @@ pub async fn send_shown_to_syndic<M: Mailer>(
     db: &PgPool,
     mailer: &M,
     links: &Links,
-    job: SubjectEmail,
+    job: ShownToSyndicEmail,
 ) -> Result<(), JobError> {
     let row = sqlx::query!(
         r#"select r.email::text as "email?",
@@ -319,13 +320,16 @@ pub async fn send_shown_to_syndic<M: Mailer>(
         message: row.message.as_deref(),
         dossier_url: &dossier_url,
     };
-    let reply_to = row
+    let cs: Vec<Mailbox> = row
         .cs_emails
         .iter()
         .filter_map(|address| address.parse().ok())
         .collect();
     let to = email.parse().map_err(|_| permanent("invalid address"))?;
-    let message = shown_to_syndic_email(to, reply_to, &mention).map_err(retryable)?;
+    let mut message = shown_to_syndic_email(to, cs.clone(), &mention).map_err(retryable)?;
+    if job.copy_cs {
+        message.cc = cs;
+    }
     mailer.send(&message).await?;
     Ok(())
 }

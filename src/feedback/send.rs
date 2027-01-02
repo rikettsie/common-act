@@ -105,6 +105,7 @@ pub async fn send_feedback<M: Mailer>(
         to: operator.clone(),
         from_name: "Common Act – retours".to_owned(),
         reply_to: author.into_iter().collect(),
+        cc: Vec::new(),
         subject: format!("[Common Act] {kind} : {summary}"),
         html: format!(
             "<pre style=\"white-space: pre-wrap\">{}</pre>",

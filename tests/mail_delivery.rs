@@ -32,6 +32,7 @@ fn email(subject: &str) -> OutgoingEmail {
         to: "Alice Démo <alice@example.org>".parse().unwrap(),
         from_name: "Test d'envoi SMTP".to_owned(),
         reply_to: vec!["cs@example.org".parse().unwrap()],
+        cc: Vec::new(),
         subject: subject.to_owned(),
         text: "Bonjour, ceci est la version texte.".to_owned(),
         html: "<p>Bonjour, ceci est la version <strong>HTML</strong>.</p>".to_owned(),
