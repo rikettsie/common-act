@@ -83,7 +83,7 @@ jobs! {
     /// Send email 12: a decision handed over, to one Syndic contact.
     HandoffEmail(SubjectEmail) = "email.handoff",
     /// Send email 15: a subject shown to the Syndic, to one contact.
-    SubjectShownToSyndicEmail(SubjectEmail) = "email.subject_shown_to_syndic",
+    SubjectShownToSyndicEmail(ShownToSyndicEmail) = "email.subject_shown_to_syndic",
     /// Send email 13: the Syndic acknowledged, to the author or a CS member.
     SyndicAcknowledgedEmail(SubjectEmail) = "email.syndic_acknowledged",
     /// Send email 13: the Syndic reported it done, to one member.
@@ -122,11 +122,11 @@ impl Job {
             Self::AddressReplacedEmail(payload) => Some(payload.community_id),
             Self::InvitationEmail(payload) => Some(payload.community_id),
             Self::CoMemberInvitationEmail(payload) => Some(payload.community_id),
+            Self::SubjectShownToSyndicEmail(payload) => Some(payload.community_id),
             Self::SubjectPendingEmail(payload)
             | Self::SubjectOpenedEmail(payload)
             | Self::SubjectAbandonedEmail(payload)
             | Self::HandoffEmail(payload)
-            | Self::SubjectShownToSyndicEmail(payload)
             | Self::SyndicAcknowledgedEmail(payload)
             | Self::SyndicDoneEmail(payload) => Some(payload.community_id),
             Self::SubjectReminderEmail(payload) => Some(payload.subject.community_id),
@@ -149,6 +149,22 @@ pub struct PollEmail {
     pub poll_id: PollId,
     /// An owner or co-member of a household called to vote.
     pub recipient: MembershipId,
+}
+
+/// Payload of [`Job::SubjectShownToSyndicEmail`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShownToSyndicEmail {
+    /// The community concerned.
+    pub community_id: CommunityId,
+    /// The subject shown.
+    pub subject_id: SubjectId,
+    /// The Syndic contact who receives this email.
+    pub recipient: MembershipId,
+    /// Whether this email carries the CS members in copy: one email of a
+    /// showing does, so that they get a single copy. Jobs queued before
+    /// this field existed carry none.
+    #[serde(default)]
+    pub copy_cs: bool,
 }
 
 /// Payload of [`Job::AddressReplacedEmail`].

@@ -63,6 +63,7 @@ fn compose(
         to,
         from_name,
         reply_to,
+        cc: Vec::new(),
         subject,
         text: text.render()?,
         html: html.render()?,

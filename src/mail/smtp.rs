@@ -68,6 +68,10 @@ impl SmtpMailer {
             Message::builder().from(from).to(email.to.clone()),
             |builder, mailbox| builder.reply_to(mailbox.clone()),
         );
+        let builder = email
+            .cc
+            .iter()
+            .fold(builder, |builder, mailbox| builder.cc(mailbox.clone()));
         builder
             .subject(&email.subject)
             .multipart(body(email)?)
@@ -174,6 +178,15 @@ mod tests {
     async fn development_may_deliver_to_test_domains() {
         let mailer = unreachable_mailer().delivering_to_test_domains(true);
         assert!(mailer.send(&email_to("owner1@example.test")).await.is_err());
+    }
+
+    #[test]
+    fn the_copy_recipients_are_written_in_the_message() {
+        let mut email = email_to("gestion@cabinet.test");
+        email.cc = vec!["cs@example.test".parse().unwrap()];
+        let formatted = unreachable_mailer().message(&email).unwrap().formatted();
+        let headers = String::from_utf8_lossy(&formatted);
+        assert!(headers.contains("Cc: cs@example.test"), "{headers}");
     }
 
     #[test]

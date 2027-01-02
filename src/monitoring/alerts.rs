@@ -179,6 +179,7 @@ pub async fn send_alert_if_due(
         to: to.clone(),
         from_name: "Common Act – surveillance".to_owned(),
         reply_to: Vec::new(),
+        cc: Vec::new(),
         subject: format!("Common Act – alerte : {}", alert.summary),
         html: format!("<pre>{}</pre>", escape_html(&alert.text)),
         text: alert.text,

@@ -3,7 +3,13 @@
   <summary>Montrer au Syndic</summary>
   {% if syndic_section.has_contact %}
   <form method="post" action="/subjects/{{ subject.id }}/show-to-syndic">
-    <p>Pour l'informer, sans rien lui demander : par exemple, qu'un devis qu'il avait proposé a été refusé. Il recevra un e-mail et verra ce sujet dans l'application : la description, la proposition et les résultats des votes, votre message, et un fil d'échanges avec lui. <strong>Il ne verra jamais la discussion entre copropriétaires</strong>, ni qui a voté quoi.</p>
+    <p>Pour l'informer, sans rien lui demander : par exemple, qu'un devis qu'il avait proposé a été refusé. Il recevra un e-mail, avec les membres du conseil syndical en copie, et verra ce sujet dans l'application : la description, la proposition et les résultats des votes, votre message, et un fil d'échanges avec lui. <strong>Il ne verra jamais la discussion entre copropriétaires</strong>, ni qui a voté quoi.</p>
+    <label for="show-recipient">Destinataire</label>
+    <select id="show-recipient" name="recipient">
+      <option value="all">Tous les contacts du Syndic</option>
+      {% for (id, label) in syndic_section.recipients %}<option value="{{ id }}">{{ label }}</option>{% endfor %}
+    </select>
+    <small>Le sujet devient visible du cabinet dans l'application, pour tous ses contacts ; seul le destinataire choisi reçoit l'e-mail.</small>
     <label for="show-message">Message au Syndic (facultatif)</label>
     <textarea id="show-message" name="message" rows="3" maxlength="2000"{% if extras.show_error.is_some() %} aria-invalid="true" aria-describedby="show-error"{% endif %}>{{ extras.show_draft }}</textarea>
     {% if let Some(error) = extras.show_error %}<p role="alert" id="show-error">{{ error }}</p>{% endif %}

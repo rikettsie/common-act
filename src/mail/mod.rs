@@ -33,6 +33,9 @@ pub struct OutgoingEmail {
     pub from_name: String,
     /// Where replies go, if anywhere (e.g. the CS for the Syndic's emails).
     pub reply_to: Vec<Mailbox>,
+    /// Who receives a copy, if anyone (e.g. the CS when a subject is shown
+    /// to the Syndic). They see the recipient, and the recipient sees them.
+    pub cc: Vec<Mailbox>,
     /// The subject line.
     pub subject: String,
     /// Plain-text body.

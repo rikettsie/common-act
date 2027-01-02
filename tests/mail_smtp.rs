@@ -22,6 +22,7 @@ fn email() -> OutgoingEmail {
         to: RECIPIENT.parse().unwrap(),
         from_name: "Conseil syndical – Résidence Démo".to_owned(),
         reply_to: vec![],
+        cc: Vec::new(),
         subject: "Test".to_owned(),
         text: "Bonjour".to_owned(),
         html: "<p>Bonjour</p>".to_owned(),

@@ -21,7 +21,7 @@ use crate::domain::enums::{
 };
 use crate::domain::ids::{CommentId, CommunityId, MembershipId, SubjectId};
 use crate::error::{AppError, DomainError};
-use crate::jobs::job::{Job, SubjectEmail, enqueue_job};
+use crate::jobs::job::{Job, ShownToSyndicEmail, enqueue_job};
 use crate::layout::{Layout, Section};
 use crate::polls::view::{PollView, latest_poll};
 use crate::routing::CurrentCommunity;
@@ -70,6 +70,9 @@ pub(crate) fn may_write_to_syndic(viewer: Viewer, subject: &ShownSubject) -> boo
 pub(crate) struct ShowForm {
     #[serde(default)]
     pub(crate) message: String,
+    /// `all` (the default) or one Syndic contact's membership.
+    #[serde(default)]
+    pub(crate) recipient: Option<String>,
 }
 
 /// `POST /subjects/{subject_id}/show-to-syndic`.
@@ -105,6 +108,18 @@ pub(crate) async fn show_to_syndic(
     if contacts.is_empty() {
         return Err(DomainError::NoSyndicContact.into());
     }
+    let contacts = match form.recipient.as_deref() {
+        None | Some("" | "all") => contacts,
+        Some(chosen) => {
+            let chosen: MembershipId = chosen
+                .parse()
+                .map_err(|_| AppError::from(DomainError::UnknownFormValue))?;
+            if !contacts.contains(&chosen) {
+                return Err(DomainError::UnknownFormValue.into());
+            }
+            vec![chosen]
+        }
+    };
     let message = (!message.is_empty()).then_some(message);
     sqlx::query!(
         "update subjects set syndic_visible_at = now(), updated_at = now() where id = $1",
@@ -123,11 +138,13 @@ pub(crate) async fn show_to_syndic(
     )
     .await
     .map_err(AppError::internal)?;
-    for contact in contacts {
-        let job = Job::SubjectShownToSyndicEmail(SubjectEmail {
+    for (index, contact) in contacts.into_iter().enumerate() {
+        let job = Job::SubjectShownToSyndicEmail(ShownToSyndicEmail {
             community_id: community.id,
             subject_id: subject,
             recipient: contact,
+            // The CS members get a single copy, with the first email.
+            copy_cs: index == 0,
         });
         enqueue_job(
             &mut *tx,
@@ -450,8 +467,41 @@ pub(crate) struct SyndicSection {
     pub(crate) can_show: bool,
     /// Whether the Syndic has a contact to write to, when it matters.
     pub(crate) has_contact: bool,
+    /// The Syndic's contacts, to pick the one a showing is sent to.
+    pub(crate) recipients: Vec<(MembershipId, String)>,
     pub(crate) thread: Vec<CommentView>,
     pub(crate) can_write: bool,
+}
+
+/// The active Syndic contacts, as « name, job title », by name.
+async fn show_recipients(
+    conn: &mut PgConnection,
+    community: CommunityId,
+) -> Result<Vec<(MembershipId, String)>, AppError> {
+    let rows = sqlx::query!(
+        r#"select m.id as "id: MembershipId", u.first_name, u.last_name, m.contact_job_title
+           from memberships m join users u on u.id = m.user_id
+           where m.community_id = $1 and m.role = 'syndic' and m.status = 'active'
+           order by u.last_name, u.first_name"#,
+        community as CommunityId
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(AppError::internal)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let name = crate::lots::list::display_name(
+                row.first_name.as_deref(),
+                row.last_name.as_deref(),
+            );
+            let label = match row.contact_job_title {
+                Some(title) => format!("{name}, {title}"),
+                None => name,
+            };
+            (row.id, label)
+        })
+        .collect())
 }
 
 /// The Syndic section of `subject`, as the member `viewer` sees it.
@@ -469,7 +519,13 @@ pub(crate) async fn syndic_section(
     let can_show = may_show_to_syndic(viewer, subject);
     let has_contact =
         (can_hand_over || can_show) && !syndic_contacts(&mut *conn, community).await?.is_empty();
+    let recipients = if can_show && has_contact {
+        show_recipients(&mut *conn, community).await?
+    } else {
+        Vec::new()
+    };
     Ok(SyndicSection {
+        recipients,
         handoff: handoff_of(&mut *conn, subject.id).await?,
         can_hand_over,
         can_show,
