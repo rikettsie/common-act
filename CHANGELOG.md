@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/rikettsie/common-act/compare/v0.22.0...v0.22.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ops:** report a refused heartbeat ping instead of ignoring it ([6947c9c](https://github.com/rikettsie/common-act/commit/6947c9c203f68f232a1073e47a4734d518970cf8))
+
 ## [0.22.0](https://github.com/rikettsie/common-act/compare/v0.21.0...v0.22.0) (2027-01-02)
 
 
