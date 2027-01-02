@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/rikettsie/common-act/compare/v0.21.0...v0.22.0) (2027-01-02)
+
+
+### Features
+
+* **syndic:** show a subject to several chosen Syndic contacts ([e4378cb](https://github.com/rikettsie/common-act/commit/e4378cbe347a55c18c6ec0566500ce307cc32731))
+
 ## [0.21.0](https://github.com/rikettsie/common-act/compare/v0.20.0...v0.21.0) (2027-01-02)
 
 
