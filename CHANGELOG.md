@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/rikettsie/common-act/compare/v0.20.0...v0.21.0) (2027-01-02)
+
+
+### Features
+
+* **syndic:** choose the contact a subject is shown to and copy the CS ([fbac280](https://github.com/rikettsie/common-act/commit/fbac280619ff53ce7cc66bbc0419cb54a4aac3cc))
+
 ## [0.20.0](https://github.com/rikettsie/common-act/compare/v0.19.0...v0.20.0) (2027-01-01)
 
 
