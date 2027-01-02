@@ -70,9 +70,29 @@ pub(crate) fn may_write_to_syndic(viewer: Viewer, subject: &ShownSubject) -> boo
 pub(crate) struct ShowForm {
     #[serde(default)]
     pub(crate) message: String,
-    /// `all` (the default) or one Syndic contact's membership.
+    /// The Syndic contacts ticked, as memberships; `all` means all of them.
     #[serde(default)]
-    pub(crate) recipient: Option<String>,
+    pub(crate) recipients: Vec<String>,
+    /// Sent by the form along with its boxes, so that no box ticked is told
+    /// apart from a form without boxes (which means all contacts).
+    #[serde(default)]
+    pub(crate) chose_recipients: bool,
+}
+
+impl ShowForm {
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        pairs
+            .into_iter()
+            .fold(Self::default(), |mut form, (name, value)| {
+                match name.as_str() {
+                    "message" => form.message = value,
+                    "recipient" => form.recipients.push(value),
+                    "chose_recipients" => form.chose_recipients = true,
+                    _ => {}
+                }
+                form
+            })
+    }
 }
 
 /// `POST /subjects/{subject_id}/show-to-syndic`.
@@ -81,8 +101,9 @@ pub(crate) async fn show_to_syndic(
     community: CurrentCommunity,
     user: CurrentUser,
     Path(subject): Path<SubjectId>,
-    Form(form): Form<ShowForm>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Result<Response, AppError> {
+    let form = ShowForm::from_pairs(pairs);
     let mut tx = state.db.begin().await.map_err(AppError::internal)?;
     let viewer = Viewer::of(&mut tx, community.id, &user)
         .await?
@@ -108,18 +129,34 @@ pub(crate) async fn show_to_syndic(
     if contacts.is_empty() {
         return Err(DomainError::NoSyndicContact.into());
     }
-    let contacts = match form.recipient.as_deref() {
-        None | Some("" | "all") => contacts,
-        Some(chosen) => {
-            let chosen: MembershipId = chosen
+    let contacts = if form.recipients.iter().any(|chosen| chosen == "all")
+        || (form.recipients.is_empty() && !form.chose_recipients)
+    {
+        contacts
+    } else {
+        let mut chosen: Vec<MembershipId> = Vec::new();
+        for value in &form.recipients {
+            let id: MembershipId = value
                 .parse()
                 .map_err(|_| AppError::from(DomainError::UnknownFormValue))?;
-            if !contacts.contains(&chosen) {
+            if !contacts.contains(&id) {
                 return Err(DomainError::UnknownFormValue.into());
             }
-            vec![chosen]
+            if !chosen.contains(&id) {
+                chosen.push(id);
+            }
         }
+        chosen
     };
+    if contacts.is_empty() {
+        drop(tx);
+        let extras = PageExtras {
+            show_error: Some("Cochez au moins un destinataire.".to_owned()),
+            show_draft: form.message,
+            ..PageExtras::default()
+        };
+        return render_subject_page(&state, community, user, subject, extras).await;
+    }
     let message = (!message.is_empty()).then_some(message);
     sqlx::query!(
         "update subjects set syndic_visible_at = now(), updated_at = now() where id = $1",
