@@ -20,9 +20,14 @@ if [[ -z "${HEARTBEAT_URL:-}" ]]; then
     exit 0
 fi
 
+# --fail: an error answer (a 404 for a mistyped or deleted check) is a
+# failure, not a silent success; curl's message gives the status, never the
+# URL, which is a secret. The unit then fails too (`systemctl --failed`).
 ping() {
-    curl --silent --show-error --max-time 10 --retry 3 --output /dev/null \
-        --data-raw "$2" "$1" || echo "cannot ping the heartbeat service" >&2
+    curl --silent --show-error --fail --max-time 10 --retry 3 --output /dev/null \
+        --data-raw "$2" "$1" && return
+    echo "cannot ping the heartbeat service: check HEARTBEAT_URL in .env" >&2
+    return 1
 }
 
 if report="$(./ops/compose.sh exec -T app common-act admin check 2>&1)"; then
